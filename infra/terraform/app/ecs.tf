@@ -56,6 +56,8 @@ resource "aws_ecs_task_definition" "backend" {
       { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.main.address}:${aws_db_instance.main.port}/${aws_db_instance.main.db_name}?sslmode=require" },
       { name = "DB_USERNAME", value = "app_runtime" },
       { name = "DB_MIGRATION_USERNAME", value = aws_db_instance.main.username },
+      { name = "DB_POOL_SIZE", value = tostring(local.db_pool_size) },
+      { name = "DB_READ_URL", value = var.db_read_replica ? "jdbc:postgresql://${aws_db_instance.replica[0].address}:${aws_db_instance.replica[0].port}/${aws_db_instance.main.db_name}?sslmode=require" : "" },
       { name = "CACHE_ENDPOINT", value = local.cache_endpoint },
       # Secure cookies need HTTPS; without a certificate they would never be sent back.
       { name = "APP_SECURITY_SECURE_COOKIES", value = tostring(local.https) },
@@ -112,7 +114,7 @@ resource "aws_ecs_service" "app" {
   name            = each.key
   cluster         = aws_ecs_cluster.main.id
   task_definition = each.value.task
-  desired_count   = var.desired_count
+  desired_count   = var.min_tasks # then autoscaling.tf takes over
   launch_type     = "FARGATE"
 
   # Flyway migrations and the JVM need a moment before the first health check counts.
@@ -139,7 +141,7 @@ resource "aws_ecs_service" "app" {
   # roll them back to the revision it registered. After changing a task definition here, run the
   # Deploy workflow: it starts from the latest revision, so the change goes out with it.
   lifecycle {
-    ignore_changes = [task_definition]
+    ignore_changes = [task_definition, desired_count]
   }
 
   depends_on = [aws_lb_listener.http, aws_lb_listener.https]
