@@ -257,11 +257,12 @@
         },
         {
           "name": "notes_owner_id_updated_at_idx",
-          "def": "CREATE INDEX notes_owner_id_updated_at_idx ON public.notes USING btree (owner_id, updated_at DESC)",
+          "def": "CREATE INDEX notes_owner_id_updated_at_idx ON public.notes USING btree (owner_id, updated_at DESC, id DESC)",
           "table": "public.notes",
           "columns": [
             "owner_id",
-            "updated_at"
+            "updated_at",
+            "id"
           ]
         }
       ],

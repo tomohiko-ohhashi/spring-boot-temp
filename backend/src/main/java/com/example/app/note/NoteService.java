@@ -1,12 +1,14 @@
 package com.example.app.note;
 
 import com.example.app.common.ConflictException;
+import com.example.app.common.Cursor;
+import com.example.app.common.CursorPage;
+import com.example.app.common.CursorQuery;
 import com.example.app.common.NotFoundException;
-import com.example.app.common.PageQuery;
-import com.example.app.common.PageResponse;
 import com.example.app.note.NoteDtos.CreateNoteRequest;
 import com.example.app.note.NoteDtos.NoteResponse;
 import com.example.app.note.NoteDtos.UpdateNoteRequest;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,11 +23,15 @@ public class NoteService {
   }
 
   @Transactional(readOnly = true)
-  public PageResponse<NoteResponse> list(UUID ownerId, PageQuery page) {
-    return PageResponse.of(
-            notes.findPageByOwner(ownerId, page.pageSize(), page.offset()),
-            page,
-            notes.countByOwner(ownerId))
+  public CursorPage<NoteResponse> list(UUID ownerId, CursorQuery page) {
+    Cursor.Position after = Cursor.decode(page.cursor());
+    List<Note> rows =
+        notes.findPageByOwner(
+            ownerId,
+            after == null ? null : after.timestamp(),
+            after == null ? null : after.id(),
+            page.pageSize() + 1);
+    return CursorPage.of(rows, page.pageSize(), note -> CursorPage.at(note.updatedAt(), note.id()))
         .map(NoteResponse::from);
   }
 

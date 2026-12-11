@@ -19,7 +19,6 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.CompositeSessionAuthenticationStrategy;
@@ -48,7 +47,9 @@ public class SecurityConfig {
 
   @Bean
   SecurityFilterChain securityFilterChain(
-      HttpSecurity http, CookieCsrfTokenRepository csrfTokenRepository) {
+      HttpSecurity http,
+      CookieCsrfTokenRepository csrfTokenRepository,
+      ProblemResponseWriter problemResponses) {
     http.authorizeHttpRequests(auth ->
             auth.requestMatchers(HttpMethod.GET, ApiPaths.AUTH_CSRF)
                 .permitAll()
@@ -79,8 +80,8 @@ public class SecurityConfig {
                 .logoutUrl(ApiPaths.AUTH_LOGOUT)
                 .logoutSuccessHandler(
                     new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
-        .exceptionHandling(
-            ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+        .exceptionHandling(ex ->
+            ex.authenticationEntryPoint(problemResponses).accessDeniedHandler(problemResponses))
         .headers(headers ->
             headers.addHeaderWriter(
                 new DelegatingRequestMatcherHeaderWriter(
