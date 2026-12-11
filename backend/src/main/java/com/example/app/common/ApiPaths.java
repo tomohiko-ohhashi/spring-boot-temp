@@ -1,0 +1,43 @@
+package com.example.app.common;
+
+/**
+ * Every URL the backend serves, in one place. Controllers, {@code SecurityConfig}, Location headers
+ * and tests all read them from here, so a path is spelled once.
+ *
+ * <p>Outside Java: the frontend calls the API through types generated from the OpenAPI document (a
+ * wrong path fails the TypeScript build), and the load balancer and WAF rules in infra/terraform
+ * match {@link #API} and {@link #AUTH}.
+ */
+public final class ApiPaths {
+
+  /** Everything under here goes to the backend (the load balancer routes /api/* to it). */
+  public static final String API = "/api";
+
+  public static final String AUTH = API + "/auth";
+  public static final String AUTH_CSRF = AUTH + "/csrf";
+  public static final String AUTH_LOGIN = AUTH + "/login";
+  public static final String AUTH_REGISTER = AUTH + "/register";
+  public static final String AUTH_LOGOUT = AUTH + "/logout";
+  public static final String AUTH_ME = AUTH + "/me";
+
+  public static final String NOTES = API + "/notes";
+  public static final String PRODUCTS = API + "/products";
+  public static final String CART = API + "/cart";
+  public static final String ADMIN_USERS = API + "/admin/users";
+
+  /** Health checks for the load balancer and container platforms. */
+  public static final String HEALTH = "/actuator/health";
+
+  public static final String ACTUATOR_INFO = "/actuator/info";
+
+  /** OpenAPI document and Swagger UI (turned off in production). */
+  public static final String OPENAPI_DOCS = "/v3/api-docs";
+
+  public static final String SWAGGER_UI = "/swagger-ui";
+  public static final String SWAGGER_UI_HTML = "/swagger-ui.html";
+
+  /** Spring Boot's error page, rendered for errors outside controllers. */
+  public static final String ERROR = "/error";
+
+  private ApiPaths() {}
+}

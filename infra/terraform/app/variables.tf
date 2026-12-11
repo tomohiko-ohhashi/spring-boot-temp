@@ -112,3 +112,15 @@ variable "db_password_version" {
   type        = number
   default     = 1
 }
+
+variable "cache_max_storage_gb" {
+  description = "Upper limit for data kept in Valkey (ElastiCache Serverless bills for what is used, at least 100 MB)."
+  type        = number
+  default     = 1
+}
+
+variable "cache_max_ecpu_per_second" {
+  description = "Upper limit for Valkey processing units per second."
+  type        = number
+  default     = 5000
+}

@@ -61,7 +61,7 @@ resource "aws_wafv2_web_acl" "main" {
         aggregate_key_type = "IP"
         scope_down_statement {
           byte_match_statement {
-            search_string         = "/api/auth/"
+            search_string         = "/api/auth/" # ApiPaths.AUTH in the backend
             positional_constraint = "STARTS_WITH"
             field_to_match {
               uri_path {}

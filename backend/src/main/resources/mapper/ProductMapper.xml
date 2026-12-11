@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.product.ProductMapper">
+
+  <sql id="columns">
+    id, sku, name, price, active, created_at
+  </sql>
+
+  <select id="findActive" resultType="com.example.app.product.Product">
+    SELECT <include refid="columns"/> FROM products WHERE active ORDER BY name, id
+  </select>
+
+  <select id="findActiveById" resultType="com.example.app.product.Product">
+    SELECT <include refid="columns"/> FROM products WHERE id = #{id} AND active
+  </select>
+
+  <select id="findActiveByIds" resultType="com.example.app.product.Product">
+    SELECT <include refid="columns"/>
+    FROM products
+    WHERE active AND id IN
+    <foreach item="id" collection="ids" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+</mapper>

@@ -1,11 +1,11 @@
 # Local development stack.
 #
-#   docker compose up -d                  # PostgreSQL only (for ./gradlew bootRun + npm run dev)
+#   docker compose up -d                  # PostgreSQL + Valkey (for ./gradlew bootRun + npm run dev)
 #   docker compose --profile app up -d --build   # everything: db + backend + frontend
 #
-# Spring Boot's Docker Compose support also starts the `db` service automatically on bootRun.
-# Host ports default to 5432 / 8080 / 3000; put DB_PORT, BACKEND_PORT or FRONTEND_PORT in a
-# .env file next to this one to move them (see .env.example).
+# Spring Boot's Docker Compose support also starts `db` and `cache` automatically on bootRun.
+# Host ports default to 5432 / 6379 / 8080 / 3000; put DB_PORT, CACHE_PORT, BACKEND_PORT or
+# FRONTEND_PORT in a .env file next to this one to move them (see .env.example).
 name: app
 
 services:
@@ -26,6 +26,21 @@ services:
       timeout: 3s
       retries: 10
 
+  cache:
+    # Valkey: the open-source, Redis-compatible key-value store. Same major.minor as the newest
+    # ElastiCache for Valkey, so local behaves like AWS. Nothing is persisted (carts are temporary).
+    image: valkey/valkey:9.1-alpine
+    labels:
+      # Spring Boot only recognizes Redis images by name; this tells it Valkey is one too.
+      org.springframework.boot.service-connection: redis
+    ports:
+      - "${CACHE_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend:
     profiles: [app]
     build: ./backend
@@ -33,6 +48,7 @@ services:
       DB_URL: jdbc:postgresql://db:5432/app
       DB_USERNAME: app
       DB_PASSWORD: app
+      CACHE_HOST: cache
       # Local: keep demo users and Swagger UI (the image defaults to the prod profile).
       SPRING_PROFILES_ACTIVE: default
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
@@ -40,6 +56,8 @@ services:
       - "${BACKEND_PORT:-8080}:8080"
     depends_on:
       db:
+        condition: service_healthy
+      cache:
         condition: service_healthy
 
   frontend:

@@ -8,11 +8,15 @@ import type { components } from "./api/schema";
 
 export type User = components["schemas"]["UserResponse"];
 export type Note = components["schemas"]["NoteResponse"];
+export type Product = components["schemas"]["ProductResponse"];
+export type Cart = components["schemas"]["CartResponse"];
 
 export const queryKeys = {
   me: ["me"] as const,
   notes: (page: number) => ["notes", page] as const,
   adminUsers: (page: number) => ["admin", "users", page] as const,
+  products: ["products"] as const,
+  cart: ["cart"] as const,
 };
 
 /** The logged-in user. Resolves to null (not an error) when nobody is logged in. */
@@ -115,5 +119,52 @@ export function useAdminUsers(page: number) {
     queryFn: async () =>
       unwrap(await api.GET("/api/admin/users", { params: { query: { page, size: 20 } } })),
     placeholderData: (previous) => previous,
+  });
+}
+
+export function useProducts() {
+  return useQuery({
+    queryKey: queryKeys.products,
+    queryFn: async () => unwrap(await api.GET("/api/products")),
+    staleTime: 60_000,
+  });
+}
+
+export function useCart() {
+  return useQuery({
+    queryKey: queryKeys.cart,
+    queryFn: async () => unwrap(await api.GET("/api/cart")),
+  });
+}
+
+/** Adds a product or changes its quantity. The response is the whole updated cart. */
+export function useSetCartQuantity() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ productId, quantity }: { productId: string; quantity: number }) =>
+      unwrap(
+        await api.PUT("/api/cart/items/{productId}", {
+          params: { path: { productId } },
+          body: { quantity },
+        }),
+      ),
+    onSuccess: (cart) => queryClient.setQueryData(queryKeys.cart, cart),
+  });
+}
+
+export function useRemoveFromCart() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (productId: string) =>
+      unwrap(await api.DELETE("/api/cart/items/{productId}", { params: { path: { productId } } })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.cart }),
+  });
+}
+
+export function useClearCart() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await api.DELETE("/api/cart")),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.cart }),
   });
 }

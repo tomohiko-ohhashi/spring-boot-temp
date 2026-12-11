@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/tomohiko-ohhashi/spring-boot-temp/actions/workflows/ci.yml/badge.svg)](https://github.com/tomohiko-ohhashi/spring-boot-temp/actions/workflows/ci.yml)
 
-A full-stack application template: **Spring Boot 4.2 (Java 25) + Next.js 16.5 + PostgreSQL 18**,
-with Flyway migrations, session-based security, tests on a real database, Docker, CI and
+A full-stack application template: **Spring Boot 4.2 (Java 25) + Next.js 16.5 + PostgreSQL 18 +
+Valkey**, with Flyway migrations, session-based security, tests on a real database, Docker, CI and
 Terraform for AWS. Clone it and start building features on day one.
 
 [日本語の説明は下にあります](#日本語)
@@ -17,13 +17,14 @@ Terraform for AWS. Clone it and start building features on day one.
 | SQL mapper | MyBatis (XML mappers) | 3.5 / starter 4.1.0 |
 | Database | PostgreSQL | 18 |
 | Migrations | Flyway | managed by Spring Boot |
+| Short-lived data (carts) | Valkey (Redis-compatible) via Spring Data Redis | 9.1 |
 | API docs | springdoc-openapi (OpenAPI 3.1, Swagger UI) | 3.2.1 |
 | Frontend | Next.js (App Router, Cache Components, React Compiler) / React | 16.5.1 / 19.3 |
 | UI | shadcn/ui (Base UI) + Tailwind CSS | 4.3 |
 | Data fetching | TanStack Query + openapi-fetch (types generated from the backend) | |
 | Node.js | LTS | 26 |
 | Tests | JUnit 5 + Testcontainers, Vitest + Testing Library, Playwright | |
-| Infrastructure | Terraform + AWS (VPC, ALB, ECS Fargate, RDS, ECR, WAF) | 1.17 / AWS provider 6.75 |
+| Infrastructure | Terraform + AWS (VPC, ALB, ECS Fargate, RDS, ElastiCache Serverless, ECR, WAF) | 1.17 / AWS provider 6.75 |
 | CI | GitHub Actions, CodeQL, Dependabot | |
 
 ```mermaid
@@ -32,6 +33,7 @@ flowchart LR
   browser -->|"/api/*"| api[Spring Boot :8080]
   next -. "/api/* (local dev proxy)" .-> api
   api --> db[(PostgreSQL 18)]
+  api --> cache[(Valkey 9.1)]
 ```
 
 The browser only ever talks to one origin. Locally, Next.js forwards `/api/*` to the backend
@@ -57,11 +59,11 @@ Swagger UI: http://localhost:8080/swagger-ui.html
 
 ### Ports already taken on your machine?
 
-The defaults are 5432 (PostgreSQL), 8080 (backend) and 3000 (frontend). To move them on your
+The defaults are 5432 (PostgreSQL), 6379 (Valkey), 8080 (backend) and 3000 (frontend). To move them on your
 machine only, copy `.env.example` to `.env` (git-ignored) and set what you need:
 
 ```bash
-cp .env.example .env   # then uncomment / edit DB_PORT, BACKEND_PORT, FRONTEND_PORT
+cp .env.example .env   # then uncomment / edit DB_PORT, CACHE_PORT, BACKEND_PORT, FRONTEND_PORT
 ```
 
 Docker Compose, `./gradlew bootRun`, `npm run dev`, `npm run gen:api` and `npm run e2e` all read
@@ -75,7 +77,7 @@ To open a SQL shell on the local database without caring about ports:
 Requirements: Docker, JDK 25 (Gradle downloads it if missing), Node.js 26.
 
 ```bash
-# Backend: starts PostgreSQL from compose.yaml automatically, then the app on :8080 (or BACKEND_PORT)
+# Backend: starts PostgreSQL and Valkey from compose.yaml, then the app on :8080 (or BACKEND_PORT)
 cd backend && ./gradlew bootRun
 
 # Frontend: dev server on :3000 (or FRONTEND_PORT) with hot reload, /api/* forwarded to the backend
@@ -123,9 +125,10 @@ DevTools is a `developmentOnly` dependency, so it is never in the jar or the Doc
 backend/                 Spring Boot (Gradle Kotlin DSL)
   src/main/java/.../auth   login, registration, lockout, CSRF
   src/main/java/.../note   sample feature (CRUD, paging, optimistic locking)
+  src/main/java/.../product, .../cart   products in PostgreSQL, carts in Valkey with a TTL
   src/main/java/.../user   users + admin API
   src/main/resources/db/migration   Flyway SQL (schema)
-  src/main/resources/db/seed        demo users (local only)
+  src/main/resources/db/seed        demo users and products (local only)
   src/main/resources/mapper         MyBatis XML
 frontend/                Next.js (App Router)
   src/app                  pages ((app)/ = logged-in area)
@@ -146,6 +149,13 @@ compose.yaml             local stack
   PostgreSQL (`@MybatisTest` + Testcontainers).
 - **Session cookie instead of JWT**: the session lives server-side (Spring Session JDBC, shared by
   all instances), the cookie is `HttpOnly` + `SameSite=Lax`, and logout really logs out.
+- **Valkey for short-lived data**: carts change often, belong to one user and may simply expire,
+  so they live in Valkey (`cart:<userId>` hashes with a 7-day TTL) instead of PostgreSQL. Valkey
+  is the open-source (BSD) fork of Redis that AWS, Google Cloud and most Linux distributions
+  ship; any Redis-compatible server works. Prices are always read from PostgreSQL, never from
+  the cache. Sessions stay in PostgreSQL so that a cache restart logs nobody out.
+- **JSpecify null safety**: every package is `@NullMarked`, like Spring Framework 7 itself, so
+  IntelliJ IDEA flags a possible `null` wherever one is not declared `@Nullable`.
 - **Static rendering + client data fetching**: pages prerender into a static shell (fast, cheap);
   data comes from the API with TanStack Query. The backend is the only security boundary.
 
@@ -195,8 +205,8 @@ not rotate on their own. Bump `db_password_version` in `terraform.tfvars`, `terr
 run the Deploy workflow. New tasks migrate with the new master password and set the new
 `app_runtime` password on startup.
 
-Rough cost of the defaults in Tokyo (NAT gateway, ALB, RDS `db.t4g.micro`, two small Fargate
-tasks, WAF): about USD 100–150/month, an estimate; check the AWS Pricing Calculator. `terraform destroy` removes it all (set
+Rough cost of the defaults in Tokyo (NAT gateway, ALB, RDS `db.t4g.micro`, ElastiCache Serverless
+for Valkey at its minimum, two small Fargate tasks, WAF): about USD 110–160/month, an estimate; check the AWS Pricing Calculator. `terraform destroy` removes it all (set
 `deletion_protection = false` first).
 
 ## Running on another cloud
@@ -205,6 +215,7 @@ Only `infra/terraform` is AWS-specific; the application has no cloud SDK in it. 
 their settings from environment variables, so Google Cloud Run, Azure Container Apps,
 Kubernetes or a single VM with Docker Compose all work. You need:
 
+- **Valkey 8+ or Redis 7+** (Memorystore, Azure Managed Redis, or a container).
 - **PostgreSQL 16+** (18 recommended) with two users: a schema owner for migrations and a login
   role for the app (Flyway creates the latter if the owner may `CREATE ROLE`).
 - **Backend container** (port 8080, health check `/actuator/health/readiness`):
@@ -216,6 +227,7 @@ Kubernetes or a single VM with Docker Compose all work. You need:
   | `DB_MIGRATION_USERNAME` / `DB_MIGRATION_PASSWORD` | the schema owner |
   | `DB_USERNAME` / `DB_PASSWORD` | the app role, e.g. `app_runtime` (password `[A-Za-z0-9]` only) |
   | `APP_SECURITY_SECURE_COOKIES` | `true` behind HTTPS (the default in `prod`) |
+  | `CACHE_ENDPOINT` | `<host>:<port>` of Valkey/Redis in cluster mode with TLS (`prod` expects that; change `spring.data.redis` in `application-prod.yaml` for a single server) |
 
 - **Frontend container** (port 3000) with `BACKEND_URL` pointing at the backend.
 - **One public origin**: route `/api/*` to the backend and everything else to the frontend (a
@@ -227,7 +239,7 @@ Kubernetes or a single VM with Docker Compose all work. You need:
 ## Before you build a real product
 
 - Rename the package (`com.example.app`), the `name` in Terraform and the page titles.
-- Remove the demo accounts (`db/seed`) and the hint on the login page.
+- Remove the demo accounts and products (`db/seed`) and the hint on the login page.
 - Set `certificate_arn`, `db_multi_az = true` and `desired_count = 2` for production.
 
 ## 日本語
@@ -236,12 +248,14 @@ Spring Boot 4.2（Java 25）＋ Next.js 16.5 ＋ PostgreSQL 18 のフルスタ�
 クローンしてすぐに機能開発を始められるよう、次のものが最初から入っています。
 
 - **バックエンド**：Spring Boot 4.2、MyBatis（SQL は XML に書く）、Flyway によるマイグレーション、
+  Valkey（Redis 互換。カートのような一時データを期限つきで持つ）、
   Spring Security（セッション Cookie・CSRF・メール＋IP ごとのログイン締め出し）、OpenAPI（Swagger UI）
 - **フロントエンド**：Next.js 16.5（App Router）、shadcn/ui、TanStack Query。API の型はバックエンドの
   OpenAPI から自動生成（Java の項目名を変えると TypeScript のビルドで気づける）
 - **テスト**：Testcontainers で本物の PostgreSQL を使う結合テスト、Vitest、Playwright の E2E
 - **Docker**：`docker compose --profile app up --build` だけで全部が動く
-- **AWS**：Terraform で VPC・ALB・ECS Fargate・RDS・ECR・WAF・GitHub OIDC のデプロイ用ロールを作成
+- **AWS**：Terraform で VPC・ALB・ECS Fargate・RDS・ElastiCache Serverless（Valkey）・ECR・WAF・
+  GitHub OIDC のデプロイ用ロールを作成
 - **CI**：GitHub Actions（テスト・E2E・Terraform の検証）、CodeQL、Dependabot
 
 ### すぐ動かす
@@ -253,8 +267,8 @@ docker compose --profile app up --build
 http://localhost:3000 を開き、`user@example.com` / `user-password`（管理者は
 `admin@example.com` / `admin-password`）でログインできます。
 
-PC でほかのアプリがポート（5432・8080・3000）を使っているときは、`.env.example` を `.env` に
-コピーして `DB_PORT` `BACKEND_PORT` `FRONTEND_PORT` を書きかえます（`.env` は git に入りません）。
+PC でほかのアプリがポート（5432・6379・8080・3000）を使っているときは、`.env.example` を `.env` に
+コピーして `DB_PORT` `CACHE_PORT` `BACKEND_PORT` `FRONTEND_PORT` を書きかえます（`.env` は git に入りません）。
 Docker Compose・`./gradlew bootRun`・`npm run dev` などがすべてこれを読みます。
 
 ### コードを変えたときの自動反映
@@ -271,6 +285,13 @@ Docker Compose・`./gradlew bootRun`・`npm run dev` などがすべてこれを
   application is currently running** をオン
 
 DevTools は開発のときだけ使う依存（`developmentOnly`）なので、jar や Docker イメージには入りません。
+
+### 一時データ（Valkey）とカートのサンプル
+
+ログインして「Shop」を開くと、商品（PostgreSQL）をカート（Valkey）に入れられます。カートは
+`cart:<ユーザーID>` のハッシュで、さわらないまま7日たつと自動で消えます（`app.cart.ttl`）。値段は
+毎回 PostgreSQL から読むので、キャッシュの値で払わせることはありません。セッションは PostgreSQL の
+ままなので、Valkey を再起動してもログアウトされません。
 
 ### マイグレーションの足し方
 
@@ -295,7 +316,7 @@ DB のパスワードは自動では変わりません（ECS はタスクの起�
 AWS 専用なのは `infra/terraform` だけで、アプリ自体にはクラウドの SDK が入っていません。
 backend・frontend とも Docker イメージで、設定は環境変数だけなので、Cloud Run・Azure Container Apps・
 Kubernetes・Docker Compose の VM などに載せられます。渡す環境変数と、要るもの（PostgreSQL・
-コンテナ2つ・`/api/*` の振り分け）は上の「Running on another cloud」にまとめています。
+Valkey・コンテナ2つ・`/api/*` の振り分け）は上の「Running on another cloud」にまとめています。
 
 ## License
 

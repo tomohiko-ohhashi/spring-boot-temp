@@ -8,8 +8,9 @@ public record PageResponse<T>(
     List<T> content, int page, int size, long totalElements, int totalPages) {
 
   public static <T> PageResponse<T> of(List<T> content, PageQuery query, long totalElements) {
-    int totalPages = (int) ((totalElements + query.size() - 1) / query.size());
-    return new PageResponse<>(content, query.page(), query.size(), totalElements, totalPages);
+    int totalPages = (int) ((totalElements + query.pageSize() - 1) / query.pageSize());
+    return new PageResponse<>(
+        content, query.pageIndex(), query.pageSize(), totalElements, totalPages);
   }
 
   public <R> PageResponse<R> map(Function<T, R> mapper) {
