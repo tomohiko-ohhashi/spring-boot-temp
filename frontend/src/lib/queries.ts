@@ -17,6 +17,7 @@ export const queryKeys = {
   adminUsers: (page: number) => ["admin", "users", page] as const,
   products: ["products"] as const,
   cart: ["cart"] as const,
+  sessions: ["account", "sessions"] as const,
 };
 
 /** The logged-in user. Resolves to null (not an error) when nobody is logged in. */
@@ -220,9 +221,11 @@ export function useUpdateProfile() {
 
 /** Changes the password. This device stays logged in; every other one is logged out. */
 export function useChangePassword() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (body: { currentPassword: string; newPassword: string }) =>
       unwrap(await api.PUT("/api/account/password", { body })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.sessions }),
   });
 }
 
@@ -251,5 +254,32 @@ export function useDeleteAccount() {
     mutationFn: async (body: { currentPassword: string }) =>
       unwrap(await api.POST("/api/account/delete", { body })),
     onSuccess: () => queryClient.clear(),
+  });
+}
+
+/** Devices the user is logged in on, most recently active first. */
+export function useSessions() {
+  return useQuery({
+    queryKey: queryKeys.sessions,
+    queryFn: async () => unwrap(await api.GET("/api/account/sessions")),
+  });
+}
+
+/** Logs out one other device. */
+export function useEndSession() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.DELETE("/api/account/sessions/{id}", { params: { path: { id } } })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.sessions }),
+  });
+}
+
+/** Logs out every device except this one. */
+export function useEndOtherSessions() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await api.DELETE("/api/account/sessions")),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.sessions }),
   });
 }

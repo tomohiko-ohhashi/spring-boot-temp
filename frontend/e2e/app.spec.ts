@@ -162,3 +162,33 @@ test("change the name, password and email address, then delete the account", asy
   await page.goto("/notes");
   await expect(page).toHaveURL(/\/login/);
 });
+
+test("log out another device from the account page", async ({ page, browser }) => {
+  const email = `e2e-devices-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Two Devices");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  // A second browser with its own cookies plays the other device.
+  const other = await browser.newContext();
+  const phone = await other.newPage();
+  await phone.goto("/login");
+  await phone.getByLabel("Email").fill(email);
+  await phone.getByLabel("Password").fill("correct-horse-battery");
+  await phone.getByRole("button", { name: "Log in" }).click();
+  await expect(phone).toHaveURL(/\/notes$/);
+
+  await page.goto("/account");
+  const devices = page.getByRole("list", { name: "Devices" });
+  await expect(devices.getByRole("listitem")).toHaveCount(2);
+  await expect(devices.getByText("This device")).toBeVisible();
+  await devices.getByRole("button", { name: "Log out" }).click();
+  await expect(devices.getByRole("listitem")).toHaveCount(1);
+
+  await phone.goto("/notes");
+  await expect(phone).toHaveURL(/\/login/);
+  await other.close();
+});

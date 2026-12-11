@@ -8,7 +8,6 @@ import com.example.app.user.UserMapper;
 import java.time.Clock;
 import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,7 +27,7 @@ class PasswordResetService {
   private final UserMapper users;
   private final Mailer mailer;
   private final PasswordEncoder passwordEncoder;
-  private final FindByIndexNameSessionRepository<?> sessions;
+  private final DeviceSessions deviceSessions;
   private final LoginThrottle loginThrottle;
   private final SecurityProperties properties;
   private final Clock clock;
@@ -38,7 +37,7 @@ class PasswordResetService {
       UserMapper users,
       Mailer mailer,
       PasswordEncoder passwordEncoder,
-      FindByIndexNameSessionRepository<?> sessions,
+      DeviceSessions deviceSessions,
       LoginThrottle loginThrottle,
       SecurityProperties properties,
       Clock clock) {
@@ -46,7 +45,7 @@ class PasswordResetService {
     this.users = users;
     this.mailer = mailer;
     this.passwordEncoder = passwordEncoder;
-    this.sessions = sessions;
+    this.deviceSessions = deviceSessions;
     this.loginThrottle = loginThrottle;
     this.properties = properties;
     this.clock = clock;
@@ -99,7 +98,6 @@ class PasswordResetService {
     // The new password also proves the address works; an old confirmation link is not needed.
     tokens.revokeEmailVerification(userId);
     loginThrottle.clearEmail(user.email());
-    // Sessions are indexed by the login name, which is the email address.
-    sessions.findByPrincipalName(user.email()).keySet().forEach(sessions::deleteById);
+    deviceSessions.endAllExcept(user.email(), null);
   }
 }

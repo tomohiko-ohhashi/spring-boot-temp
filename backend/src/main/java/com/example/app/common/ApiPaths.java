@@ -32,6 +32,8 @@ public final class ApiPaths {
   public static final String ACCOUNT_EMAIL = ACCOUNT + "/email";
   public static final String ACCOUNT_EMAIL_CONFIRM = ACCOUNT_EMAIL + "/confirm";
   public static final String ACCOUNT_DELETE = ACCOUNT + "/delete";
+  public static final String ACCOUNT_SESSIONS = ACCOUNT + "/sessions";
+  public static final String ACCOUNT_SESSION = ACCOUNT_SESSIONS + "/{id}";
 
   public static final String NOTES = API + "/notes";
   public static final String PRODUCTS = API + "/products";

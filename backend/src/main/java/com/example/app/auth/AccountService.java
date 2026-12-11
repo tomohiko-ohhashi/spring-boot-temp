@@ -20,7 +20,6 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,7 +46,7 @@ class AccountService {
   private final Mailer mailer;
   private final PasswordEncoder passwordEncoder;
   private final LoginThrottle loginThrottle;
-  private final FindByIndexNameSessionRepository<?> sessions;
+  private final DeviceSessions deviceSessions;
   private final ApplicationEventPublisher events;
   private final SecurityProperties properties;
   private final Clock clock;
@@ -58,7 +57,7 @@ class AccountService {
       Mailer mailer,
       PasswordEncoder passwordEncoder,
       LoginThrottle loginThrottle,
-      FindByIndexNameSessionRepository<?> sessions,
+      DeviceSessions deviceSessions,
       ApplicationEventPublisher events,
       SecurityProperties properties,
       Clock clock) {
@@ -67,7 +66,7 @@ class AccountService {
     this.mailer = mailer;
     this.passwordEncoder = passwordEncoder;
     this.loginThrottle = loginThrottle;
-    this.sessions = sessions;
+    this.deviceSessions = deviceSessions;
     this.events = events;
     this.properties = properties;
     this.clock = clock;
@@ -93,7 +92,7 @@ class AccountService {
       @Nullable String currentSessionId) {
     User user = checkPassword(userId, request.currentPassword(), clientIp);
     users.changePassword(userId, passwordEncoder.encode(request.newPassword()), clock.instant());
-    endSessions(user.email(), currentSessionId);
+    deviceSessions.endAllExcept(user.email(), currentSessionId);
     mailer.send(
         user.email(),
         "Your password was changed",
@@ -166,7 +165,7 @@ class AccountService {
       // Someone registered the address after the link was sent.
       throw alreadyRegistered();
     }
-    endSessions(user.email(), null);
+    deviceSessions.endAllExcept(user.email(), null);
     loginThrottle.clearEmail(user.email());
     mailer.send(
         user.email(),
@@ -194,7 +193,7 @@ class AccountService {
     }
     users.delete(userId);
     loginThrottle.clearEmail(user.email());
-    endSessions(user.email(), null);
+    deviceSessions.endAllExcept(user.email(), null);
     // Listeners (the cart, ...) clean up after the transaction commits.
     events.publishEvent(new UserDeletedEvent(userId));
   }
@@ -210,13 +209,6 @@ class AccountService {
       throw new InvalidFieldException(CURRENT_PASSWORD, "The password is not correct.");
     }
     return user;
-  }
-
-  /** Sessions are indexed by the login name, which is the email address. */
-  private void endSessions(String email, @Nullable String keep) {
-    sessions.findByPrincipalName(email).keySet().stream()
-        .filter(id -> !id.equals(keep))
-        .forEach(sessions::deleteById);
   }
 
   private static String normalize(String email) {
