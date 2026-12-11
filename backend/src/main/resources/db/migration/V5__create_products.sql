@@ -9,3 +9,6 @@ CREATE TABLE products (
     active     boolean      NOT NULL DEFAULT true,
     created_at timestamptz  NOT NULL DEFAULT now()
 );
+
+COMMENT ON TABLE products IS 'Sample catalog for the cart (carts themselves live in Valkey)';
+COMMENT ON COLUMN products.price IS 'In the smallest currency unit (yen, cents)';

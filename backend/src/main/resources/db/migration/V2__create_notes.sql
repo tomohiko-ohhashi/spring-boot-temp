@@ -10,3 +10,6 @@ CREATE TABLE notes (
 );
 
 CREATE INDEX notes_owner_id_updated_at_idx ON notes (owner_id, updated_at DESC);
+
+COMMENT ON TABLE notes IS 'Sample feature: notes, visible only to their owner';
+COMMENT ON COLUMN notes.version IS 'Optimistic locking counter (409 on a stale update)';

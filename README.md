@@ -114,10 +114,24 @@ DevTools is a `developmentOnly` dependency, so it is never in the jar or the Doc
 | Regenerate API types after changing the backend | `cd frontend && npm run gen:api` (backend running) |
 | End-to-end tests | `docker compose --profile app up -d --build && cd frontend && npm run e2e` |
 
+### Database diagram and table docs
+
+[`docs/schema`](docs/schema/README.md) has an ER diagram (Mermaid, which GitHub draws) and a page
+per table with columns, constraints and indexes. [tbls](https://github.com/k1LoW/tbls) generates it
+from the migrations, and the descriptions come from `COMMENT ON` in the SQL. After adding a
+migration:
+
+```bash
+scripts/schema-docs.sh   # needs only Docker; your local database is not touched
+```
+
+CI fails when `docs/schema` is out of date.
+
 ### Adding a feature (the sample `notes` feature is the pattern)
 
-1. **Migration**: add `backend/src/main/resources/db/migration/V5__create_xxx.sql`. Never edit a
-   migration that has been applied anywhere; add a new one instead.
+1. **Migration**: add `backend/src/main/resources/db/migration/V7__create_xxx.sql` with
+   `COMMENT ON` for the table, then run `scripts/schema-docs.sh`. Never edit a migration that
+   has been applied anywhere; add a new one instead.
 2. **Backend**: a record for the row, a `@Mapper` interface + `resources/mapper/XxxMapper.xml`,
    a service with `@Transactional`, a `@RestController` with validated request records.
 3. **Types**: `npm run gen:api` updates `frontend/src/lib/api/schema.d.ts`.
@@ -326,9 +340,20 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
   DNS に入れる DKIM のレコードを `mail_dns_records` に出します。新しい SES は送り先が確認済みの
   アドレスだけ（サンドボックス）なので、公開前に本番利用を申請します
 
+### ER 図と表の説明
+
+[`docs/schema`](docs/schema/README.md) に ER 図（Mermaid。GitHub がそのまま図にします）と、表ごとの
+列・制約・インデックスの説明があります。[tbls](https://github.com/k1LoW/tbls) がマイグレーションから
+作り、説明文は SQL の `COMMENT ON` から入ります。マイグレーションを足したら、次を流してコミットします
+（Docker だけあれば動き、手元の DB にはさわりません）。CI は図が古いままだと落ちます。
+
+```bash
+scripts/schema-docs.sh
+```
+
 ### マイグレーションの足し方
 
-`backend/src/main/resources/db/migration/` に `V5__create_xxx.sql` のように番号を上げた SQL を
+`backend/src/main/resources/db/migration/` に `V7__create_xxx.sql` のように番号を上げた SQL を
 足します。一度どこかで適用したファイルは書き換えず、変更も新しい番号のファイルで行います。
 起動時に Flyway が自動で適用します。
 

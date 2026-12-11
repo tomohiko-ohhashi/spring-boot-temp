@@ -24,3 +24,7 @@ CREATE TABLE spring_session_attributes (
     CONSTRAINT spring_session_attributes_fk FOREIGN KEY (session_primary_id)
         REFERENCES spring_session (primary_id) ON DELETE CASCADE
 );
+
+COMMENT ON TABLE spring_session IS 'Spring Session JDBC: one row per HTTP session';
+COMMENT ON COLUMN spring_session.principal_name IS 'Login name (email) of the user, for "log out everywhere"';
+COMMENT ON TABLE spring_session_attributes IS 'Spring Session JDBC: serialized session attributes';
