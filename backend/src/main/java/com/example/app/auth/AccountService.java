@@ -187,7 +187,7 @@ class AccountService {
   @Transactional
   void deleteAccount(UUID userId, AccountDtos.DeleteAccountRequest request, String clientIp) {
     User user = checkPassword(userId, request.currentPassword(), clientIp);
-    if (user.role() == Role.ADMIN && users.countByRole(Role.ADMIN) <= 1) {
+    if (user.role() == Role.ADMIN && users.countEnabledByRole(Role.ADMIN) <= 1) {
       throw new ConflictException(
           "You are the only admin. Make someone else an admin before deleting your account.");
     }

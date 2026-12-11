@@ -1,11 +1,14 @@
 package com.example.app.auth;
 
+import com.example.app.user.Permission;
 import com.example.app.user.Role;
 import com.example.app.user.User;
 import java.io.Serial;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
@@ -18,26 +21,34 @@ import org.springframework.security.core.userdetails.UserDetails;
  */
 public final class AppUserPrincipal implements UserDetails, CredentialsContainer {
 
-  @Serial private static final long serialVersionUID = 1L;
+  @Serial private static final long serialVersionUID = 2L;
 
   private final UUID id;
   private final String email;
   private final String displayName;
   private final Role role;
   private final boolean enabled;
+
+  /** The role and its permissions, as Spring Security authorities ({@code ROLE_ADMIN}, ...). */
+  private final List<String> authorities;
+
   private @Nullable String passwordHash; // erased after login
 
-  private AppUserPrincipal(User user) {
+  private AppUserPrincipal(User user, Set<Permission> permissions) {
     this.id = user.id();
     this.email = user.email();
     this.displayName = user.displayName();
     this.role = user.role();
     this.enabled = user.enabled();
     this.passwordHash = user.passwordHash();
+    this.authorities =
+        Stream.concat(
+                Stream.of(user.role().authority()), permissions.stream().map(Permission::name))
+            .toList();
   }
 
-  public static AppUserPrincipal of(User user) {
-    return new AppUserPrincipal(user);
+  public static AppUserPrincipal of(User user, Set<Permission> permissions) {
+    return new AppUserPrincipal(user, permissions);
   }
 
   public UUID id() {
@@ -58,7 +69,7 @@ public final class AppUserPrincipal implements UserDetails, CredentialsContainer
 
   @Override
   public Collection<? extends GrantedAuthority> getAuthorities() {
-    return List.of(new SimpleGrantedAuthority(role.authority()));
+    return authorities.stream().map(SimpleGrantedAuthority::new).toList();
   }
 
   @Override

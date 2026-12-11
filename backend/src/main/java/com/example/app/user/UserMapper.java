@@ -49,7 +49,14 @@ public interface UserMapper {
   /** Deletes the user; notes and email tokens go with it ({@code ON DELETE CASCADE}). */
   void delete(UUID id);
 
-  long countByRole(Role role);
+  /** Users of the role who can log in. */
+  long countEnabledByRole(Role role);
+
+  Optional<User> updateRole(
+      @Param("id") UUID id, @Param("role") Role role, @Param("now") Instant now);
+
+  Optional<User> updateEnabled(
+      @Param("id") UUID id, @Param("enabled") boolean enabled, @Param("now") Instant now);
 
   List<User> findPage(@Param("limit") int limit, @Param("offset") long offset);
 

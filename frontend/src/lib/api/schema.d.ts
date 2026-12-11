@@ -36,6 +36,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/users/{id}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a user's role
+         * @description Not your own, and not the last admin. The user is logged out everywhere, so the new permissions apply from their next login.
+         */
+        put: operations["changeRole"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{id}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enable or disable a user
+         * @description A disabled user cannot log in and is logged out everywhere. Not yourself, and not the last admin.
+         */
+        put: operations["setEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/profile": {
         parameters: {
             query?: never;
@@ -330,7 +370,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** All users, newest first */
         get: operations["list_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every role and what it may do */
+        get: operations["roles"];
         put?: never;
         post?: never;
         delete?: never;
@@ -424,8 +482,9 @@ export interface components {
             /** Format: date-time */
             expiresAt: string | null;
         };
-        UpdateProfileRequest: {
-            displayName: string;
+        ChangeRoleRequest: {
+            /** @enum {string} */
+            role: "USER" | "SUPPORT" | "ADMIN";
         };
         UserResponse: {
             /** Format: uuid */
@@ -433,10 +492,18 @@ export interface components {
             email: string;
             displayName: string;
             /** @enum {string} */
-            role: "USER" | "ADMIN";
+            role: "USER" | "SUPPORT" | "ADMIN";
+            permissions: ("USER_READ" | "USER_WRITE")[];
             emailVerified: boolean;
+            enabled: boolean;
             /** Format: date-time */
             createdAt: string;
+        };
+        SetEnabledRequest: {
+            enabled?: boolean;
+        };
+        UpdateProfileRequest: {
+            displayName: string;
         };
         ChangePasswordRequest: {
             currentPassword: string;
@@ -505,6 +572,12 @@ export interface components {
             totalElements: number;
             /** Format: int32 */
             totalPages: number;
+        };
+        RoleResponse: {
+            /** @enum {string} */
+            name: "USER" | "SUPPORT" | "ADMIN";
+            description: string;
+            permissions: ("USER_READ" | "USER_WRITE")[];
         };
         SessionResponse: {
             id: string;
@@ -726,6 +799,94 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changeRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetEnabledRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UserResponse"];
+                };
             };
             /** @description Client error */
             "4XX": {
@@ -1479,6 +1640,44 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResponseUserResponse"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    roles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RoleResponse"][];
                 };
             };
             /** @description Client error */

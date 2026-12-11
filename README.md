@@ -55,6 +55,7 @@ Open http://localhost:3000 and log in with a demo account:
 | Email | Password | Role |
 |---|---|---|
 | `user@example.com` | `user-password` | USER |
+| `support@example.com` | `support-password` | SUPPORT (sees users, cannot change them) |
 | `admin@example.com` | `admin-password` | ADMIN |
 
 Swagger UI: http://localhost:8080/swagger-ui.html
@@ -156,6 +157,35 @@ type; `ApiError.type` gives the name without the prefix.
   `null`.
 - **Page numbers** (`PageResponse`: `content`, `totalPages`, ...) only where people need "page 3 of
   10", like the admin user table. It costs a `count(*)` and gets slower with deep `OFFSET`s.
+
+### Roles and permissions
+
+Code checks **permissions**, never role names. Each user has one role; the `roles` and
+`role_permissions` tables say what each role may do:
+
+| Role | Permissions |
+|---|---|
+| USER | (none: only their own data) |
+| SUPPORT | `USER_READ` |
+| ADMIN | `USER_READ`, `USER_WRITE` |
+
+```java
+@RequirePermission(Permission.USER_WRITE)
+@PutMapping(ApiPaths.ADMIN_USER_ROLE)
+public UserResponse changeRole(...)
+```
+
+To add a permission: a constant in `user/Permission.java`, grant it in a migration
+(`INSERT INTO role_permissions ...`), protect the endpoint with `@RequirePermission`. To add a role:
+a constant in `user/Role.java` and rows in `roles` / `role_permissions`. Permissions are read at
+login and kept in the session; changing a user's role or disabling them logs them out everywhere,
+so they never keep old permissions. `GET /api/auth/me` returns `permissions`, and the frontend's
+`can(user, "USER_WRITE")` hides what would fail (the backend still checks every call).
+
+The admin screen (`/admin`) lists users, changes roles, disables and enables users, and shows the
+roles. Nobody can change their own role or disable themselves, and the last admin cannot be
+demoted or disabled. Roles are edited in migrations, not on screen: a mistake there would change
+everyone's access at once.
 
 ### Adding a feature (the sample `notes` feature is the pattern)
 
@@ -349,8 +379,8 @@ Spring Boot 4.2（Java 25）＋ Next.js 16.5 ＋ PostgreSQL 18 のフルスタ�
 docker compose --profile app up --build
 ```
 
-http://localhost:3000 を開き、`user@example.com` / `user-password`（管理者は
-`admin@example.com` / `admin-password`）でログインできます。
+http://localhost:3000 を開き、`user@example.com` / `user-password`（サポートは
+`support@example.com` / `support-password`、管理者は `admin@example.com` / `admin-password`）でログインできます。
 
 PC でほかのアプリがポート（5432・6379・1025・8025・8080・3000）を使っているときは、`.env.example` を
 `.env` にコピーして `DB_PORT` `CACHE_PORT` `MAIL_PORT` `MAIL_UI_PORT` `BACKEND_PORT` `FRONTEND_PORT` を書きかえます（`.env` は git に入りません）。
@@ -400,6 +430,18 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
 - 本番は SMTP ならどのサービスでも使えます。AWS では `mail_domain` を入れると Amazon SES を用意し、
   DNS に入れる DKIM のレコードを `mail_dns_records` に出します。新しい SES は送り先が確認済みの
   アドレスだけ（サンドボックス）なので、公開前に本番利用を申請します
+
+### ロールと権限
+
+コードで見るのは**権限**で、ロールの名前は見ません。ユーザーはロールを1つ持ち、ロールごとの権限は
+`roles` と `role_permissions` の表にあります（USER：なし、SUPPORT：`USER_READ`、ADMIN：`USER_READ` `USER_WRITE`）。
+API は `@RequirePermission(Permission.USER_WRITE)` のように守ります。
+
+- 権限を足す：`user/Permission.java` に定数 → マイグレーションで `role_permissions` に行を足す → API に `@RequirePermission`
+- 権限はログインのときに読んでセッションに持ちます。ロールを変えたり止めたりしたユーザーは全端末でログアウトするので、古い権限が残りません
+- フロントは `GET /api/auth/me` の `permissions` を見て、`can(user, "USER_WRITE")` でできないボタンを隠します（API でも必ず確かめます）
+- 管理画面（`/admin`）でユーザー一覧・ロールの変更・止める／戻す・ロールの一覧ができます。自分自身は変えられず、最後の管理者は外せません。
+  ロールの中身は画面ではなくマイグレーションで変えます（まちがえると全員の権限が一度に変わるので）
 
 ### ER 図と表の説明
 

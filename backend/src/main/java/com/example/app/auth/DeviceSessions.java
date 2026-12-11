@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
  * API names a session by a hash of its id instead.
  */
 @Service
-class DeviceSessions {
+public class DeviceSessions {
 
   private static final String USER_AGENT = "app.userAgent";
   private static final String IP_ADDRESS = "app.ipAddress";
@@ -74,7 +74,7 @@ class DeviceSessions {
   }
 
   /** Ends every session of the user except {@code keep} (null: every session). */
-  void endAllExcept(String email, @Nullable String keep) {
+  public void endAllExcept(String email, @Nullable String keep) {
     Map<String, ? extends Session> all = sessions.findByPrincipalName(email);
     all.keySet().stream().filter(id -> !id.equals(keep)).forEach(sessions::deleteById);
   }

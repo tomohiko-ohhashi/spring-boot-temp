@@ -105,3 +105,9 @@ management:
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+
+logging:
+  level:
+    # This app's own logs, including the SQL MyBatis runs (at DEBUG). Set LOG_LEVEL=DEBUG in
+    # ../.env to see them locally; production keeps INFO.
+    com.example.app: ${LOG_LEVEL:INFO}
