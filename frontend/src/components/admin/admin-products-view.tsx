@@ -25,8 +25,7 @@ import {
   useCreateProduct,
   useUpdateProduct,
 } from "@/lib/queries";
-
-const yen = new Intl.NumberFormat("ja-JP", { style: "currency", currency: "JPY" });
+import { formatPrice } from "@/lib/money";
 
 /**
  * A typical master maintenance screen: search, a list, and one form that adds or edits. Products
@@ -111,7 +110,7 @@ export function AdminProductsView() {
                 <TableCell className="font-mono text-xs">{product.sku}</TableCell>
                 <TableCell className="font-medium">{product.name}</TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {yen.format(product.price)}
+                  {formatPrice(product.price)}
                 </TableCell>
                 <TableCell>
                   <Badge variant={product.active ? "secondary" : "outline"}>

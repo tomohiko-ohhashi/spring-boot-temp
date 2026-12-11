@@ -9,117 +9,63 @@ import {
   CardAction,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  type Cart,
+  type Product,
   useCart,
   useClearCart,
-  useProducts,
+  useExchangeRates,
   useRemoveFromCart,
   useSetCartQuantity,
 } from "@/lib/queries";
+import { formatConverted, formatPrice } from "@/lib/money";
+import { useHydrated } from "@/lib/use-hydrated";
 
-/** Prices are integers in the currency's smallest unit (see V5__create_products.sql). */
-const CURRENCY = "JPY";
 const MAX_QUANTITY = 99;
 
-const priceFormat = new Intl.NumberFormat(undefined, { style: "currency", currency: CURRENCY });
-
-export function formatPrice(amount: number) {
-  return priceFormat.format(amount);
-}
-
-/**
- * Products from PostgreSQL and a cart kept in Valkey. The cart outlives the page and the session
- * but disappears on its own after a week without changes.
- */
-export function ShopView() {
-  const products = useProducts();
+/** Adds one more of the product; the cart shows it at once (optimistic update). */
+export function AddToCartButton({ product }: { product: Product }) {
+  const hydrated = useHydrated();
   const cart = useCart();
   const setQuantity = useSetCartQuantity();
-
-  const quantityInCart = (productId: string) =>
-    cart.data?.items.find((item) => item.productId === productId)?.quantity ?? 0;
-
-  const add = (productId: string, name: string) => {
-    const quantity = Math.min(quantityInCart(productId) + 1, MAX_QUANTITY);
-    setQuantity.mutate(
-      { productId, quantity },
-      {
-        onSuccess: () => toast.success(`Added ${name} to the cart.`),
-        onError: (e) => toast.error(e.message),
-      },
-    );
-  };
+  const inCart = cart.data?.items.find((item) => item.productId === product.id)?.quantity ?? 0;
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Shop</h1>
-
-      <div className="grid gap-6 md:grid-cols-[1fr_20rem] md:items-start">
-        <section aria-label="Products">
-          {products.isPending ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Skeleton className="h-32" />
-              <Skeleton className="h-32" />
-            </div>
-          ) : products.isError ? (
-            <Alert variant="destructive">
-              <AlertDescription>Could not load products: {products.error.message}</AlertDescription>
-            </Alert>
-          ) : products.data.length === 0 ? (
-            <p className="py-8 text-center text-muted-foreground">No products yet.</p>
-          ) : (
-            <ul className="grid gap-3 sm:grid-cols-2">
-              {products.data.map((product) => (
-                <li key={product.id}>
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>{product.name}</CardTitle>
-                      <CardDescription>{product.sku}</CardDescription>
-                    </CardHeader>
-                    <CardFooter className="justify-between">
-                      <span className="font-medium tabular-nums">{formatPrice(product.price)}</span>
-                      <Button
-                        size="sm"
-                        disabled={setQuantity.isPending}
-                        onClick={() => add(product.id, product.name)}
-                      >
-                        <PlusIcon data-icon="inline-start" />
-                        Add to cart
-                      </Button>
-                    </CardFooter>
-                  </Card>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <CartPanel cart={cart.data} pending={cart.isPending} error={cart.error} />
-      </div>
-    </div>
+    <Button
+      size="sm"
+      // Rendered on the server too: stay disabled until the browser knows the cart.
+      disabled={!hydrated || cart.isPending || inCart >= MAX_QUANTITY}
+      onClick={() =>
+        setQuantity.mutate(
+          { productId: product.id, quantity: inCart + 1, product },
+          {
+            onSuccess: () => toast.success(`Added ${product.name} to the cart.`),
+            onError: (e) => toast.error(e.message),
+          },
+        )
+      }
+    >
+      <PlusIcon data-icon="inline-start" />
+      Add to cart
+    </Button>
   );
 }
 
-function CartPanel({
-  cart,
-  pending,
-  error,
-}: {
-  cart: Cart | undefined;
-  pending: boolean;
-  error: Error | null;
-}) {
+/**
+ * The cart, kept in Valkey. It outlives the page and the session but disappears on its own after
+ * a week without changes. Quantity changes show at once and roll back if the server refuses.
+ */
+export function CartPanel() {
+  const { data: cart, isPending: pending, error } = useCart();
   const setQuantity = useSetCartQuantity();
   const remove = useRemoveFromCart();
   const clear = useClearCart();
-  const busy = setQuantity.isPending || remove.isPending || clear.isPending;
+  // Quantity changes are optimistic, so only removing and emptying wait for the server.
+  const busy = remove.isPending || clear.isPending;
   const onError = (e: Error) => toast.error(e.message);
 
   return (
@@ -223,9 +169,31 @@ function CartPanel({
                 {formatPrice(cart.total)}
               </span>
             </div>
+            <ConvertedTotal total={cart.total} />
           </>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * The total in other currencies, from rates another service gives (see ExchangeRateService). Shows
+ * nothing while they load or when the service is down: the yen total is what is charged anyway.
+ */
+function ConvertedTotal({ total }: { total: number }) {
+  const { data } = useExchangeRates();
+  // Dollars first, then the rest in a stable order (the API sorts them by code).
+  const rates = Object.entries(data?.rates ?? {}).sort(
+    ([a], [b]) => Number(b === "USD") - Number(a === "USD") || a.localeCompare(b),
+  );
+  if (!data?.date || rates.length === 0) {
+    return null;
+  }
+  return (
+    <p className="text-right text-xs text-muted-foreground" data-testid="cart-converted">
+      ≈ {rates.map(([currency, rate]) => formatConverted(total, currency, rate)).join(" · ")}
+      <span className="block">ECB reference rates of {data.date}</span>
+    </p>
   );
 }

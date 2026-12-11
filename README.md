@@ -20,12 +20,18 @@ Terraform for AWS. Clone it and start building features on day one.
 | Short-lived data (carts) | Valkey (Redis-compatible) via Spring Data Redis | 9.1 |
 | Email | Spring Mail over SMTP (Amazon SES on AWS, Mailpit locally) | Mailpit 1.35 |
 | API docs | springdoc-openapi (OpenAPI 3.1, Swagger UI) | 3.2.1 |
+| File storage | Any S3-compatible store through AWS SDK for Java v2 (Amazon S3 on AWS, SeaweedFS locally) | 2.60 / SeaweedFS 4.57 |
+| Background work | ShedLock (scheduled jobs), a task queue in PostgreSQL, Spring Batch | 7.12 / – / 6.1 |
+| Push notifications | Web Push (RFC 8030 / 8291 / 8292) written with the JDK's own crypto, no library | – |
+| Calling other services | HTTP interface clients on `RestClient` (JDK HttpClient), Spring Framework's `@Retryable` | – |
+| Webhooks | Standard Webhooks signatures (HMAC-SHA256), checked with the JDK's own crypto | – |
+| GraphQL (study sample only) | Spring for GraphQL / graphql-java | 2.1.0 / 26.1 |
 | Frontend | Next.js (App Router, Cache Components, React Compiler) / React | 16.5.1 / 19.3 |
 | UI | shadcn/ui (Base UI) + Tailwind CSS | 4.3 |
 | Data fetching | TanStack Query + openapi-fetch (types generated from the backend) | |
 | Node.js | LTS | 26 |
 | Tests | JUnit 5 + Testcontainers, Vitest + Testing Library, Playwright | |
-| Infrastructure | Terraform + AWS (VPC, ALB, ECS Fargate, RDS, ElastiCache Serverless, ECR, WAF, AWS Backup) | 1.17 / AWS provider 6.75 |
+| Infrastructure | Terraform + AWS (VPC, ALB, ECS Fargate, RDS, ElastiCache Serverless, S3, ECR, WAF, AWS Backup, EventBridge Scheduler) | 1.17 / AWS provider 6.75 |
 | CI | GitHub Actions, CodeQL, Dependabot | |
 
 ```mermaid
@@ -36,6 +42,10 @@ flowchart LR
   api --> db[(PostgreSQL 18)]
   api --> cache[(Valkey 9.1)]
   api --> smtp[SMTP: SES / Mailpit]
+  api --> files[(S3 / SeaweedFS)]
+  api --> push[Browser push services]
+  api --> rates[Exchange rate API]
+  inventory[Inventory system] -->|"webhook"| api
 ```
 
 The browser only ever talks to one origin. Locally, Next.js forwards `/api/*` to the backend
@@ -65,12 +75,12 @@ http://localhost:8025.
 
 ### Ports already taken on your machine?
 
-The defaults are 5432 (PostgreSQL), 6379 (Valkey), 1025 + 8025 (Mailpit), 8080 (backend) and 3000
-(frontend). To move them on your machine only, copy `.env.example` to `.env` (git-ignored) and set
+The defaults are 5432 (PostgreSQL), 6379 (Valkey), 1025 + 8025 (Mailpit), 8333 (file storage),
+8080 (backend) and 3000 (frontend). To move them on your machine only, copy `.env.example` to `.env` (git-ignored) and set
 what you need:
 
 ```bash
-cp .env.example .env   # then uncomment / edit DB_PORT, CACHE_PORT, MAIL_PORT, BACKEND_PORT, ...
+cp .env.example .env   # then uncomment / edit DB_PORT, CACHE_PORT, MAIL_PORT, STORAGE_PORT, ...
 ```
 
 Docker Compose, `./gradlew bootRun`, `npm run dev`, `npm run gen:api` and `npm run e2e` all read
@@ -95,6 +105,9 @@ cd backend && ./gradlew bootRun
 # Frontend: dev server on :3000 (or FRONTEND_PORT) with hot reload, /api/* forwarded to the backend
 cd frontend && npm ci && npm run dev
 ```
+
+`bootRun` starts the containers of `compose.yaml` only when none of them is running. After a pull
+that adds a service (file storage was added later), run `docker compose up -d` once.
 
 No local database at all? `./gradlew bootTestRun` runs the backend against a throwaway
 Testcontainers PostgreSQL.
@@ -146,7 +159,7 @@ including 401/403 from Spring Security and Spring MVC's own 405/415. Branch on `
 | `unauthenticated` / `invalid-credentials` | 401 | not logged in / wrong email or password |
 | `forbidden` / `csrf-token-invalid` | 403 | missing role / missing or stale CSRF token |
 | `not-found` / `conflict` | 404 / 409 | no such row (or not yours) / someone else saved first |
-| `too-many-requests` | 429 | login lockout, email resend cooldown |
+| `too-many-requests` | 429 | rate limits (with `Retry-After` and `retryAfter`), login lockout, email resend cooldown |
 | `internal-error` | 500 | anything unexpected (logged, details never sent) |
 | status name, e.g. `method-not-allowed` | any | other errors Spring raises itself |
 
@@ -181,7 +194,7 @@ Code checks **permissions**, never role names. Each user has one role; the `role
 |---|---|
 | USER | (none: only their own data) |
 | SUPPORT | `USER_READ` |
-| ADMIN | `USER_READ`, `USER_WRITE`, `PRODUCT_WRITE` |
+| ADMIN | `USER_READ`, `USER_WRITE`, `PRODUCT_WRITE`, `NOTICE_SEND` |
 
 ```java
 @RequirePermission(Permission.USER_WRITE)
@@ -219,6 +232,254 @@ everyone's access at once.
 The Admin menu shows only the screens the user's permissions allow (`adminSections` in
 `frontend/src/lib/permissions.ts`); add a screen there and in `app/(app)/admin/`.
 
+### In-app notifications
+
+The bell in the header shows how many notifications are unread (checked every minute and when the
+tab gets focus); `/notifications` lists them newest first and opens each one's link.
+
+- Any feature tells a user something with `NotificationService.notify(userId, title, body, link)`.
+  It joins the caller's transaction, so the notice exists only if what it talks about was saved.
+  Registration sends a welcome; password, email, two-factor and passkey changes leave a notice next
+  to the email they already send.
+- Admins with `NOTICE_SEND` send one to every enabled user from `/admin/notices` (one row per
+  user, so read state is per user).
+- `link` is a path inside the app only (`/shop`, never `https://...` or `//...`), so a notice
+  cannot send users to another site.
+- Every query is scoped by the user; someone else's notification is a 404.
+- Read notifications are deleted after `app.notifications.read-retention` (90 days) by a daily
+  job; unread ones stay.
+- Each notification is also pushed to the user's browsers that turned on push (next section).
+
+### Push notifications (Web Push)
+
+The bell's notifications can also pop up on the user's phone or computer while the app is closed.
+Account → **Push notifications** → **Turn on** in each browser (Chrome, Edge, Firefox, Safari;
+on iPhone and iPad, from the app added to the Home Screen). **Send a test** checks it.
+
+| What | How |
+|---|---|
+| Sending | `NotificationService.notify` / `notifyEveryone` call `PushService`, which adds one `push.send` task per browser to the task queue (in the same transaction). A busy push service (429, 5xx) is retried by the queue; one that says the subscription is gone (404, 410) makes the app forget it. Anything else can call `pushService.sendToUserLater(userId, PushMessage.of(title, body, "/path"))` |
+| Protocol | The app speaks Web Push itself (`push/`): each message is encrypted for that one browser (RFC 8291, AES-128-GCM; the push service in between cannot read it), and every request carries a VAPID token signed with the server's key (RFC 8292). About 300 lines on the JDK's own ECDH, HKDF, AES-GCM and ECDSA, checked against the RFC's example in `PushEncryptionTest` |
+| Browser | `frontend/public/sw.js`, a service worker that shows the notification and opens its link (paths inside the app only). It caches nothing. `src/lib/push.ts` subscribes; each visit re-saves the subscription, so the server knows it is still alive |
+| Keys | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` (base64url as `npx web-push generate-vapid-keys` prints them, or PEM). Locally, without them, the backend makes a pair at startup, so browsers subscribe again after a restart (automatically, on the next visit). On AWS, Terraform generates the pair into Secrets Manager (`push.tf`); in production nothing is generated, and push stays off without keys |
+| Tests | `PushIntegrationTest` runs a fake push service, decrypts what it receives and checks the VAPID signature; the E2E test turns push on and off with a stand-in for the browser's push service |
+
+Rules that keep it safe:
+
+- **Only real push services.** The endpoint comes from the browser, so the server posts only to
+  `app.push.allowed-hosts` (FCM, Mozilla, Apple, Microsoft by default) over https, never follows
+  redirects, and refuses keys that are not points on P-256. Otherwise anyone could make the server
+  send requests to internal addresses.
+- **Logging out stops the pushes.** A subscription remembers the login session it was saved in;
+  logging out, "log out other devices", a password change or an admin's "log out everywhere"
+  deletes it on the server, and logging out in the browser also unsubscribes it there. A browser
+  never carries one user's subscription over to the next person who logs in.
+- **Short and private.** A push holds at most about 4 KB, so titles and bodies are cut
+  (`PushMessage.of`); the text is encrypted end to end, but keep secrets out of it anyway: it shows
+  on the lock screen.
+- Push needs a secure context: https, or `http://localhost` / `http://127.0.0.1`. On a LAN or
+  Tailscale address over plain http the card says the browser cannot do it.
+
+Not needed? Delete the `push` package, `V14__create_push_subscriptions.sql`, `public/sw.js`,
+`src/lib/push.ts`, `push-card.tsx`, `push.tf`, and the two calls in `NotificationService`.
+
+### File uploads (note attachments)
+
+Each note can hold files: open "0 files" under a note, then **Attach a file**. Images show as
+thumbnails; other files download.
+
+| What | How |
+|---|---|
+| Storage | Any S3-compatible store (`storage/ObjectStorage.java`). Locally the `storage` container (SeaweedFS, data in the `storage-data` volume); on AWS a private S3 bucket (`infra/terraform/app/storage.tf`). The database keeps the name, type and size (`note_attachments`); the bytes are in the bucket under `users/<user>/notes/<note>/<id>` |
+| Upload | `POST /api/notes/{noteId}/attachments`, multipart, field `file`. The file goes through the backend, so the bucket stays private and no CORS or extra CSP is needed |
+| Download | `GET /api/notes/{noteId}/attachments/{id}` streams it back after the owner check. Images open in the browser, everything else downloads (`Content-Disposition`); `nosniff` and the API's CSP stop a file from running as a page |
+| Types | Only `png jpg jpeg gif webp pdf txt csv md`, by extension, and the first bytes must match (a page renamed to `cat.png` is refused). The content type sent back comes from this list, never from the browser. No SVG or HTML: they can carry scripts |
+| Limits | 10 MB per file (`ATTACHMENT_MAX_SIZE`) and 10 files per note (`app.attachments.max-per-note`); the page checks both before sending, and the API answers 413 / 409 |
+| Cleanup | Deleting an attachment, a note or an account deletes the files too, through the task queue (retried until storage answers). The nightly `orphanFiles` batch job sweeps up anything left over |
+| Backups | On AWS the bucket keeps old versions for `storage_noncurrent_days` (30), so a deleted or overwritten file can be brought back; with `backup_copy_region` every file is also replicated to a bucket there |
+
+For files much larger than 10 MB (video), let the browser upload straight to S3 with a presigned
+URL instead: the backend then only signs the URL and records the result. That needs CORS on the
+bucket and the bucket's host in the page's `connect-src`. Not needed? Delete the `attachment` and
+`storage` packages, `V11__create_note_attachments.sql`, `note-attachments.tsx`, the `storage`
+service and `storage.tf`.
+
+### Background work: scheduled jobs, a task queue and batch jobs
+
+Three tools, from small to large:
+
+| Tool | Use it for | Example in the template |
+|---|---|---|
+| `@Scheduled` + `@SchedulerLock` (ShedLock) | Short, periodic housekeeping in the web app | Deleting expired email links and old login failures (hourly), read notifications after 90 days and failed tasks after 30 days (daily) |
+| `TaskQueue.add(type, payload)` + a `TaskHandler` | Follow-up work of a change: must happen, may fail, can wait seconds | Deleting a note's or an account's files from storage |
+| Spring Batch job | Long or heavy work over many rows or files, in its own process | `orphanFiles`: every night, deletes stored files that no attachment points to |
+
+**Scheduled jobs.** Every backend instance runs the scheduler; ShedLock (`scheduling/SchedulingConfig`,
+table `shedlock`) lets one of them run each job at a time. Name the lock after the job:
+
+```java
+@Scheduled(cron = "0 37 3 * * *")
+@SchedulerLock(name = "notification-cleanup")
+public void deleteOldReadNotifications() { ... }
+```
+
+Cron times are in the server's time zone (UTC on AWS).
+
+**Task queue** (`queue/`, table `task_queue`). Add a task inside the transaction of the change that
+needs it, so the two commit or roll back together (an "outbox"):
+
+```java
+@Transactional
+public void delete(...) {
+  String key = attachments.delete(...);   // the row
+  storageCleanup.deleteLater(key);        // a task: storage.delete-object {key}
+}
+```
+
+Workers on every instance poll every second and take tasks with `FOR UPDATE SKIP LOCKED`, so each
+task runs once and a busy task never blocks the others. A task runs in one transaction with the
+removal of its row: when it fails, its database changes roll back and it is tried again after 10 s,
+20 s, 40 s, ... up to an hour; after 8 attempts it stays in the table with `failed_at` and
+`last_error` (look with `SELECT * FROM task_queue WHERE failed_at IS NOT NULL`, retry with
+`UPDATE task_queue SET failed_at = NULL, attempts = 0, run_at = now() WHERE id = ...`). A task can
+run twice (a crash after the work, before the commit), so handlers must be safe to repeat. A new
+kind of task is a `@Component` implementing `TaskHandler<YourPayloadRecord>`.
+
+PostgreSQL is enough for thousands of tasks a minute and needs nothing new to run. Reach for SQS
+or another broker when other systems publish the work too, or the volume is far beyond that.
+
+**Batch jobs** (`batch/`, tables `BATCH_*`). The same image with the `batch` profile runs one job
+and exits with 0 (done) or 1 (failed); Spring Batch records every run, its counts and where it
+stopped. On AWS, EventBridge Scheduler starts each job as its own ECS task
+(`infra/terraform/app/batch.tf`, `orphan_files_schedule`, default 04:30 in `batch_timezone`);
+the Deploy workflow keeps those tasks on the deployed image. Locally:
+
+```bash
+cd backend && ./gradlew bootRun --args='--spring.profiles.active=batch --spring.batch.job.name=orphanFiles'
+```
+
+To run one on AWS now (Console: ECS → the cluster → Tasks → Run new task, family
+`<prefix>-batch-orphan-files`, the private subnets and the tasks' security group) or with
+`aws ecs run-task`. To add a job: a `Job` bean in `batch/`, and a line in `local.batch_jobs`.
+
+### Rate limits
+
+Every API call counts against a limit, per user (or per client IP before login), so one script or
+one stuck browser cannot take the API for itself. Calls that are expensive or cost money, such as
+sending email, get stricter limits of their own:
+
+| Policy | Limit | Per | Where |
+|---|---|---|---|
+| `api` | 600 / minute | user (IP before login) | every API call |
+| `sign-in` | 30 / 5 minutes | client IP | log in, passkey login (on top of the per-email lockout) |
+| `sign-up` | 20 / hour | client IP | register |
+| `email` | 10 / hour | user (IP before login) | resend confirmation, forgot password, change email, admin "send reset link" |
+| `upload` | 100 / hour | user | note attachments |
+| `push-test` | 10 / hour | user | Account → Push notifications → Send a test |
+| `broadcast` | 10 / hour | user | admin notices to everyone |
+
+Over a limit, the answer is 429 (`too-many-requests`) with `Retry-After` in seconds and a
+message such as "Try again in 3 minutes.", which the page shows. Limits allow bursts: all
+`limit` calls may come at once, after which one more is allowed every period / limit.
+
+To limit a method, name a policy on it and add the policy to `app.rate-limits.policies` in
+`application.yaml` (a name with no policy stops the app at startup):
+
+```java
+@RateLimit("sign-up")
+@PostMapping(ApiPaths.AUTH_REGISTER)
+public UserResponse register(...)
+```
+
+The counts live in Valkey, so they hold across all backend instances, with one small key per
+caller that expires on its own (`ratelimit/gcra.lua`: the generic cell rate algorithm, one
+atomic script using Valkey's clock). If Valkey is down, calls are let through rather than refused.
+`RATE_LIMITS_ENABLED=false` turns them all off. The integration tests run with them off, except
+`RateLimitIntegrationTest`. On AWS, the WAF's per-IP limits stop floods before they reach the
+app; these limits work on any cloud and know who is logged in.
+
+### Talking to other systems: calling an API, receiving webhooks
+
+Two samples show both directions, with the parts that are easy to get wrong.
+
+**Calling an API** (`integration/exchangerate/`): the cart shows its total in US dollars and euros
+too, from the ECB reference rates at [Frankfurter](https://frankfurter.dev) (free, no key).
+
+| What | How |
+|---|---|
+| Client | An interface with `@GetExchange` (`ExchangeRateApi`); Spring makes the client (`@ImportHttpServices`). Base URL and timeouts in `application.yaml` (`spring.http.serviceclient.exchange-rates.*`); every client waits at most 2 s to connect and 5 s for an answer (`spring.http.clients.*`) |
+| Retries | `@Retryable` on `RatesFetcher.fetch`: up to 3 tries, 200 ms then 400 ms apart with jitter, only for timeouts, 5xx and 429 (a 400 means our request is wrong; trying again will not help). It goes on a separate bean because it works through a proxy. The HTTP client is the JDK's (`spring.http.clients.imperative.factory: jdk`): Apache HttpClient, which the S3 client brings along, would otherwise be picked and quietly retry 429 and 503 itself |
+| When it is down | `ExchangeRateService` keeps the last good answer, asks again after an hour, and when that fails keeps showing the old answer for up to 3 days; after that the page shows the yen total alone. A page never fails because of another service |
+| Tests | `ExchangeRateIntegrationTest` points the client at a local stand-in (`FakeExchangeRates`) that can answer 503, 400, ... |
+
+Point it elsewhere with `EXCHANGE_RATES_URL`. For your own API: copy the interface, add a group
+to `ExchangeRateConfig`, and keep retries on calls that are safe to repeat (GET, or a POST with an
+idempotency key).
+
+**Receiving webhooks** (`integration/webhook/`): an inventory system tells the shop that a price
+changed or a product is discontinued, at `POST /api/webhooks/inventory`. Messages follow
+[Standard Webhooks](https://www.standardwebhooks.com/), the format Svix, Resend, Clerk and others
+use:
+
+| Step | How |
+|---|---|
+| Who sent it | `webhook-signature: v1,<base64 HMAC-SHA256 of "id.timestamp.body">` with a shared secret (`INVENTORY_WEBHOOK_SECRET`, raw or `whsec_` + base64), checked over the exact bytes received, in constant time. Several signatures are allowed, so the secret can be rotated without a gap. No secret configured: 404 |
+| Replays | `webhook-timestamp` must be within 5 minutes |
+| Repeats | Senders retry until they get a 2xx, so each `webhook-id` is recorded (`webhook_events`) and a repeat answers 204 and does nothing. Ids are forgotten after 30 days |
+| Slow work | The message goes on the task queue in the same transaction, and the answer is 204 at once; the change is made by the queue, with its retries |
+| Order | Messages can arrive out of order; a change older than the product's last update is ignored |
+
+Try it with the backend running (`scripts/send-webhook.sh` signs with the local secret):
+
+```bash
+scripts/send-webhook.sh price-changed MUG-001 1500
+```
+
+On AWS, Terraform generates the secret into Secrets Manager (`webhooks.tf`); give its value to the
+sender. The endpoint needs no login and no CSRF token: the signature is its authentication.
+
+### Frontend patterns
+
+Each common page shape has one working example to copy:
+
+| Pattern | Where | How |
+|---|---|---|
+| Server rendering (SSR) | `/shop` product list | A Server Component (`components/shop/product-list.tsx`) calls the API with `serverApi()` (`lib/api/server.ts`: typed like the browser client, passes on the session cookie) inside `<Suspense>`, so the shell shows at once and the products stream in |
+| Search in the URL | `/shop?q=mug` | `next/form` submits as a client-side navigation; the URL can be shared and Back undoes a search, and the form works before JavaScript loads |
+| Optimistic update | cart `+` / `-` / Add to cart | `useSetCartQuantity` changes the cached cart at once (`lib/cart.ts`), rolls back on error, then takes the server's cart |
+| Infinite scroll | `/notifications` | `LoadMore` (`components/layout/load-more.tsx`) loads the next cursor page near the bottom (IntersectionObserver) and is a real button too. `/notes` keeps an explicit "Load more" |
+| Loading | `(app)/loading.tsx` | Shown at once while a page is prepared |
+| Errors | `(app)/error.tsx`, `global-error.tsx` | "Try again" re-renders the page (`retry()`); the header stays |
+| 404 | `app/not-found.tsx` | A ghost that floats (still for users who ask for less motion) and talks when poked |
+| Dark mode | header and home page | `ThemeToggle` cycles light, dark, system; next-themes sets the `dark` class before the page paints |
+
+### GraphQL sample (for learning)
+
+The app talks REST. Next to it, `POST /api/graphql` serves a small GraphQL schema over the same
+data, to see how the two compare. Open **GraphQL** in the header: pick an example, run it, and
+read what REST would need for the same thing.
+
+```graphql
+{ me { displayName notes(first: 3) { nodes { title } } cart { total lines { product { name } } } } }
+```
+
+| What | Where |
+|---|---|
+| Schema | `backend/src/main/resources/graphql/schema.graphqls`; locally also at `/api/graphql/schema` |
+| Resolvers | `graphql/GraphQlController.java`: `@QueryMapping`, `@SchemaMapping` (a field runs only when asked for), `@MutationMapping` |
+| N+1 | `CartLine.product` uses `@BatchMapping`: one `WHERE id IN (...)` for all lines, not one query per line |
+| Validation | `createNote` takes `NoteDtos.CreateNoteRequest`, so the rules are the same as `POST /api/notes` |
+| Errors | Still HTTP 200, with `errors[].extensions.classification` (`BAD_REQUEST`, `NOT_FOUND`); other failures say only `INTERNAL_ERROR` (`GraphQlConfig`) |
+| Limits | Queries deeper than 8 levels or with more than 200 fields are rejected before they run. Production turns off introspection and `/api/graphql/schema` |
+| Security | Same as REST: session cookie and CSRF header (`lib/graphql.ts` adds it), and every resolver goes through the REST services |
+| Frontend | `components/graphql/` (the playground) and `lib/graphql.ts` (a 20-line `fetch` client) |
+
+When to reach for it: several clients (web, mobile, partners) that each want a different shape,
+or screens that show deep, connected data. For one Next.js frontend with generated OpenAPI types,
+REST stays simpler: HTTP caching works, and errors are status codes. Not needed? Delete the
+`graphql` packages (backend and frontend), `schema.graphqls`, the `spring.graphql` settings, the
+`GraphQL` nav line and the dependency.
+
 ### Adding a feature (the sample `notes` feature is the pattern)
 
 1. **Migration**: add `backend/src/main/resources/db/migration/V7__create_xxx.sql` with
@@ -239,6 +500,12 @@ backend/                 Spring Boot (Gradle Kotlin DSL)
   src/main/java/.../note   sample feature (CRUD, cursor paging, optimistic locking)
   src/main/java/.../product, .../cart   products in PostgreSQL, carts in Valkey with a TTL
   src/main/java/.../user   users + admin API
+  src/main/java/.../attachment, .../storage   note files and the S3 client
+  src/main/java/.../scheduling, .../queue, .../batch   ShedLock, the task queue, Spring Batch jobs
+  src/main/java/.../notification, .../push   the bell, and Web Push to browsers
+  src/main/java/.../integration   calling another API (exchange rates), receiving a webhook
+  src/main/java/.../ratelimit   per-user and per-IP rate limits in Valkey
+  src/main/java/.../graphql   GraphQL study sample (schema in resources/graphql)
   src/main/resources/db/migration   Flyway SQL (schema)
   src/main/resources/db/seed        demo users and products (local only)
   src/main/resources/mapper         MyBatis XML
@@ -246,6 +513,7 @@ frontend/                Next.js (App Router)
   src/app                  pages ((app)/ = logged-in area)
   src/components/ui        shadcn/ui components
   src/lib/api              typed API client, CSRF, error handling
+  public/sw.js             service worker for push notifications
   e2e/                     Playwright tests
 infra/terraform/         AWS (bootstrap = state bucket, app = everything else)
 compose.yaml             local stack
@@ -269,6 +537,25 @@ compose.yaml             local stack
 - **Email over plain SMTP**: Spring Mail talks to any provider (Amazon SES, SendGrid, Postmark,
   your own server) with four environment variables and no vendor SDK. Mailpit plays the server
   locally and in tests, so the integration and E2E tests open real emails and click their links.
+- **S3 protocol for files**: the AWS SDK's S3 client is used only as a client of the S3 API,
+  which Google Cloud Storage (interoperability mode), Cloudflare R2, Backblaze B2, MinIO-style
+  servers and SeaweedFS all speak; set `STORAGE_ENDPOINT` and keys and nothing else changes.
+  SeaweedFS (Apache 2.0) plays S3 locally and in the tests, since MinIO stopped publishing images.
+- **Task queue in PostgreSQL**: follow-up work is saved in the same transaction as the change,
+  which a separate broker cannot do without a second system to keep in step. `SKIP LOCKED` makes
+  the table a proper queue; there is nothing new to run, back up or secure.
+- **Web Push without a library or a cloud service**: the protocol is three short RFCs, and the
+  JDK already has every algorithm they need. The Java libraries for it are years behind and pull
+  in BouncyCastle; Firebase Cloud Messaging or Amazon SNS would tie the app to one vendor for what
+  every browser does over the open standard anyway.
+- **HTTP interfaces and `@Retryable` from Spring itself**: Spring Framework 7 has retries built in
+  and Spring Boot 4 builds API clients from an annotated interface, so OpenFeign, Resilience4j and
+  Spring Retry are not needed. Webhooks follow Standard Webhooks rather than a made-up scheme, so
+  senders can use its libraries and readers already know the rules.
+- **Rate limits in the app as well as the WAF**: the WAF sees only IP addresses and exists only on
+  AWS; the app knows the user, so it can be fair to an office behind one address and strict on
+  the few calls that send email. A dozen lines of Lua in Valkey, which is already there, replace a
+  rate limiting library.
 - **JSpecify null safety**: every package is `@NullMarked`, like Spring Framework 7 itself, so
   IntelliJ IDEA flags a possible `null` wherever one is not declared `@Nullable`.
 - **Static rendering + client data fetching**: pages prerender into a static shell (fast, cheap);
@@ -318,6 +605,11 @@ compose.yaml             local stack
 - Devices: the account page lists every session of the user (browser, IP, last activity, taken
   from Spring Session) and logs out one device or all others. The API names a session by a hash
   of its id, so the session cookie value never appears in a response.
+- Terms of service: registration needs the "I agree" box (`acceptTerms`, checked by the API
+  too), and `terms_acceptances` records which version each user agreed to and when. The current
+  version is `TERMS_VERSION` (default `2026-12-01`); change it whenever `/terms` or `/privacy`
+  changes, and every logged-in user gets a dialog that only "I agree" or "Log out" closes. Earlier
+  agreements stay as the record. The pages' text is a sample to replace.
 - Every query is scoped by the owner (`WHERE owner_id = ...`), so ids cannot be probed (404).
 - RFC 9457 problem details; internal errors never leak.
 - Headers: strict CSP for the API, CSP/`X-Frame-Options`/`Referrer-Policy` etc. for pages.
@@ -381,8 +673,11 @@ for Valkey at its minimum, two small Fargate tasks, WAF): about USD 110–160/mo
 | Monthly snapshot, the 1st | AWS Backup vault `<prefix>` | `backup_monthly_retention_days` (365) |
 | Copies of both snapshots | vault `<prefix>-copy` in `backup_copy_region` | same as above |
 | Last snapshot when the instance is deleted | RDS (`<prefix>-final`) | until you delete it |
+| Attached files: old and deleted versions | S3 bucket `<prefix>-files-<account>` (versioning) | `storage_noncurrent_days` (30) |
+| Attached files: a copy of every new file | bucket `<prefix>-files-copy-<account>` in `backup_copy_region` | same |
 
-The automated backups also survive a deleted instance (`delete_automated_backups = false`) until
+A deleted file comes back by deleting its "delete marker" (S3 console → the bucket → Show
+versions); the row in `note_attachments` is in the database backups. The automated backups also survive a deleted instance (`delete_automated_backups = false`) until
 their retention runs out. For production, set `backup_copy_region` (e.g. `ap-northeast-3`, Osaka):
 the snapshots and the secrets (database passwords, two-factor key) are then in a second region too.
 `backup_vault_lock = true` stops anyone deleting snapshots early (governance mode: an administrator
@@ -454,7 +749,8 @@ the user) and they set it up again.
 
 ## Running on another cloud
 
-Only `infra/terraform` is AWS-specific; the application has no cloud SDK in it. Both images take
+Only `infra/terraform` is AWS-specific. The application uses no AWS service directly: the S3
+client speaks the S3 protocol, which most providers offer. Both images take
 their settings from environment variables, so Google Cloud Run, Azure Container Apps,
 Kubernetes or a single VM with Docker Compose all work. You need:
 
@@ -475,18 +771,27 @@ Kubernetes or a single VM with Docker Compose all work. You need:
   | `APP_BASE_URL` | the public address of the frontend, e.g. `https://app.example.com` (links in emails) |
   | `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_FROM` | any SMTP service with STARTTLS (no `MAIL_HOST`: emails are dropped with a log line) |
   | `CACHE_ENDPOINT` | `<host>:<port>` of Valkey/Redis in cluster mode with TLS (`prod` expects that; change `spring.data.redis` in `application-prod.yaml` for a single server) |
+  | `STORAGE_BUCKET` / `STORAGE_ENDPOINT` / `STORAGE_REGION` | a private bucket and the S3 API address, e.g. `https://storage.googleapis.com` (GCS) or `https://<account>.r2.cloudflarestorage.com` (R2). No endpoint means Amazon S3 |
+  | `STORAGE_ACCESS_KEY` / `STORAGE_SECRET_KEY` | the bucket's HMAC keys; leave them out to use the platform's credentials (AWS role) |
+  | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | push notifications: a P-256 pair from `npx web-push generate-vapid-keys` (same on every instance; without it push is off). `VAPID_SUBJECT` is a `mailto:` for push services (default `mailto:` + `MAIL_FROM`) |
+  | `INVENTORY_WEBHOOK_SECRET` | the sample webhook's shared secret (at least 16 bytes; without it the endpoint answers 404) |
+  | `EXCHANGE_RATES_URL` | optional; default `https://api.frankfurter.dev/v1`. The backend needs outbound HTTPS for it (and for push services) |
+  | `RATE_LIMITS_ENABLED` | optional; `false` turns the app's rate limits off (default on; limits are in `application.yaml`) |
 
 - **Frontend container** (port 3000) with `BACKEND_URL` pointing at the backend.
 - **One public origin**: route `/api/*` to the backend and everything else to the frontend (a
   load balancer path rule or an ingress). Without that, the frontend forwards `/api/*` to
-  `BACKEND_URL` itself, which also works. Keep cookies first-party; no CORS is configured.
+  `BACKEND_URL` itself, which also works (it buffers request bodies up to 50 MB:
+  `proxyClientMaxBodySize` in `next.config.ts`). Keep cookies first-party; no CORS is configured.
 - If the proxy in front is not on a private network, set `server.tomcat.remoteip.internal-proxies`
-  to its addresses so the login lockout sees real client IPs.
+  to its addresses so the login lockout and the rate limits see real client IPs.
 
 ## Before you build a real product
 
 - Rename the package (`com.example.app`), the `name` in Terraform and the page titles.
 - Remove the demo accounts and products (`db/seed`) and the hint on the login page.
+- Replace the sample text of `/terms` and `/privacy` (have it reviewed), and set `TERMS_VERSION`
+  to its date.
 - Set `certificate_arn`, `db_multi_az = true`, `min_tasks = 2` and `backup_copy_region` for production,
   and practise a restore once (see "Backups and restore").
 
@@ -515,8 +820,8 @@ docker compose --profile app up --build
 http://localhost:3000 を開き、`user@example.com` / `user-password`（サポートは
 `support@example.com` / `support-password`、管理者は `admin@example.com` / `admin-password`）でログインできます。
 
-PC でほかのアプリがポート（5432・6379・1025・8025・8080・3000）を使っているときは、`.env.example` を
-`.env` にコピーして `DB_PORT` `CACHE_PORT` `MAIL_PORT` `MAIL_UI_PORT` `BACKEND_PORT` `FRONTEND_PORT` を書きかえます（`.env` は git に入りません）。
+PC でほかのアプリがポート（5432・6379・1025・8025・8333・8080・3000）を使っているときは、`.env.example` を
+`.env` にコピーして `DB_PORT` `CACHE_PORT` `MAIL_PORT` `MAIL_UI_PORT` `STORAGE_PORT` `BACKEND_PORT` `FRONTEND_PORT` を書きかえます（`.env` は git に入りません）。
 Docker Compose・`./gradlew bootRun`・`npm run dev` などがすべてこれを読みます。
 開発サーバーの画面が動く（JS が届く）のは `localhost` と `127.0.0.1` だけです（Chrome は `http://localhost` のパスワードを
 保存しないので `http://127.0.0.1:3000` が便利）。ほかの端末から開くときは `ALLOWED_DEV_ORIGINS=100.64.0.1,my-pc` のように足します。
@@ -576,14 +881,64 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
   `http://localhost:<FRONTEND_PORT>` で開いてください。本番は HTTPS が必要です
 - 「Devices」には、ログインしている端末（ブラウザ・IP・最後に使った時刻）が並び、1台ずつ、またはほかの全部を
   ログアウトできます。API では端末をセッション ID のハッシュで呼ぶので、Cookie の値は外に出ません
+- 利用規約：登録には「I agree」のチェックが要ります（`acceptTerms`。API でも確かめます）。だれが
+  どの版にいつ同意したかは `terms_acceptances` 表に残ります。今の版は `TERMS_VERSION`（既定は
+  `2026-12-01`）。`/terms` や `/privacy` の文を変えたらこれも変えると、ログイン中の人に「I agree」か
+  「Log out」でしか閉じられない画面が出ます。前の版への同意も記録として残ります。2つのページの文は
+  見本なので、公開前に差しかえてください
 - 本番は SMTP ならどのサービスでも使えます。AWS では `mail_domain` を入れると Amazon SES を用意し、
   DNS に入れる DKIM のレコードを `mail_dns_records` に出します。新しい SES は送り先が確認済みの
   アドレスだけ（サンドボックス）なので、公開前に本番利用を申請します
 
+### アプリ内のお知らせ
+
+画面右上のベルに、まだ読んでいないお知らせの数が出ます（1分ごとと、タブに戻ったときに確かめます）。
+`/notifications` に新しい順に並び、押すとそのお知らせのリンク先へ飛びます。
+
+- どの機能からでも `NotificationService.notify(userId, title, body, link)` で知らせられます。呼んだ側と
+  同じトランザクションに入るので、知らせる中身が保存されたときだけ残ります。登録したときの「ようこそ」と、
+  パスワード・メール・2段階認証・パスキーを変えたときのお知らせ（メールと一緒）が入っています
+- `NOTICE_SEND` を持つ管理者は `/admin/notices` から全員（止めていない人）に送れます。1人1行なので、
+  読んだかどうかは人ごとです
+- `link` はアプリの中のパス（`/shop` など）だけ。`https://...` や `//...` は断るので、外のサイトへは飛ばせません
+- どの問い合わせも本人のものに絞るので、ほかの人のお知らせは 404 です
+- 読んだお知らせは `app.notifications.read-retention`（90日）たつと毎日のジョブが消します。読んでいないものは残します
+- お知らせは、プッシュ通知をオンにしたブラウザにも届きます（次の節）
+
+### プッシュ通知（Web Push）
+
+ベルのお知らせを、アプリを閉じていてもスマホや PC の通知として出せます。アカウント画面の
+**Push notifications** → **Turn on** をブラウザごとに押します（Chrome・Edge・Firefox・Safari。iPhone・iPad は
+ホーム画面に追加したアプリから）。**Send a test** で届くか確かめられます。
+
+| 項目 | しくみ |
+|---|---|
+| 送り方 | `NotificationService.notify` / `notifyEveryone` が `PushService` を呼び、ブラウザ1つにつき1つ `push.send` のタスクをキューに積みます（同じトランザクションで）。プッシュのサービスが混んでいる（429・5xx）ときはキューがやり直し、「もうない」（404・410）と言われたら購読を消します。ほかの機能からは `pushService.sendToUserLater(userId, PushMessage.of(題, 本文, "/パス"))` |
+| 通信の決まり | `push/` が Web Push を自分で話します。メッセージはそのブラウザだけが読めるように暗号化し（RFC 8291・AES-128-GCM。間のプッシュのサービスにも読めません）、毎回サーバーの鍵で署名した VAPID のトークンをつけます（RFC 8292）。JDK に入っている ECDH・HKDF・AES-GCM・ECDSA で 300 行ほど。RFC の見本の値と同じになることを `PushEncryptionTest` で確かめています |
+| ブラウザ側 | `frontend/public/sw.js`（Service Worker）が通知を出し、押されたらリンク先（アプリの中のパスだけ）を開きます。何もキャッシュしません。購読は `src/lib/push.ts`。開くたびに購読を送り直すので、サーバーは生きている購読を知っています |
+| 鍵 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`（`npx web-push generate-vapid-keys` が出す base64url か PEM）。手元で未設定なら起動のたびに鍵を作るので、再起動のあとはブラウザが購読し直します（次に開いたとき自動で）。AWS では Terraform が鍵を作って Secrets Manager に入れます（`push.tf`）。本番では作らず、鍵がなければプッシュは止まったままです |
+| テスト | `PushIntegrationTest` がにせのプッシュのサービスを立て、届いたものを復号し、VAPID の署名を確かめます。E2E はブラウザのプッシュのサービスの代わりを置いてオン・オフを確かめます |
+
+安全のための決まり：
+
+- **本物のプッシュのサービスにだけ送る**：送り先の URL はブラウザから来るので、`app.push.allowed-hosts`
+  （既定は FCM・Mozilla・Apple・Microsoft）の https にだけ送り、リダイレクトはたどらず、P-256 の点でない鍵は断ります。
+  そうしないと、だれでもサーバーに中のアドレスへ通信させられてしまいます
+- **ログアウトしたら届かない**：購読は保存したときのログインを覚えていて、ログアウト・「ほかの端末をログアウト」・
+  パスワードの変更・管理者の「全端末ログアウト」でサーバーから消えます。ブラウザでのログアウトはブラウザ側の購読も
+  解きます。次にそのブラウザでログインした別の人に、前の人の通知が届くことはありません
+- **短く、秘密は入れない**：1回のプッシュは 4KB ほどまでなので、題と本文は切りつめます（`PushMessage.of`）。
+  中身は端から端まで暗号化されますが、ロック画面に出るので秘密は書かないでください
+- プッシュは安全な接続でしか使えません：https か `http://localhost` / `http://127.0.0.1`。LAN や Tailscale の
+  アドレスを http で開いたときは、カードに「このブラウザでは使えない」と出ます
+
+要らなければ `push` パッケージ・`V14__create_push_subscriptions.sql`・`public/sw.js`・`src/lib/push.ts`・
+`push-card.tsx`・`push.tf` と、`NotificationService` の2か所の呼び出しを消してください。
+
 ### ロールと権限
 
 コードで見るのは**権限**で、ロールの名前は見ません。ユーザーはロールを1つ持ち、ロールごとの権限は
-`roles` と `role_permissions` の表にあります（USER：なし、SUPPORT：`USER_READ`、ADMIN：`USER_READ` `USER_WRITE` `PRODUCT_WRITE`）。
+`roles` と `role_permissions` の表にあります（USER：なし、SUPPORT：`USER_READ`、ADMIN：`USER_READ` `USER_WRITE` `PRODUCT_WRITE` `NOTICE_SEND`）。
 API は `@RequirePermission(Permission.USER_WRITE)` のように守ります。
 
 - 権限を足す：`user/Permission.java` に定数 → マイグレーションで `role_permissions` に行を足す → API に `@RequirePermission`
@@ -607,6 +962,152 @@ API は `@RequirePermission(Permission.USER_WRITE)` のように守ります。
 
 Admin のメニューは権限で見られる画面だけ出します（`frontend/src/lib/permissions.ts` の `adminSections`）。
 画面を足すときはここと `app/(app)/admin/` に足します。
+
+### ファイルのアップロード（メモの添付）
+
+メモごとにファイルをつけられます。メモの下の「0 files」を開いて **Attach a file**。画像は小さく表示し、ほかはダウンロードします。
+
+| 何 | どうしているか |
+|---|---|
+| 置き場所 | S3 互換ならどこでも（`storage/ObjectStorage.java`）。手元は `storage` コンテナ（SeaweedFS。中身は `storage-data` ボリューム）、AWS は非公開の S3 バケット（`infra/terraform/app/storage.tf`）。DB には名前・種類・大きさだけ（`note_attachments`）、中身はバケットの `users/<ユーザー>/notes/<メモ>/<id>` |
+| 上げる | `POST /api/notes/{noteId}/attachments`（multipart、項目名 `file`）。バックエンドを通すので、バケットは非公開のまま、CORS も CSP の追加も要りません |
+| 落とす | `GET /api/notes/{noteId}/attachments/{id}`。持ち主か確かめてから流します。画像はブラウザで開き、ほかはダウンロード（`Content-Disposition`）。`nosniff` と API の CSP で、ファイルがページとして動くのを止めます |
+| 種類 | `png jpg jpeg gif webp pdf txt csv md` だけ。拡張子に加えて先頭のバイトも見ます（`cat.png` に名前を変えた HTML は断る）。返す種類はこの表から決め、ブラウザが言ってきたものは使いません。SVG・HTML は中にスクリプトを入れられるので入れていません |
+| 上限 | 1つ 10MB（`ATTACHMENT_MAX_SIZE`）、メモ1つに10個（`app.attachments.max-per-note`）。画面でも送る前に確かめ、API は 413・409 を返します |
+| 後片づけ | 添付・メモ・アカウントを消すと、ファイルもタスクキューで消します（ストレージが答えるまでやり直す）。取り残しは毎晩のバッチ `orphanFiles` が掃除します |
+| バックアップ | AWS ではバケットが古い版を `storage_noncurrent_days`（30）日残すので、消したり上書きしたりしたファイルも戻せます。`backup_copy_region` を入れると、別リージョンのバケットにも写します |
+
+10MB よりずっと大きいファイル（動画など）は、ブラウザから S3 へ直接上げる（署名つき URL）ほうが向いています。バックエンドは URL に署名して結果を記録するだけになります。そのときはバケットの CORS と、ページの `connect-src` にバケットのホストが要ります。要らなければ、`attachment`・`storage` パッケージ、`V11__create_note_attachments.sql`、`note-attachments.tsx`、`storage` サービス、`storage.tf` を消してください。
+
+バックエンドを `./gradlew bootRun` で動かしているときは、`compose.yaml` のコンテナが1つも動いていないときだけ全部を立ち上げます。前から動かしていた人は、一度だけ次を流してください。
+
+```bash
+docker compose up -d
+```
+
+### 定期ジョブ・タスクキュー・バッチ
+
+小さいものから3つあります。
+
+| 道具 | 向いていること | テンプレートの例 |
+|---|---|---|
+| `@Scheduled` ＋ `@SchedulerLock`（ShedLock） | Web アプリの中の、短い定期の片づけ | 期限切れのメールのリンク・古いログイン失敗（毎時）、読んでから90日たったお知らせ・30日たった失敗タスク（毎日）を消す |
+| `TaskQueue.add(種類, 中身)` ＋ `TaskHandler` | 変更のあとに必ずやりたいこと（失敗しうる・数秒待てる） | メモやアカウントを消したときの、ストレージのファイル削除 |
+| Spring Batch のジョブ | 多くの行やファイルをなめる、長い・重い処理（別のプロセス） | `orphanFiles`：毎晩、どの添付も指していないファイルを消す |
+
+**定期ジョブ**：スケジューラーはどのインスタンスでも動き、ShedLock（`scheduling/SchedulingConfig`・表 `shedlock`）が1つのジョブを同時に1台だけに走らせます。`@SchedulerLock(name = "ジョブ名")` をつけるだけです。cron の時刻はサーバーのタイムゾーン（AWS では UTC）です。
+
+**タスクキュー**（`queue/`・表 `task_queue`）：変更と同じトランザクションの中でタスクを足します（アウトボックス）。変更がロールバックすればタスクも消えます。各インスタンスのワーカーが1秒ごとに `FOR UPDATE SKIP LOCKED` で取るので、タスクは1回だけ動き、重いタスクがほかを待たせません。失敗すると DB の変更は戻り、10秒・20秒・40秒…（最大1時間）あとにやり直し、8回だめなら `failed_at` と `last_error` をつけて残します（見る：`SELECT * FROM task_queue WHERE failed_at IS NOT NULL`）。2回動くことがある（作業のあと、コミットの前に落ちた）ので、ハンドラーは何度やっても同じ結果になるように書きます。新しい種類は `TaskHandler<中身のレコード>` を実装した `@Component` です。1分に数千件くらいまでは PostgreSQL で足ります。ほかのシステムも仕事を入れる、量がずっと多い、となったら SQS などを考えます。
+
+**バッチ**（`batch/`・表 `BATCH_*`）：同じイメージを `batch` プロファイルで動かすと、ジョブを1つ走らせて、成功なら 0、失敗なら 1 で終わります。Spring Batch が毎回の結果・件数・どこまで進んだかを残します。AWS では EventBridge Scheduler が、ジョブごとの ECS タスクを起こします（`infra/terraform/app/batch.tf`。`orphan_files_schedule`、既定は `batch_timezone` の 4:30）。Deploy のワークフローがそのタスクも新しいイメージに合わせます。手元で動かすとき：
+
+```bash
+cd backend && ./gradlew bootRun --args='--spring.profiles.active=batch --spring.batch.job.name=orphanFiles'
+```
+
+### 回数制限
+
+API の呼び出しは、すべてユーザーごと（ログイン前はアクセス元の IP ごと）に回数を数えます。1つのスクリプトや
+止まらなくなったブラウザが API をひとりじめできないようにするためです。メールを送るなど、重いもの・お金のかかるものは、
+さらにきびしい制限を別につけています。
+
+| 名前 | 回数 | 数える単位 | どこ |
+|---|---|---|---|
+| `api` | 1分に 600 回 | ユーザー（ログイン前は IP） | すべての API |
+| `sign-in` | 5分に 30 回 | IP | ログイン・パスキーでのログイン（メールごとの締め出しとは別に） |
+| `sign-up` | 1時間に 20 回 | IP | 新規登録 |
+| `email` | 1時間に 10 回 | ユーザー（ログイン前は IP） | 確認メールの再送・パスワードを忘れた・メールの変更・管理者の「再設定メールを送る」 |
+| `upload` | 1時間に 100 回 | ユーザー | メモの添付 |
+| `push-test` | 1時間に 10 回 | ユーザー | Account → プッシュ通知 → テスト送信 |
+| `broadcast` | 1時間に 10 回 | ユーザー | 管理者からの一斉通知 |
+
+こえると 429（`too-many-requests`）で、`Retry-After`（秒）と「Try again in 3 minutes.」のような文が返り、画面にはその文が出ます。
+決めた回数まではまとめて呼べて、そのあとは「期間 ÷ 回数」ごとに1回ずつ増えていきます。
+
+メソッドに制限をつけるときは、名前を書いて、`application.yaml` の `app.rate-limits.policies` にその名前を足します
+（足し忘れると起動しません）：
+
+```java
+@RateLimit("sign-up")
+@PostMapping(ApiPaths.AUTH_REGISTER)
+public UserResponse register(...)
+```
+
+数は Valkey に置くので、backend が何台あっても同じ数え方になります。呼ぶ人ごとに小さなキーが1つで、勝手に消えます
+（`ratelimit/gcra.lua`。GCRA という方式を、Valkey の時計で1回の操作でやる短いスクリプト）。Valkey が止まったときは、
+断らずに通します。`RATE_LIMITS_ENABLED=false` で全部切れます。結合テストは切った状態で動かし、`RateLimitIntegrationTest`
+だけがつけて確かめます。AWS では WAF の IP ごとの制限が、大量のアクセスをアプリの手前で止めます。こちらはどのクラウドでも
+動き、だれがログインしているかも分かる制限です。
+
+### ほかのシステムとのつなぎ（API を呼ぶ・Webhook を受ける）
+
+両方向のサンプルが1つずつあります。まちがえやすいところを押さえた形です。
+
+**API を呼ぶ**（`integration/exchangerate/`）：カートの合計に、米ドルとユーロでのめやすも出します。
+レートは [Frankfurter](https://frankfurter.dev)（無料・キー不要）の ECB の参考レートです。
+
+| こと | どうしているか |
+|---|---|
+| クライアント | `@GetExchange` をつけたインターフェース（`ExchangeRateApi`）を書くと、Spring が中身を作ります（`@ImportHttpServices`）。URL とタイムアウトは `application.yaml` の `spring.http.serviceclient.exchange-rates.*`。どのクライアントも、つなぐのに最大 2 秒・答えを待つのに最大 5 秒（`spring.http.clients.*`） |
+| リトライ | `RatesFetcher.fetch` の `@Retryable`：最大3回、200 ms・400 ms（＋ゆらぎ）あけて。タイムアウト・5xx・429 のときだけ（400 はこちらの頼み方がまちがいなので、やり直しても同じ）。プロキシで動くので別の bean にしています。HTTP クライアントは JDK のもの（`spring.http.clients.imperative.factory: jdk`）。S3 のクライアントについてくる Apache HttpClient が選ばれると、429・503 を裏で勝手に1回やり直すためです |
+| 相手が落ちたとき | `ExchangeRateService` が前の答えを持っておき、1時間たったら聞き直します。失敗したら前の答えを最大3日まで出し続け、それより古ければ円の合計だけを出します。ほかのサービスのせいで画面がエラーにはなりません |
+| テスト | `ExchangeRateIntegrationTest` が、手元に立てた代役（`FakeExchangeRates`。503 や 400 も返せる）に向けて確かめます |
+
+向け先は `EXCHANGE_RATES_URL` で変えられます。自分の API を足すときは、インターフェースを写して
+`ExchangeRateConfig` にグループを足し、リトライは何度やっても同じになる呼び出し（GET、または冪等キーつきの POST）だけにします。
+
+**Webhook を受ける**（`integration/webhook/`）：在庫のシステムが「値段が変わった」「売るのをやめた」を
+`POST /api/webhooks/inventory` に知らせてくる想定です。形は Svix・Resend・Clerk などが使う
+[Standard Webhooks](https://www.standardwebhooks.com/) に合わせています。
+
+| こと | どうしているか |
+|---|---|
+| だれが送ったか | `webhook-signature: v1,<"id.timestamp.本文" の HMAC-SHA256 を base64>`。共有の秘密（`INVENTORY_WEBHOOK_SECRET`。そのままの文字列か `whsec_`＋base64）で、受けたバイト列そのものに対して、かかる時間が変わらない比べ方で確かめます。署名は複数つけられるので、秘密を切れ目なく入れ替えられます。秘密がなければ 404 |
+| 使い回し | `webhook-timestamp` が5分以内でなければ受けません |
+| 二重に届く | 送る側は 2xx が返るまで送り直すので、`webhook-id` を `webhook_events` に残し、2回目は 204 を返して何もしません。id は30日で忘れます |
+| 重い処理 | 同じトランザクションでタスクキューに積み、すぐ 204 を返します。中身の反映はキューが（リトライつきで）やります |
+| 順番 | 届く順番は前後するので、商品の最後の更新より古い変更は捨てます |
+
+backend を動かした状態で試せます（`scripts/send-webhook.sh` が手元の秘密で署名します）：
+
+```bash
+scripts/send-webhook.sh price-changed MUG-001 1500
+```
+
+AWS では Terraform が秘密を作って Secrets Manager に入れます（`webhooks.tf`）。その値を送る側に渡してください。
+この口はログインも CSRF のトークンも要りません。署名がそのかわりです。
+
+### フロントの形のサンプル
+
+よくある画面の形を、それぞれ1か所ずつ動く見本にしています：
+
+| 形 | 場所 | しくみ |
+|---|---|---|
+| サーバーで描画（SSR） | `/shop` の商品一覧 | Server Component（`components/shop/product-list.tsx`）が `serverApi()`（`lib/api/server.ts`。ブラウザと同じ型つきで、セッションの Cookie を渡す）で API を呼びます。`<Suspense>` の中なので、枠がすぐ出て商品があとから流れこみます |
+| 検索を URL に | `/shop?q=mug` | `next/form` が画面内の移動として送ります。URL を共有でき、戻るで検索を戻せ、JS が届く前でも動きます |
+| 楽観的更新 | カートの `+` `-`・Add to cart | `useSetCartQuantity` がキャッシュのカートをすぐ変え（`lib/cart.ts`）、失敗したら戻し、最後はサーバーのカートに合わせます |
+| 無限スクロール | `/notifications` | `LoadMore`（`components/layout/load-more.tsx`）が下に近づくと次のページを読みます（IntersectionObserver）。ボタンとしても押せます。`/notes` は「Load more」のまま |
+| 読み込み中 | `(app)/loading.tsx` | 画面の用意ができるまで、すぐに出ます |
+| エラー | `(app)/error.tsx`・`global-error.tsx` | 「Try again」で描き直します（`retry()`）。ヘッダーは残ります |
+| 404 | `app/not-found.tsx` | ふわふわ浮くおばけ（動きを減らす設定の人には止まって見えます）。つつくとしゃべります |
+| ダークモード | ヘッダーとトップページ | `ThemeToggle` でライト → ダーク → OS に合わせる、の順に切りかえ。next-themes が描く前に `dark` クラスをつけるので、ちらつきません |
+
+### GraphQL のサンプル（勉強用）
+
+アプリ本体は REST です。その横で、同じデータを読む小さな GraphQL を `POST /api/graphql` に置いています。ヘッダーの **GraphQL** を開いて、例を選んで実行すると、同じことを REST でやると何が要るかも出ます。
+
+| 何 | どこ |
+|---|---|
+| スキーマ | `backend/src/main/resources/graphql/schema.graphqls`。手元では `/api/graphql/schema` でも見られます |
+| リゾルバー | `graphql/GraphQlController.java`。`@QueryMapping`・`@SchemaMapping`（聞かれた項目だけ動く）・`@MutationMapping` |
+| N+1 | `CartLine.product` は `@BatchMapping`。行ごとに1回ではなく、`WHERE id IN (...)` の1回で読みます |
+| 入力チェック | `createNote` は `NoteDtos.CreateNoteRequest` を受けるので、`POST /api/notes` と同じルールです |
+| エラー | HTTP は 200 のまま、`errors[].extensions.classification`（`BAD_REQUEST`・`NOT_FOUND`）で分かります。それ以外は `INTERNAL_ERROR` だけ（`GraphQlConfig`） |
+| 制限 | 8段より深い、または200項目より多い問い合わせは、動かす前に断ります。本番ではスキーマを見せません（introspection と `/api/graphql/schema` を止める） |
+| 守り | REST と同じ。セッションの Cookie と CSRF のヘッダー（`lib/graphql.ts` がつける）。中身は REST と同じサービスを通ります |
+| フロント | `components/graphql/`（試す画面）と `lib/graphql.ts`（20行ほどの `fetch`） |
+
+向いているのは、使う側（Web・スマホ・取引先）がいくつもあって欲しい形がちがうときや、つながったデータを深く出す画面が多いときです。自分の Next.js だけで OpenAPI から型を作れるなら、REST のほうが素直です（HTTP のキャッシュが効き、エラーは状態コード）。要らなければ、`graphql` パッケージ（バックエンドとフロント）・`schema.graphqls`・`spring.graphql` の設定・ナビの `GraphQL` の行・依存を消してください。
 
 ### ER 図と表の説明
 
@@ -673,6 +1174,8 @@ DB のパスワードは自動では変わりません（ECS はタスクの起�
 | 毎月1日のスナップショット | AWS Backup の金庫 `<prefix>` | `backup_monthly_retention_days`（365） |
 | 両方の写し | `backup_copy_region` の金庫 `<prefix>-copy` | 上と同じ |
 | インスタンスを消したときの最後のスナップショット | RDS（`<prefix>-final`） | 消すまで |
+| 添付ファイルの古い版・消した版 | S3 バケット `<prefix>-files-<アカウント>`（バージョニング） | `storage_noncurrent_days`（30） |
+| 添付ファイルの写し（新しいファイルを全部） | `backup_copy_region` のバケット `<prefix>-files-copy-<アカウント>` | 同じ |
 
 インスタンスを消しても自動バックアップは保存日数まで残ります（`delete_automated_backups = false`）。
 本番では `backup_copy_region`（例：大阪 `ap-northeast-3`）を入れると、スナップショットと秘密
@@ -696,7 +1199,10 @@ DB のパスワードは自動では変わりません（ECS はタスクの起�
 
 ### ほかのクラウドで動かす
 
-AWS 専用なのは `infra/terraform` だけで、アプリ自体にはクラウドの SDK が入っていません。
+AWS 専用なのは `infra/terraform` だけです。アプリは AWS のサービスを直接は使いません（ファイルの S3 クライアントは
+S3 の通信の決まりで話すだけで、Google Cloud Storage・Cloudflare R2 なども同じ決まりで話せます。`STORAGE_ENDPOINT` とキーを変えるだけ。
+プッシュ通知も Web Push の標準だけで送るので、`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` を渡せばどこでも動きます。
+Webhook の秘密は `INVENTORY_WEBHOOK_SECRET`、為替レートの向け先は `EXCHANGE_RATES_URL`、回数制限を切るのは `RATE_LIMITS_ENABLED=false` です）。
 backend・frontend とも Docker イメージで、設定は環境変数だけなので、Cloud Run・Azure Container Apps・
 Kubernetes・Docker Compose の VM などに載せられます。渡す環境変数と、要るもの（PostgreSQL・
 Valkey・コンテナ2つ・`/api/*` の振り分け）は上の「Running on another cloud」にまとめています。

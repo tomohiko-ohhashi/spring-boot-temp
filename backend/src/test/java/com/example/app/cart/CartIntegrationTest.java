@@ -107,9 +107,14 @@ class CartIntegrationTest {
         client.post(
             "/api/auth/register",
             Map.of(
-                "email", "cart-" + UUID.randomUUID() + "@example.com",
-                "password", "correct-horse-battery",
-                "displayName", "Shopper"));
+                "email",
+                "cart-" + UUID.randomUUID() + "@example.com",
+                "password",
+                "correct-horse-battery",
+                "displayName",
+                "Shopper",
+                "acceptTerms",
+                true));
     assertThat(response.status()).isEqualTo(201);
     return client;
   }

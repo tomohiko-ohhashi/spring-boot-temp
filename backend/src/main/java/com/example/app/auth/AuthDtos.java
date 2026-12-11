@@ -1,5 +1,7 @@
 package com.example.app.auth;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -19,10 +21,17 @@ public final class AuthDtos {
       @NotBlank String password,
       @Nullable @Size(max = 20) String code) {}
 
+  /**
+   * @param acceptTerms that the user agreed to the current terms of service and privacy policy;
+   *     registration needs it to be true
+   */
   public record RegisterRequest(
       @NotBlank @Email @Size(max = 254) String email,
       @NotBlank @Size(min = 12, max = 128) String password,
-      @NotBlank @Size(max = 100) String displayName) {}
+      @NotBlank @Size(max = 100) String displayName,
+      @AssertTrue(message = "Agree to the terms of service and privacy policy.")
+          @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+          boolean acceptTerms) {}
 
   public record VerifyEmailRequest(@NotBlank @Size(max = 100) String token) {}
 

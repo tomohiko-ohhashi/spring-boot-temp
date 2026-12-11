@@ -21,11 +21,23 @@ public final class NoteDtos {
       @NotNull Long version) {}
 
   public record NoteResponse(
-      UUID id, String title, String body, Instant createdAt, Instant updatedAt, long version) {
+      UUID id,
+      String title,
+      String body,
+      Instant createdAt,
+      Instant updatedAt,
+      long version,
+      int attachmentCount) {
 
     static NoteResponse from(Note note) {
       return new NoteResponse(
-          note.id(), note.title(), note.body(), note.createdAt(), note.updatedAt(), note.version());
+          note.id(),
+          note.title(),
+          note.body(),
+          note.createdAt(),
+          note.updatedAt(),
+          note.version(),
+          note.attachmentCount());
     }
   }
 }

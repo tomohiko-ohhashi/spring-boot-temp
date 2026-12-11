@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.queue.TaskQueueMapper">
+
+  <select id="insert" resultType="java.util.UUID" flushCache="true" useCache="false">
+    INSERT INTO task_queue (type, payload) VALUES (#{type}, CAST(#{payload} AS jsonb))
+    RETURNING id
+  </select>
+
+  <!--
+    SKIP LOCKED: a task another worker holds is passed over instead of waited for, so workers on
+    every instance can poll at once and each task goes to exactly one of them. The lock lasts until
+    the worker's transaction ends.
+  -->
+  <select id="lockNextDue" resultType="com.example.app.queue.QueuedTask">
+    SELECT id, type, payload::text AS payload, attempts
+    FROM task_queue
+    WHERE failed_at IS NULL AND run_at &lt;= now()
+    ORDER BY run_at
+    LIMIT 1
+    FOR UPDATE SKIP LOCKED
+  </select>
+
+  <delete id="delete">
+    DELETE FROM task_queue WHERE id = #{id}
+  </delete>
+
+  <update id="retryLater">
+    UPDATE task_queue
+    SET attempts = attempts + 1,
+        last_error = #{error},
+        run_at = now() + make_interval(secs => #{delay.seconds})
+    WHERE id = #{id}
+  </update>
+
+  <update id="markFailed">
+    UPDATE task_queue
+    SET attempts = attempts + 1, last_error = #{error}, failed_at = now()
+    WHERE id = #{id}
+  </update>
+
+  <delete id="deleteFailedBefore">
+    DELETE FROM task_queue WHERE failed_at &lt; #{cutoff}
+  </delete>
+</mapper>

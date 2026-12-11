@@ -40,3 +40,11 @@ output "backup_vaults" {
     copy = local.backup_copy ? aws_backup_vault.copy[0].name : null
   }
 }
+
+output "files_buckets" {
+  description = "S3 buckets holding uploaded files (copy = the replica in backup_copy_region)."
+  value = {
+    main = aws_s3_bucket.files.bucket
+    copy = local.backup_copy ? aws_s3_bucket.files_copy[0].bucket : null
+  }
+}

@@ -7,7 +7,13 @@
   </sql>
 
   <select id="findActive" resultType="com.example.app.product.Product">
-    SELECT <include refid="columns"/> FROM products WHERE active ORDER BY name, id
+    SELECT <include refid="columns"/>
+    FROM products
+    WHERE active
+    <if test="query != null">
+      AND (sku ILIKE '%' || #{query} || '%' OR name ILIKE '%' || #{query} || '%')
+    </if>
+    ORDER BY name, id
   </select>
 
   <select id="findActiveById" resultType="com.example.app.product.Product">
@@ -61,4 +67,16 @@
     WHERE id = #{id} AND version = #{version}
     RETURNING <include refid="columns"/>
   </select>
+
+  <update id="updatePriceIfOlder" flushCache="true">
+    UPDATE products
+    SET price = #{price}, updated_at = #{changedAt}, version = version + 1
+    WHERE sku = #{sku} AND updated_at &lt; #{changedAt}
+  </update>
+
+  <update id="deactivateIfOlder" flushCache="true">
+    UPDATE products
+    SET active = false, updated_at = #{changedAt}, version = version + 1
+    WHERE sku = #{sku} AND updated_at &lt; #{changedAt}
+  </update>
 </mapper>

@@ -7,6 +7,16 @@ import { unwrap } from "./api/problem";
 import { validate } from "./api/validation";
 import * as v from "./api/zod.gen";
 import type { components } from "./api/schema";
+import { type CartProduct, withQuantity } from "./cart";
+import {
+  currentSubscription,
+  madeWithKey,
+  ownedBy,
+  pushSupported,
+  subscribe,
+  toRequest,
+  unsubscribeBrowser,
+} from "./push";
 import {
   startAuthentication,
   startRegistration,
@@ -20,19 +30,28 @@ export type Product = components["schemas"]["ProductResponse"];
 export type Cart = components["schemas"]["CartResponse"];
 export type AdminProduct = components["schemas"]["ProductAdminResponse"];
 export type ProductInput = components["schemas"]["ProductRequest"];
+export type AppNotification = components["schemas"]["NotificationResponse"];
+export type Attachment = components["schemas"]["AttachmentResponse"];
 
 export const queryKeys = {
   me: ["me"] as const,
   notes: ["notes"] as const,
+  attachments: (noteId: string) => ["notes", noteId, "attachments"] as const,
   adminUsers: (filter: UserFilter, page: number) => ["admin", "users", filter, page] as const,
   adminUser: (id: string) => ["admin", "users", "detail", id] as const,
   adminRoles: ["admin", "roles"] as const,
   adminProducts: (q: string, page: number) => ["admin", "products", q, page] as const,
-  products: ["products"] as const,
   cart: ["cart"] as const,
+  exchangeRates: ["exchange-rates"] as const,
   sessions: ["account", "sessions"] as const,
   mfa: ["account", "mfa"] as const,
   passkeys: ["account", "passkeys"] as const,
+  terms: ["account", "terms"] as const,
+  notifications: ["notifications"] as const,
+  push: ["push"] as const,
+  pushKey: ["push", "key"] as const,
+  pushState: (userId: string) => ["push", "state", userId] as const,
+  unreadCount: ["notifications", "unread-count"] as const,
 };
 
 /** The logged-in user. Resolves to null (not an error) when nobody is logged in. */
@@ -63,7 +82,12 @@ export function useLogin() {
 export function useRegister() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { email: string; password: string; displayName: string }) => {
+    mutationFn: async (body: {
+      email: string;
+      password: string;
+      displayName: string;
+      acceptTerms: boolean;
+    }) => {
       validate(v.zRegisterRequest, body);
       return unwrap(await api.POST("/api/auth/register", { body }));
     },
@@ -76,6 +100,9 @@ export function useLogout() {
   return useMutation({
     // Spring Security's logout endpoint (not in the OpenAPI document).
     mutationFn: async () => {
+      // Stop push notifications in this browser: the next person to log in here must not get
+      // them. (The backend also forgets the subscription when the session ends.)
+      await unsubscribeBrowser().catch(() => null);
       const token = await csrfToken();
       await fetch("/api/auth/logout", {
         method: "POST",
@@ -142,6 +169,55 @@ export function useDeleteNote() {
     mutationFn: async (id: string) =>
       unwrap(await api.DELETE("/api/notes/{id}", { params: { path: { id } } })),
     onSuccess: invalidate,
+  });
+}
+
+/** A note's attachments, with the limits the backend enforces (size, count, file types). */
+export function useAttachments(noteId: string) {
+  return useQuery({
+    queryKey: queryKeys.attachments(noteId),
+    queryFn: async () =>
+      unwrap(await api.GET("/api/notes/{noteId}/attachments", { params: { path: { noteId } } })),
+  });
+}
+
+/** Where the browser downloads (or, for images, shows) an attachment. */
+export function attachmentUrl(noteId: string, id: string) {
+  return `/api/notes/${encodeURIComponent(noteId)}/attachments/${encodeURIComponent(id)}`;
+}
+
+export function useUploadAttachment(noteId: string) {
+  const invalidate = useInvalidateNotes();
+  return useMutation({
+    mutationFn: async (file: File) =>
+      unwrap(
+        await api.POST("/api/notes/{noteId}/attachments", {
+          params: { path: { noteId } },
+          // The generated type says string (binary); the real body is multipart form data.
+          body: { file: "" },
+          bodySerializer: () => {
+            const form = new FormData();
+            form.append("file", file);
+            return form;
+          },
+        }),
+      ),
+    // The notes key is a prefix of the attachments key: this reloads the list and the count.
+    onSettled: invalidate,
+  });
+}
+
+export function useDeleteAttachment(noteId: string) {
+  const invalidate = useInvalidateNotes();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(
+        await api.DELETE("/api/notes/{noteId}/attachments/{id}", {
+          params: { path: { noteId, id } },
+        }),
+      ),
+    // The notes key is a prefix of the attachments key: this reloads the list and the count.
+    onSettled: invalidate,
   });
 }
 
@@ -258,13 +334,10 @@ export function useAdminProducts(q: string, page: number) {
 }
 
 /** After a catalog change both the master and the shop's list are stale. */
+/** The shop is rendered on the server, so only the admin list is cached here. */
 function useInvalidateProducts() {
   const queryClient = useQueryClient();
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["admin", "products"] }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.products }),
-    ]);
+  return () => queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
 }
 
 export function useCreateProduct() {
@@ -290,14 +363,6 @@ export function useUpdateProduct() {
   });
 }
 
-export function useProducts() {
-  return useQuery({
-    queryKey: queryKeys.products,
-    queryFn: async () => unwrap(await api.GET("/api/products")),
-    staleTime: 60_000,
-  });
-}
-
 export function useCart() {
   return useQuery({
     queryKey: queryKeys.cart,
@@ -305,20 +370,53 @@ export function useCart() {
   });
 }
 
-/** Adds a product or changes its quantity. The response is the whole updated cart. */
+/**
+ * Today's rates from yen, for "about US$…" next to prices. The server asks the rate service about
+ * once an hour, so the browser need not ask more often. Empty rates when the service is down.
+ */
+export function useExchangeRates() {
+  return useQuery({
+    queryKey: queryKeys.exchangeRates,
+    queryFn: async () => unwrap(await api.GET("/api/exchange-rates")),
+    staleTime: 60 * 60 * 1000,
+  });
+}
+
+/**
+ * Sets a product's quantity. Optimistic: the cart changes at once and goes back if the server
+ * refuses. Pass `product` when it is not in the cart yet, so it can be shown right away.
+ */
 export function useSetCartQuantity() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ productId, quantity }: { productId: string; quantity: number }) =>
+    mutationFn: async ({ productId, quantity }: CartQuantityChange) =>
       unwrap(
         await api.PUT("/api/cart/items/{productId}", {
           params: { path: { productId } },
           body: { quantity },
         }),
       ),
+    onMutate: async ({ productId, quantity, product }) => {
+      // A refetch already on its way would overwrite the optimistic cart with an older one.
+      await queryClient.cancelQueries({ queryKey: queryKeys.cart });
+      const previous = queryClient.getQueryData<Cart>(queryKeys.cart);
+      if (previous) {
+        queryClient.setQueryData(
+          queryKeys.cart,
+          withQuantity(previous, productId, quantity, product),
+        );
+      }
+      return { previous };
+    },
+    onError: (_error, _change, context) => {
+      if (context?.previous) queryClient.setQueryData(queryKeys.cart, context.previous);
+    },
+    // The server's cart is the truth (prices are read there).
     onSuccess: (cart) => queryClient.setQueryData(queryKeys.cart, cart),
   });
 }
+
+type CartQuantityChange = { productId: string; quantity: number; product?: CartProduct };
 
 export function useRemoveFromCart() {
   const queryClient = useQueryClient();
@@ -570,4 +668,158 @@ export function usePasskeyLogin() {
     },
     onSuccess: (user) => queryClient.setQueryData(queryKeys.me, user),
   });
+}
+
+/** Whether the logged-in user agreed to the current terms of service and privacy policy. */
+export function useTerms(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.terms,
+    queryFn: async () => unwrap(await api.GET("/api/account/terms")),
+    enabled,
+  });
+}
+
+/** Agrees to `version`; 409 when the terms changed again meanwhile (the status is reloaded). */
+export function useAcceptTerms() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (version: string) =>
+      unwrap(await api.POST("/api/account/terms", { body: { version } })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.terms }),
+  });
+}
+
+/** Unread notifications for the bell; checked every minute and when the tab gets focus. */
+export function useUnreadCount(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.unreadCount,
+    queryFn: async () => unwrap(await api.GET("/api/notifications/unread-count")).count,
+    enabled,
+    refetchInterval: 60_000,
+  });
+}
+
+/** The user's notifications, newest first, one cursor page at a time ("Load more"). */
+export function useNotifications() {
+  return useInfiniteQuery({
+    queryKey: queryKeys.notifications,
+    queryFn: async ({ pageParam }) =>
+      unwrap(
+        await api.GET("/api/notifications", {
+          params: { query: { size: 20, ...(pageParam ? { cursor: pageParam } : {}) } },
+        }),
+      ),
+    initialPageParam: "",
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+export function useMarkNotificationRead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.POST("/api/notifications/{id}/read", { params: { path: { id } } })),
+    // Also refreshes the bell (its key starts with "notifications").
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
+  });
+}
+
+export function useMarkAllNotificationsRead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await api.POST("/api/notifications/read-all")),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
+  });
+}
+
+/** Admin: sends a notice to every user. Resolves to how many got it. */
+export function useSendNotice() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { title: string; body: string; link?: string }) => {
+      validate(v.zNoticeRequest, body);
+      return unwrap(await api.POST("/api/admin/notices", { body })).recipients;
+    },
+    // The sender is a user too.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
+  });
+}
+
+/** The server's Web Push key; null when push notifications are not set up on the server. */
+export function usePushKey() {
+  return useQuery({
+    queryKey: queryKeys.pushKey,
+    queryFn: async () => unwrap(await api.GET("/api/push/key")).publicKey ?? null,
+    staleTime: Infinity,
+  });
+}
+
+/** Whether this browser can get push notifications, and whether it does for this user. */
+export function usePushState(userId: string) {
+  return useQuery({
+    queryKey: queryKeys.pushState(userId),
+    queryFn: async () => {
+      if (!pushSupported()) return { supported: false, permission: "denied", on: false } as const;
+      const subscription = await currentSubscription();
+      return {
+        supported: true,
+        permission: Notification.permission,
+        on: !!subscription && Notification.permission === "granted" && ownedBy(userId),
+      } as const;
+    },
+  });
+}
+
+async function savePushSubscription(subscription: PushSubscription) {
+  const body = toRequest(subscription);
+  validate(v.zPushSubscriptionRequest, body);
+  unwrap(await api.PUT("/api/push/subscription", { body }));
+}
+
+/** Turns push notifications on in this browser (asks the browser for permission first). */
+export function useTurnOnPush() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ serverKey, userId }: { serverKey: string; userId: string }) =>
+      savePushSubscription(await subscribe(serverKey, userId)),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.push }),
+  });
+}
+
+/** Turns them off in this browser: at the push service and on the server. */
+export function useTurnOffPush() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const endpoint = await unsubscribeBrowser();
+      if (endpoint) unwrap(await api.POST("/api/push/unsubscribe", { body: { endpoint } }));
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.push }),
+  });
+}
+
+/** Sends a test notification to every browser of the user. Resolves to how many. */
+export function useSendTestPush() {
+  return useMutation({
+    mutationFn: async () => unwrap(await api.POST("/api/push/test")).devices,
+  });
+}
+
+/**
+ * Once per visit: re-saves this browser's subscription (it refreshes the server's copy and ties it
+ * to the current login), subscribes again if the server key changed, and drops a subscription that
+ * another user turned on here.
+ */
+export async function syncPushSubscription(userId: string): Promise<void> {
+  if (!pushSupported() || Notification.permission !== "granted") return;
+  let subscription = await currentSubscription();
+  if (!subscription) return;
+  if (!ownedBy(userId)) {
+    await unsubscribeBrowser();
+    return;
+  }
+  const serverKey = unwrap(await api.GET("/api/push/key")).publicKey;
+  if (!serverKey) return;
+  if (!madeWithKey(subscription, serverKey)) subscription = await subscribe(serverKey, userId);
+  await savePushSubscription(subscription);
 }

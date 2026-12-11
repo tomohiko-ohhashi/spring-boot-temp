@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -62,6 +63,7 @@ class LoginThrottle {
 
   /** Forgets failures (and expired locks) older than a day. */
   @Scheduled(cron = "0 17 * * * *")
+  @SchedulerLock(name = "login-attempt-cleanup")
   void deleteOldAttempts() {
     attempts.deleteOlderThan(clock.instant().minus(Duration.ofDays(1)));
   }

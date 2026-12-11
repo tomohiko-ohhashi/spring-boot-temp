@@ -36,6 +36,7 @@ public final class ApiPaths {
   public static final String ACCOUNT_DELETE = ACCOUNT + "/delete";
   public static final String ACCOUNT_SESSIONS = ACCOUNT + "/sessions";
   public static final String ACCOUNT_SESSION = ACCOUNT_SESSIONS + "/{id}";
+  public static final String ACCOUNT_TERMS = ACCOUNT + "/terms";
 
   /** Two-factor authentication with an authenticator app. */
   public static final String ACCOUNT_MFA = ACCOUNT + "/mfa";
@@ -52,8 +53,46 @@ public final class ApiPaths {
   public static final String ACCOUNT_PASSKEY = ACCOUNT_PASSKEYS + "/{id}";
 
   public static final String NOTES = API + "/notes";
+
+  /** Files attached to a note. */
+  public static final String NOTE_ATTACHMENTS = NOTES + "/{noteId}/attachments";
+
+  public static final String NOTE_ATTACHMENT = NOTE_ATTACHMENTS + "/{id}";
+
+  /** The logged-in user's in-app notifications (the bell). */
+  public static final String NOTIFICATIONS = API + "/notifications";
+
+  public static final String NOTIFICATIONS_UNREAD_COUNT = NOTIFICATIONS + "/unread-count";
+  public static final String NOTIFICATION_READ = NOTIFICATIONS + "/{id}/read";
+  public static final String NOTIFICATIONS_READ_ALL = NOTIFICATIONS + "/read-all";
+
+  /** Web Push: notifications on this device while the app is closed. */
+  public static final String PUSH = API + "/push";
+
+  public static final String PUSH_KEY = PUSH + "/key";
+  public static final String PUSH_SUBSCRIPTION = PUSH + "/subscription";
+  public static final String PUSH_UNSUBSCRIBE = PUSH + "/unsubscribe";
+  public static final String PUSH_TEST = PUSH + "/test";
+
+  /**
+   * The GraphQL study sample (see the graphql package). Also set as spring.graphql.http.path in
+   * application.yaml, which cannot read this constant.
+   */
+  public static final String GRAPHQL = API + "/graphql";
+
   public static final String PRODUCTS = API + "/products";
   public static final String CART = API + "/cart";
+
+  /** Rates from the shop's currency, from another service (integration.exchangerate). */
+  public static final String EXCHANGE_RATES = API + "/exchange-rates";
+
+  /**
+   * Webhooks from other systems (integration.webhook). Open to anyone, like the login: each request
+   * proves itself with a signature, not a session, and has no CSRF token.
+   */
+  public static final String WEBHOOKS = API + "/webhooks";
+
+  public static final String WEBHOOK_INVENTORY = WEBHOOKS + "/inventory";
   public static final String ADMIN = API + "/admin";
   public static final String ADMIN_USERS = ADMIN + "/users";
   public static final String ADMIN_USER = ADMIN_USERS + "/{id}";
@@ -65,6 +104,7 @@ public final class ApiPaths {
   public static final String ADMIN_ROLES = ADMIN + "/roles";
   public static final String ADMIN_PRODUCTS = ADMIN + "/products";
   public static final String ADMIN_PRODUCT = ADMIN_PRODUCTS + "/{id}";
+  public static final String ADMIN_NOTICES = ADMIN + "/notices";
 
   /** Health checks for the load balancer and container platforms. */
   public static final String HEALTH = "/actuator/health";

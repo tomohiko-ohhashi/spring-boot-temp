@@ -1,11 +1,12 @@
 # Local development stack.
 #
-#   docker compose up -d                  # PostgreSQL + Valkey + Mailpit (for bootRun + npm run dev)
+#   docker compose up -d                  # PostgreSQL + Valkey + Mailpit + SeaweedFS (for bootRun + npm run dev)
 #   docker compose --profile app up -d --build   # everything: db + backend + frontend
 #
-# Spring Boot's Docker Compose support also starts `db`, `cache` and `mail` automatically on bootRun.
-# Host ports default to 5432 / 6379 / 1025 + 8025 / 8080 / 3000; put DB_PORT, CACHE_PORT, MAIL_PORT,
-# MAIL_UI_PORT, BACKEND_PORT or FRONTEND_PORT in a .env file next to this one to move them
+# Spring Boot's Docker Compose support also starts `db`, `cache`, `mail` and `storage` on bootRun.
+# Host ports default to 5432 / 6379 / 1025 + 8025 / 8333 / 8080 / 3000; put DB_PORT, CACHE_PORT,
+# MAIL_PORT, MAIL_UI_PORT, STORAGE_PORT, BACKEND_PORT or FRONTEND_PORT in a .env file next to this
+# one to move them
 # (see .env.example).
 name: app
 
@@ -50,6 +51,21 @@ services:
       - "${MAIL_PORT:-1025}:1025" # SMTP
       - "${MAIL_UI_PORT:-8025}:8025" # web UI and API
 
+  storage:
+    # SeaweedFS: an open-source (Apache 2.0) object store that speaks the S3 protocol, standing in
+    # for Amazon S3. Files (note attachments) are kept in a volume. No credentials locally.
+    image: chrislusf/seaweedfs:4.57
+    command: server -s3 -dir=/data -ip.bind=0.0.0.0
+    ports:
+      - "${STORAGE_PORT:-8333}:8333"
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   backend:
     profiles: [app]
     build: ./backend
@@ -60,6 +76,7 @@ services:
       CACHE_HOST: cache
       MAIL_HOST: mail
       MAIL_PORT: 1025
+      STORAGE_ENDPOINT: http://storage:8333
       # Local: keep demo users and Swagger UI (the image defaults to the prod profile).
       SPRING_PROFILES_ACTIVE: default
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
@@ -74,6 +91,8 @@ services:
         condition: service_healthy
       mail:
         condition: service_started
+      storage:
+        condition: service_healthy
 
   frontend:
     profiles: [app]
@@ -87,3 +106,4 @@ services:
 
 volumes:
   db-data:
+  storage-data:

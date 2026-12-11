@@ -7,6 +7,7 @@ import com.example.app.common.ConflictException;
 import com.example.app.common.InvalidFieldException;
 import com.example.app.config.SecurityProperties;
 import com.example.app.mail.Mailer;
+import com.example.app.notification.NotificationService;
 import com.example.app.user.User;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -46,10 +47,14 @@ public class MfaService {
 
   private static final SecureRandom RANDOM = new SecureRandom();
 
+  /** Where in-app security notices point: the page with these settings. */
+  private static final String ACCOUNT_PAGE = "/account";
+
   private final MfaMapper mfa;
   private final MfaSecretCipher cipher;
   private final CurrentPasswordCheck passwordCheck;
   private final Mailer mailer;
+  private final NotificationService notifications;
   private final SecurityProperties properties;
   private final Clock clock;
 
@@ -58,12 +63,14 @@ public class MfaService {
       MfaSecretCipher cipher,
       CurrentPasswordCheck passwordCheck,
       Mailer mailer,
+      NotificationService notifications,
       SecurityProperties properties,
       Clock clock) {
     this.mfa = mfa;
     this.cipher = cipher;
     this.passwordCheck = passwordCheck;
     this.mailer = mailer;
+    this.notifications = notifications;
     this.properties = properties;
     this.clock = clock;
   }
@@ -199,6 +206,7 @@ public class MfaService {
   }
 
   private void notify(User user, String subject, String what) {
+    notifications.notify(user.id(), subject, what, ACCOUNT_PAGE);
     mailer.send(
         user.email(),
         subject,

@@ -12,3 +12,10 @@ VALUES
     ('admin@example.com', 'Demo Admin',
      '{bcrypt}$2a$10$ee8T4Ron.CWPmZZSLdXmD.sDddd37z8A80TtXEPXu4nNi2CfvG66S', 'ADMIN', now())
 ON CONFLICT ((lower(email))) DO NOTHING;
+
+-- They have agreed to the current terms (app.terms.version), so the app opens without asking.
+INSERT INTO terms_acceptances (user_id, version, accepted_at)
+SELECT id, '${terms_version}', now()
+FROM users
+WHERE lower(email) IN ('user@example.com', 'support@example.com', 'admin@example.com')
+ON CONFLICT (user_id, version) DO NOTHING;

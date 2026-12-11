@@ -1,6 +1,9 @@
 package com.example.app.config;
 
+import com.example.app.auth.DeviceSessions;
+import com.example.app.auth.SessionsEndedEvent;
 import com.example.app.common.ApiPaths;
+import jakarta.servlet.http.HttpSession;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -56,7 +59,8 @@ public class SecurityConfig {
   SecurityFilterChain securityFilterChain(
       HttpSecurity http,
       CookieCsrfTokenRepository csrfTokenRepository,
-      ProblemResponseWriter problemResponses) {
+      ProblemResponseWriter problemResponses,
+      ApplicationEventPublisher events) {
     http.authorizeHttpRequests(auth ->
             auth.requestMatchers(HttpMethod.GET, ApiPaths.AUTH_CSRF)
                 .permitAll()
@@ -73,6 +77,9 @@ public class SecurityConfig {
                 .permitAll()
                 .requestMatchers(ApiPaths.HEALTH + "/**", ApiPaths.ACTUATOR_INFO)
                 .permitAll()
+                // Webhooks authenticate with a signature over the body (integration.webhook).
+                .requestMatchers(HttpMethod.POST, ApiPaths.WEBHOOKS + "/**")
+                .permitAll()
                 .requestMatchers(
                     ApiPaths.OPENAPI_DOCS + "/**",
                     ApiPaths.SWAGGER_UI + "/**",
@@ -82,12 +89,25 @@ public class SecurityConfig {
                 .permitAll()
                 .anyRequest()
                 .authenticated())
-        .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
+        .csrf(csrf ->
+            csrf.spa()
+                .csrfTokenRepository(csrfTokenRepository)
+                // Called by servers, not browsers: no cookies to ride on, and the signature
+                // already proves the sender.
+                .ignoringRequestMatchers(ApiPaths.WEBHOOKS + "/**"))
         .formLogin(AbstractHttpConfigurer::disable)
         .httpBasic(AbstractHttpConfigurer::disable)
         .logout(logout ->
             logout
                 .logoutUrl(ApiPaths.AUTH_LOGOUT)
+                // Runs before the session is invalidated: tells features tied to this device.
+                .addLogoutHandler((request, response, authentication) -> {
+                  HttpSession session = request.getSession(false);
+                  if (session != null) {
+                    events.publishEvent(
+                        new SessionsEndedEvent(List.of(DeviceSessions.handle(session.getId()))));
+                  }
+                })
                 .logoutSuccessHandler(
                     new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
         .exceptionHandling(ex ->

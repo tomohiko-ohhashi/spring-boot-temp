@@ -151,6 +151,17 @@ variable "backup_copy_region" {
   }
 }
 
+variable "storage_noncurrent_days" {
+  description = "How many days an overwritten or deleted file is kept as an older version in the files bucket (and its copy), so it can be restored."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = var.storage_noncurrent_days >= 1
+    error_message = "storage_noncurrent_days must be at least 1."
+  }
+}
+
 variable "backup_vault_lock" {
   description = "Lock the backup vaults so snapshots cannot be deleted before db_backup_retention_days (governance mode: an administrator can still lift the lock)."
   type        = bool
@@ -209,4 +220,16 @@ variable "mail_domain" {
   description = "Send email (password reset, email confirmation) through Amazon SES from no-reply@<this domain>. See mail.tf for the DNS records and the SES sandbox. Unset: no email is sent."
   type        = string
   default     = null
+}
+
+variable "orphan_files_schedule" {
+  description = "When the orphanFiles batch job runs (EventBridge Scheduler expression, in batch_timezone)"
+  type        = string
+  default     = "cron(30 4 * * ? *)" # every day at 04:30
+}
+
+variable "batch_timezone" {
+  description = "Time zone of the batch schedules"
+  type        = string
+  default     = "Asia/Tokyo"
 }

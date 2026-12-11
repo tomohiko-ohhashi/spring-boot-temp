@@ -147,7 +147,15 @@ class AccountIntegrationTest {
     var response =
         client.post(
             ApiPaths.AUTH_REGISTER,
-            Map.of("email", email, "password", PASSWORD, "displayName", "Account Test"));
+            Map.of(
+                "email",
+                email,
+                "password",
+                PASSWORD,
+                "displayName",
+                "Account Test",
+                "acceptTerms",
+                true));
     assertThat(response.status()).isEqualTo(201);
     return client;
   }

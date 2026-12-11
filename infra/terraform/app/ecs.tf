@@ -31,6 +31,36 @@ locals {
   }
 }
 
+# The backend's settings, shared by the web service and the batch task (batch.tf).
+locals {
+  backend_environment = concat([
+    { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.main.address}:${aws_db_instance.main.port}/${aws_db_instance.main.db_name}?sslmode=require" },
+    { name = "DB_USERNAME", value = "app_runtime" },
+    { name = "DB_MIGRATION_USERNAME", value = aws_db_instance.main.username },
+    { name = "DB_POOL_SIZE", value = tostring(local.db_pool_size) },
+    { name = "DB_READ_URL", value = var.db_read_replica ? "jdbc:postgresql://${aws_db_instance.replica[0].address}:${aws_db_instance.replica[0].port}/${aws_db_instance.main.db_name}?sslmode=require" : "" },
+    { name = "CACHE_ENDPOINT", value = local.cache_endpoint },
+    { name = "STORAGE_BUCKET", value = aws_s3_bucket.files.bucket },
+    { name = "STORAGE_REGION", value = var.region },
+    # Secure cookies need HTTPS; without a certificate they would never be sent back.
+    { name = "APP_SECURITY_SECURE_COOKIES", value = tostring(local.https) },
+    # Links in emails (password reset, email confirmation) point here.
+    { name = "APP_BASE_URL", value = local.public_url },
+    # Passkeys belong to the site's host name and need HTTPS (a certificate or site_url).
+    { name = "PASSKEY_RP_ID", value = regex("^https?://([^/:]+)", local.public_url)[0] },
+    { name = "PASSKEY_ORIGINS", value = trimsuffix(local.public_url, "/") },
+  ], local.mail_environment)
+  backend_secrets = concat([
+    { name = "DB_PASSWORD", valueFrom = aws_secretsmanager_secret.db["app"].arn },
+    { name = "DB_MIGRATION_PASSWORD", valueFrom = aws_secretsmanager_secret.db["master"].arn },
+    { name = "MFA_ENCRYPTION_KEY", valueFrom = aws_secretsmanager_secret.mfa_key.arn },
+    # One JSON secret, two keys of it (push.tf).
+    { name = "VAPID_PUBLIC_KEY", valueFrom = "${aws_secretsmanager_secret.vapid.arn}:public_key::" },
+    { name = "VAPID_PRIVATE_KEY", valueFrom = "${aws_secretsmanager_secret.vapid.arn}:private_key::" },
+    { name = "INVENTORY_WEBHOOK_SECRET", valueFrom = aws_secretsmanager_secret.inventory_webhook.arn },
+  ], local.mail_secrets)
+}
+
 resource "aws_ecs_task_definition" "backend" {
   family                   = "${local.prefix}-backend"
   requires_compatibilities = ["FARGATE"]
@@ -51,27 +81,8 @@ resource "aws_ecs_task_definition" "backend" {
     essential              = true
     readonlyRootFilesystem = true
     portMappings           = [{ containerPort = 8080, protocol = "tcp" }]
-    environment = concat([
-      { name = "SPRING_PROFILES_ACTIVE", value = "prod" },
-      { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.main.address}:${aws_db_instance.main.port}/${aws_db_instance.main.db_name}?sslmode=require" },
-      { name = "DB_USERNAME", value = "app_runtime" },
-      { name = "DB_MIGRATION_USERNAME", value = aws_db_instance.main.username },
-      { name = "DB_POOL_SIZE", value = tostring(local.db_pool_size) },
-      { name = "DB_READ_URL", value = var.db_read_replica ? "jdbc:postgresql://${aws_db_instance.replica[0].address}:${aws_db_instance.replica[0].port}/${aws_db_instance.main.db_name}?sslmode=require" : "" },
-      { name = "CACHE_ENDPOINT", value = local.cache_endpoint },
-      # Secure cookies need HTTPS; without a certificate they would never be sent back.
-      { name = "APP_SECURITY_SECURE_COOKIES", value = tostring(local.https) },
-      # Links in emails (password reset, email confirmation) point here.
-      { name = "APP_BASE_URL", value = local.public_url },
-      # Passkeys belong to the site's host name and need HTTPS (a certificate or site_url).
-      { name = "PASSKEY_RP_ID", value = regex("^https?://([^/:]+)", local.public_url)[0] },
-      { name = "PASSKEY_ORIGINS", value = trimsuffix(local.public_url, "/") },
-    ], local.mail_environment)
-    secrets = concat([
-      { name = "DB_PASSWORD", valueFrom = aws_secretsmanager_secret.db["app"].arn },
-      { name = "DB_MIGRATION_PASSWORD", valueFrom = aws_secretsmanager_secret.db["master"].arn },
-      { name = "MFA_ENCRYPTION_KEY", valueFrom = aws_secretsmanager_secret.mfa_key.arn },
-    ], local.mail_secrets)
+    environment            = concat([{ name = "SPRING_PROFILES_ACTIVE", value = "prod" }], local.backend_environment)
+    secrets                = local.backend_secrets
     # Tomcat needs a writable temp directory even with a read-only root filesystem.
     mountPoints      = [{ sourceVolume = "tmp", containerPath = "/tmp" }]
     logConfiguration = local.log_configuration["backend"]

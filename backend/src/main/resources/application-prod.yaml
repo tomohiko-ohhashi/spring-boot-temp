@@ -40,8 +40,32 @@ spring:
   docker:
     compose:
       enabled: false
+  graphql:
+    # Do not hand out the schema in production: neither to introspection queries nor at
+    # /api/graphql/schema. The frontend knows its queries already.
+    schema:
+      introspection:
+        enabled: false
+      printer:
+        enabled: false
 
 app:
+  storage:
+    # Amazon S3: Terraform creates the bucket and sets these; credentials come from the task role.
+    # For another S3-compatible store, also set STORAGE_ENDPOINT and the access keys.
+    bucket: ${STORAGE_BUCKET}
+    endpoint: ${STORAGE_ENDPOINT:}
+    region: ${STORAGE_REGION:${AWS_REGION}}
+    access-key: ${STORAGE_ACCESS_KEY:}
+    secret-key: ${STORAGE_SECRET_KEY:}
+    create-bucket: false
+  webhooks:
+    # From Secrets Manager (infra/terraform/app/webhooks.tf); blank turns the endpoint off.
+    inventory-secret: ${INVENTORY_WEBHOOK_SECRET:}
+  push:
+    # Keys from Secrets Manager (infra/terraform/app/push.tf). Never generated here: every
+    # instance must sign with the same key. Without them push notifications are off.
+    generate-keys: false
   security:
     secure-cookies: true
     # Required: no default in production (see infra/terraform/app/mfa.tf).

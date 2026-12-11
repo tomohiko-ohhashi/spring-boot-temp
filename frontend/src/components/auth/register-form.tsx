@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/forms/password-input";
@@ -17,6 +19,7 @@ export function RegisterForm() {
   const router = useRouter();
   const register = useRegister();
   const [error, setError] = useState<ApiError | Error>();
+  const [acceptTerms, setAcceptTerms] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -26,7 +29,7 @@ export function RegisterForm() {
     const email = String(form.get("email"));
     const password = String(form.get("password"));
     try {
-      await register.mutateAsync({ displayName, email, password });
+      await register.mutateAsync({ displayName, email, password, acceptTerms });
       offerToSavePassword(email, password, displayName);
       router.replace("/notes");
     } catch (e) {
@@ -71,6 +74,27 @@ export function RegisterForm() {
             <FieldDescription>At least 12 characters.</FieldDescription>
           )}
         </Field>
+        <Field orientation="horizontal" data-invalid={!!fieldError("acceptTerms")}>
+          <Checkbox
+            id="acceptTerms"
+            checked={acceptTerms}
+            onCheckedChange={setAcceptTerms}
+            aria-invalid={!!fieldError("acceptTerms")}
+          />
+          <FieldLabel htmlFor="acceptTerms" className="font-normal">
+            <span>
+              I agree to the{" "}
+              <Link href="/terms" target="_blank" className="underline underline-offset-4">
+                Terms of Service
+              </Link>{" "}
+              and the{" "}
+              <Link href="/privacy" target="_blank" className="underline underline-offset-4">
+                Privacy Policy
+              </Link>
+            </span>
+          </FieldLabel>
+        </Field>
+        <FieldError>{fieldError("acceptTerms")}</FieldError>
         <Button type="submit" disabled={!hydrated || register.isPending}>
           {register.isPending ? "Creating account…" : "Create account"}
         </Button>

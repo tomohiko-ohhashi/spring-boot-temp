@@ -2,6 +2,7 @@ package com.example.app.auth;
 
 import com.example.app.common.ApiPaths;
 import com.example.app.common.Problems;
+import com.example.app.ratelimit.RateLimit;
 import com.example.app.user.RolePermissions;
 import com.example.app.user.User;
 import com.example.app.user.UserMapper;
@@ -102,6 +103,7 @@ public class AuthController {
       description =
           "With two-factor authentication on, the first try answers 401 mfa-required; send the"
               + " same request again with code. A wrong code is 400 validation-failed on code.")
+  @RateLimit("sign-in")
   @PostMapping(ApiPaths.AUTH_LOGIN)
   public UserResponse login(
       @Valid @RequestBody AuthDtos.LoginRequest body,
@@ -132,6 +134,7 @@ public class AuthController {
   }
 
   @Operation(summary = "Create an account, email a confirmation link and log in")
+  @RateLimit("sign-up")
   @PostMapping(ApiPaths.AUTH_REGISTER)
   @ResponseStatus(HttpStatus.CREATED)
   public UserResponse register(
@@ -148,6 +151,7 @@ public class AuthController {
           "Returns the options for navigator.credentials.get()"
               + " (PublicKeyCredentialRequestOptionsJSON); then send the result to POST"
               + " /api/auth/passkey.")
+  @RateLimit("sign-in")
   @PostMapping(ApiPaths.AUTH_PASSKEY_OPTIONS)
   public Map<String, Object> passkeyOptions(
       HttpServletRequest request, HttpServletResponse response) {
@@ -159,6 +163,7 @@ public class AuthController {
       description =
           "No password or two-factor code: the passkey is something you have, unlocked with your"
               + " fingerprint, face or PIN. 401 invalid-credentials when it is not accepted.")
+  @RateLimit("sign-in")
   @PostMapping(ApiPaths.AUTH_PASSKEY)
   public UserResponse passkeyLogin(
       @Valid @RequestBody PasskeyDtos.PasskeyLoginRequest body,

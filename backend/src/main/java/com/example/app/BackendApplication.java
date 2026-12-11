@@ -3,14 +3,17 @@ package com.example.app;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
-import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.context.ConfigurableApplicationContext;
 
 @SpringBootApplication
 @ConfigurationPropertiesScan
-@EnableScheduling
 public class BackendApplication {
 
   public static void main(String[] args) {
-    SpringApplication.run(BackendApplication.class, args);
+    ConfigurableApplicationContext context = SpringApplication.run(BackendApplication.class, args);
+    // The batch profile runs one job and stops; the exit code (0 or 1) tells ECS how it went.
+    if (context.getEnvironment().matchesProfiles("batch")) {
+      System.exit(SpringApplication.exit(context));
+    }
   }
 }
