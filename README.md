@@ -1,14 +1,201 @@
 # spring-boot-temp
-A Spring Boot template with API and login.
 
-1. Modify temp/src/main/resources/application.properties to set DB connection.
+[![CI](https://github.com/tomohiko-ohhashi/spring-boot-temp/actions/workflows/ci.yml/badge.svg)](https://github.com/tomohiko-ohhashi/spring-boot-temp/actions/workflows/ci.yml)
 
-2. Execute create_tables\create_login_tables.sql to create DB tables.
+A full-stack application template: **Spring Boot 4.2 (Java 25) + Next.js 16.5 + PostgreSQL 18**,
+with Flyway migrations, session-based security, tests on a real database, Docker, CI and
+Terraform for AWS. Clone it and start building features on day one.
 
-3. Access to get API.
- - http://localhost:8080/greeting?name=User
+[日本語の説明は下にあります](#日本語)
 
-4. Access to get top page and login the app.
- - http://localhost:8080/
- - General User Name: general@example.com, Password: general
- - Admin User Name: admin@example.com, Password: admin
+## What's inside
+
+| Layer | Choice | Version |
+|---|---|---|
+| Language / runtime | Java (LTS) | 25 |
+| Backend framework | Spring Boot (Spring Framework 7, Spring Security 7) | 4.2.0 |
+| SQL mapper | MyBatis (XML mappers) | 3.5 / starter 4.1.0 |
+| Database | PostgreSQL | 18 |
+| Migrations | Flyway | managed by Spring Boot |
+| API docs | springdoc-openapi (OpenAPI 3.1, Swagger UI) | 3.2.1 |
+| Frontend | Next.js (App Router, Cache Components, React Compiler) / React | 16.5.1 / 19.3 |
+| UI | shadcn/ui (Base UI) + Tailwind CSS | 4.3 |
+| Data fetching | TanStack Query + openapi-fetch (types generated from the backend) | |
+| Node.js | LTS | 26 |
+| Tests | JUnit 5 + Testcontainers, Vitest + Testing Library, Playwright | |
+| Infrastructure | Terraform + AWS (VPC, ALB, ECS Fargate, RDS, ECR, WAF) | 1.17 / AWS provider 6.75 |
+| CI | GitHub Actions, CodeQL, Dependabot | |
+
+```mermaid
+flowchart LR
+  browser[Browser] -->|"/*"| next[Next.js :3000]
+  browser -->|"/api/*"| api[Spring Boot :8080]
+  next -. "/api/* (local dev proxy)" .-> api
+  api --> db[(PostgreSQL 18)]
+```
+
+The browser only ever talks to one origin. Locally, Next.js forwards `/api/*` to the backend
+(`frontend/src/proxy.ts`); on AWS the load balancer routes `/api/*` straight to the backend.
+Cookies stay first-party, so no CORS and no tokens in JavaScript.
+
+## Quick start
+
+Requirements: Docker. That's it for running everything.
+
+```bash
+docker compose --profile app up --build
+```
+
+Open http://localhost:3000 and log in with a demo account:
+
+| Email | Password | Role |
+|---|---|---|
+| `user@example.com` | `user-password` | USER |
+| `admin@example.com` | `admin-password` | ADMIN |
+
+Swagger UI: http://localhost:8080/swagger-ui.html
+
+## Developing
+
+Requirements: Docker, JDK 25 (Gradle downloads it if missing), Node.js 26.
+
+```bash
+# Backend: starts PostgreSQL from compose.yaml automatically, then the app on :8080
+cd backend && ./gradlew bootRun
+
+# Frontend: dev server on :3000 with hot reload
+cd frontend && npm ci && npm run dev
+```
+
+No local database at all? `./gradlew bootTestRun` runs the backend against a throwaway
+Testcontainers PostgreSQL.
+
+| Task | Command |
+|---|---|
+| Backend tests (real PostgreSQL via Testcontainers) | `cd backend && ./gradlew check` |
+| Format Java (google-java-format) | `cd backend && ./gradlew spotlessApply` |
+| Frontend unit tests / lint / types | `cd frontend && npm test && npm run lint && npm run typecheck` |
+| Regenerate API types after changing the backend | `cd frontend && npm run gen:api` (backend running) |
+| End-to-end tests | `docker compose --profile app up -d --build && cd frontend && npm run e2e` |
+
+### Adding a feature (the sample `notes` feature is the pattern)
+
+1. **Migration**: add `backend/src/main/resources/db/migration/V4__create_xxx.sql`. Never edit a
+   migration that has been applied anywhere; add a new one instead.
+2. **Backend**: a record for the row, a `@Mapper` interface + `resources/mapper/XxxMapper.xml`,
+   a service with `@Transactional`, a `@RestController` with validated request records.
+3. **Types**: `npm run gen:api` updates `frontend/src/lib/api/schema.d.ts`.
+4. **Frontend**: hooks in `src/lib/queries.ts`, components with shadcn/ui
+   (`npx shadcn@latest add dialog`), a page under `src/app/(app)/`.
+5. **Tests**: an integration test with `ApiClient` (backend) and a Playwright scenario.
+
+## Project layout
+
+```
+backend/                 Spring Boot (Gradle Kotlin DSL)
+  src/main/java/.../auth   login, registration, lockout, CSRF
+  src/main/java/.../note   sample feature (CRUD, paging, optimistic locking)
+  src/main/java/.../user   users + admin API
+  src/main/resources/db/migration   Flyway SQL (schema)
+  src/main/resources/db/seed        demo users (local only)
+  src/main/resources/mapper         MyBatis XML
+frontend/                Next.js (App Router)
+  src/app                  pages ((app)/ = logged-in area)
+  src/components/ui        shadcn/ui components
+  src/lib/api              typed API client, CSRF, error handling
+  e2e/                     Playwright tests
+infra/terraform/         AWS (bootstrap = state bucket, app = everything else)
+compose.yaml             local stack
+.github/                 CI, CodeQL, deploy, Dependabot
+```
+
+## Why these choices
+
+- **Flyway over Liquibase**: migrations are plain SQL (PostgreSQL features like `uuidv7()` just
+  work), Spring Boot ships a first-party starter, and Flyway Community stays Apache 2.0 while
+  Liquibase 5 moved to the FSL. Liquibase shines when one changelog must target many databases.
+- **MyBatis**: the SQL you review is the SQL that runs. Mappers are tested against a real
+  PostgreSQL (`@MybatisTest` + Testcontainers).
+- **Session cookie instead of JWT**: the session lives server-side (Spring Session JDBC, shared by
+  all instances), the cookie is `HttpOnly` + `SameSite=Lax`, and logout really logs out.
+- **Static rendering + client data fetching**: pages prerender into a static shell (fast, cheap);
+  data comes from the API with TanStack Query. The backend is the only security boundary.
+
+## Security
+
+- Spring Security 7: session fixation protection, CSRF (cookie → `X-XSRF-TOKEN` header, token
+  rotated on login), method security (`@PreAuthorize`), 401/403 as JSON.
+- Passwords: BCrypt through `DelegatingPasswordEncoder` (`{bcrypt}` prefix, upgradeable),
+  12+ characters; accounts lock for 15 minutes after 5 failed logins; the same error for unknown
+  email and wrong password.
+- Every query is scoped by the owner (`WHERE owner_id = ...`), so ids cannot be probed (404).
+- RFC 9457 problem details; internal errors never leak.
+- Headers: strict CSP for the API, CSP/`X-Frame-Options`/`Referrer-Policy` etc. for pages.
+  (Pages use `'unsafe-inline'` scripts to stay statically rendered; switch to nonces in
+  `src/proxy.ts` if your threat model needs it, see the Next.js CSP guide.)
+- Open-redirect-safe `?next=` handling, non-root containers, read-only root filesystem for the backend on ECS.
+- AWS: private subnets for app and DB, RDS-managed password in Secrets Manager, encrypted
+  storage, TLS 1.2+/1.3 only on the load balancer, WAF with managed rules and per-IP rate limits (stricter on
+  `/api/auth/*`), GitHub OIDC deploys (no stored AWS keys).
+- CI: CodeQL and Dependabot.
+
+## Deploying to AWS
+
+1. Create the state bucket once:
+   `cd infra/terraform/bootstrap && terraform init && terraform apply -var="bucket_name=<unique-name>"`
+2. `cd ../app`, copy `backend.hcl.example` → `backend.hcl` and `terraform.tfvars.example` →
+   `terraform.tfvars`, then `terraform init -backend-config=backend.hcl && terraform apply`.
+3. In GitHub, add repository variables `AWS_DEPLOY_ROLE_ARN` (Terraform output),
+   `AWS_REGION` and `APP_PREFIX` (`<name>-<environment>`, e.g. `app-dev`).
+4. Push to `main` (or run the Deploy workflow): images go to ECR and ECS rolls out.
+5. Open the `url` output. Add an ACM certificate (`certificate_arn`) before real users arrive:
+   without HTTPS, cookies are not marked `Secure`.
+
+Rough cost of the defaults in Tokyo (NAT gateway, ALB, RDS `db.t4g.micro`, two small Fargate
+tasks, WAF): about USD 100–150/month, an estimate; check the AWS Pricing Calculator. `terraform destroy` removes it all (set
+`deletion_protection = false` first).
+
+## Before you build a real product
+
+- Rename the package (`com.example.app`), the `name` in Terraform and the page titles.
+- Remove the demo accounts (`db/seed`) and the hint on the login page.
+- Set `certificate_arn`, `db_multi_az = true` and `desired_count = 2` for production.
+
+## 日本語
+
+Spring Boot 4.2（Java 25）＋ Next.js 16.5 ＋ PostgreSQL 18 のフルスタック・テンプレートです。
+クローンしてすぐに機能開発を始められるよう、次のものが最初から入っています。
+
+- **バックエンド**：Spring Boot 4.2、MyBatis（SQL は XML に書く）、Flyway によるマイグレーション、
+  Spring Security（セッション Cookie・CSRF・アカウントロック）、OpenAPI（Swagger UI）
+- **フロントエンド**：Next.js 16.5（App Router）、shadcn/ui、TanStack Query。API の型はバックエンドの
+  OpenAPI から自動生成（Java の項目名を変えると TypeScript のビルドで気づける）
+- **テスト**：Testcontainers で本物の PostgreSQL を使う結合テスト、Vitest、Playwright の E2E
+- **Docker**：`docker compose --profile app up --build` だけで全部が動く
+- **AWS**：Terraform で VPC・ALB・ECS Fargate・RDS・ECR・WAF・GitHub OIDC のデプロイ用ロールを作成
+- **CI**：GitHub Actions（テスト・E2E・Terraform の検証）、CodeQL、Dependabot
+
+### すぐ動かす
+
+```bash
+docker compose --profile app up --build
+```
+
+http://localhost:3000 を開き、`user@example.com` / `user-password`（管理者は
+`admin@example.com` / `admin-password`）でログインできます。
+
+### マイグレーションの足し方
+
+`backend/src/main/resources/db/migration/` に `V4__create_xxx.sql` のように番号を上げた SQL を
+足します。一度どこかで適用したファイルは書き換えず、変更も新しい番号のファイルで行います。
+起動時に Flyway が自動で適用します。
+
+### 本番（AWS）へ
+
+上の「Deploying to AWS」の手順のとおりです。まず `infra/terraform/bootstrap` で状態ファイル用の
+S3 バケットを作り、`infra/terraform/app` で `terraform apply`、GitHub に変数を3つ入れて `main` に
+push すると ECR にイメージが上がり ECS が入れ替わります。
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,67 @@
+# Defaults are for local development. Production overrides live in application-prod.yaml
+# and environment variables (DB_URL, DB_USERNAME, DB_PASSWORD, ...). Never commit real secrets.
+spring:
+  application:
+    name: backend
+  threads:
+    virtual:
+      enabled: true # Java 21+ virtual threads for request handling
+  datasource:
+    # Used when the database is not started by Docker Compose / Testcontainers.
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/app}
+    username: ${DB_USERNAME:app}
+    password: ${DB_PASSWORD:app}
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed
+  session:
+    timeout: 8h
+    jdbc:
+      initialize-schema: never # created by Flyway (V3)
+      cleanup-cron: "0 */10 * * * *"
+  docker:
+    compose:
+      # `./gradlew bootRun` starts PostgreSQL from the repository's compose.yaml.
+      file: ../compose.yaml
+      lifecycle-management: start-only
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-handlers-package: com.example.app.config.mybatis
+  configuration:
+    map-underscore-to-camel-case: true # display_name -> displayName
+    arg-name-based-constructor-auto-mapping: true # map columns onto Java records
+    default-statement-timeout: 30
+
+server:
+  shutdown: graceful
+  forward-headers-strategy: framework # trust X-Forwarded-* from the load balancer / Next.js
+  error:
+    include-message: never
+  servlet:
+    session:
+      cookie:
+        name: SESSION
+        http-only: true
+        same-site: lax
+        secure: ${app.security.secure-cookies}
+
+app:
+  security:
+    max-failed-logins: 5
+    lock-duration: 15m
+    secure-cookies: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

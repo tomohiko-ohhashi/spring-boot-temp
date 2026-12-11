@@ -1,0 +1,122 @@
+package com.example.app.config;
+
+import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AuthenticationEventPublisher;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DefaultAuthenticationEventPublisher;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
+import org.springframework.security.web.authentication.session.CompositeSessionAuthenticationStrategy;
+import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+
+/**
+ * HTTP security for a browser-facing JSON API.
+ *
+ * <ul>
+ *   <li>Authentication: server-side session (Spring Session JDBC) identified by an HttpOnly,
+ *       SameSite=Lax cookie. No tokens are ever exposed to JavaScript.
+ *   <li>CSRF: double-submit cookie ({@code XSRF-TOKEN} cookie → {@code X-XSRF-TOKEN} header).
+ *   <li>Session fixation: the session id changes and the CSRF token rotates on login.
+ *   <li>Brute force: accounts lock after repeated failures ({@code app.security.*}).
+ * </ul>
+ */
+@Configuration(proxyBeanMethods = false)
+@EnableMethodSecurity
+public class SecurityConfig {
+
+  @Bean
+  SecurityFilterChain securityFilterChain(
+      HttpSecurity http, CookieCsrfTokenRepository csrfTokenRepository) throws Exception {
+    http.authorizeHttpRequests(auth ->
+            auth.requestMatchers(HttpMethod.GET, "/api/auth/csrf")
+                .permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register")
+                .permitAll()
+                .requestMatchers("/actuator/health/**", "/actuator/info")
+                .permitAll()
+                .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
+                .permitAll()
+                .requestMatchers("/error")
+                .permitAll()
+                .anyRequest()
+                .authenticated())
+        .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
+        .formLogin(AbstractHttpConfigurer::disable)
+        .httpBasic(AbstractHttpConfigurer::disable)
+        .logout(logout ->
+            logout
+                .logoutUrl("/api/auth/logout")
+                .logoutSuccessHandler(
+                    new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
+        .exceptionHandling(
+            ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+        .headers(headers ->
+            headers.addHeaderWriter(
+                new DelegatingRequestMatcherHeaderWriter(
+                    PathPatternRequestMatcher.withDefaults().matcher("/api/**"),
+                    new StaticHeadersWriter(
+                        "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"))));
+    return http.build();
+  }
+
+  @Bean
+  CookieCsrfTokenRepository csrfTokenRepository(SecurityProperties properties) {
+    CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+    repository.setCookieCustomizer(
+        cookie -> cookie.secure(properties.secureCookies()).sameSite("Lax").path("/"));
+    return repository;
+  }
+
+  /** Applied by the login endpoint: new session id + new CSRF token. */
+  @Bean
+  SessionAuthenticationStrategy sessionAuthenticationStrategy(
+      CookieCsrfTokenRepository csrfTokenRepository) {
+    return new CompositeSessionAuthenticationStrategy(
+        List.of(
+            new ChangeSessionIdAuthenticationStrategy(),
+            new CsrfAuthenticationStrategy(csrfTokenRepository)));
+  }
+
+  @Bean
+  AuthenticationManager authenticationManager(
+      UserDetailsService userDetailsService,
+      PasswordEncoder passwordEncoder,
+      AuthenticationEventPublisher eventPublisher) {
+    DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+    provider.setPasswordEncoder(passwordEncoder);
+    ProviderManager manager = new ProviderManager(provider);
+    manager.setAuthenticationEventPublisher(eventPublisher);
+    return manager;
+  }
+
+  @Bean
+  AuthenticationEventPublisher authenticationEventPublisher(ApplicationEventPublisher publisher) {
+    return new DefaultAuthenticationEventPublisher(publisher);
+  }
+
+  /** Stores hashes as {@code {bcrypt}...} so the algorithm can be upgraded later. */
+  @Bean
+  PasswordEncoder passwordEncoder() {
+    return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+  }
+}
