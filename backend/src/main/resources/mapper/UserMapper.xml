@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.user.UserMapper">
+
+  <!-- Columns map to the User record by name (map-underscore-to-camel-case). -->
+  <sql id="columns">
+    id, email, display_name, password_hash, role, enabled,
+    failed_login_attempts, locked_until, created_at, updated_at, version
+  </sql>
+
+  <select id="findById" resultType="com.example.app.user.User">
+    SELECT <include refid="columns"/> FROM users WHERE id = #{id}
+  </select>
+
+  <select id="findByEmail" resultType="com.example.app.user.User">
+    SELECT <include refid="columns"/> FROM users WHERE lower(email) = lower(#{email})
+  </select>
+
+  <select id="existsByEmail" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower(#{email}))
+  </select>
+
+  <!-- INSERT ... RETURNING gives back the row with PostgreSQL defaults (uuidv7 id, timestamps). -->
+  <select id="insert" resultType="com.example.app.user.User" flushCache="true" useCache="false">
+    INSERT INTO users (email, display_name, password_hash, role)
+    VALUES (#{email}, #{displayName}, #{passwordHash}, #{role})
+    RETURNING <include refid="columns"/>
+  </select>
+
+  <select id="findPage" resultType="com.example.app.user.User">
+    SELECT <include refid="columns"/>
+    FROM users
+    ORDER BY created_at DESC, id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="count" resultType="long">
+    SELECT count(*) FROM users
+  </select>
+
+  <update id="recordFailedLogin">
+    UPDATE users
+    SET failed_login_attempts =
+          CASE WHEN failed_login_attempts + 1 &gt;= #{maxAttempts} THEN 0
+               ELSE failed_login_attempts + 1 END,
+        locked_until =
+          CASE WHEN failed_login_attempts + 1 &gt;= #{maxAttempts} THEN #{lockUntil}
+               ELSE locked_until END,
+        updated_at = now()
+    WHERE lower(email) = lower(#{email})
+  </update>
+
+  <update id="resetFailedLogins">
+    UPDATE users
+    SET failed_login_attempts = 0, locked_until = NULL, updated_at = now()
+    WHERE id = #{id} AND (failed_login_attempts &lt;&gt; 0 OR locked_until IS NOT NULL)
+  </update>
+</mapper>

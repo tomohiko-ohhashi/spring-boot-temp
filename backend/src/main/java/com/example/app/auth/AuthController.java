@@ -1,0 +1,143 @@
+package com.example.app.auth;
+
+import com.example.app.user.User;
+import com.example.app.user.UserMapper;
+import com.example.app.user.UserResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextHolderStrategy;
+import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * JSON login for the SPA. Logout is handled by Spring Security at {@code POST /api/auth/logout}.
+ */
+@RestController
+@RequestMapping("/api/auth")
+@Tag(name = "auth")
+public class AuthController {
+
+  private final AuthenticationManager authenticationManager;
+  private final SessionAuthenticationStrategy sessionStrategy;
+  private final RegistrationService registrationService;
+  private final UserMapper users;
+  private final SecurityContextRepository contextRepository =
+      new HttpSessionSecurityContextRepository();
+  private final SecurityContextHolderStrategy contextHolder =
+      SecurityContextHolder.getContextHolderStrategy();
+
+  AuthController(
+      AuthenticationManager authenticationManager,
+      SessionAuthenticationStrategy sessionStrategy,
+      RegistrationService registrationService,
+      UserMapper users) {
+    this.authenticationManager = authenticationManager;
+    this.sessionStrategy = sessionStrategy;
+    this.registrationService = registrationService;
+    this.users = users;
+  }
+
+  @Operation(summary = "Issue a CSRF token (also set as the XSRF-TOKEN cookie)")
+  @GetMapping("/csrf")
+  public AuthDtos.CsrfResponse csrf(@Parameter(hidden = true) CsrfToken token) {
+    return new AuthDtos.CsrfResponse(token.getHeaderName(), token.getToken());
+  }
+
+  @Operation(summary = "Log in with email and password")
+  @PostMapping("/login")
+  public UserResponse login(
+      @Valid @RequestBody AuthDtos.LoginRequest body,
+      HttpServletRequest request,
+      HttpServletResponse response) {
+    Authentication authentication =
+        authenticationManager.authenticate(
+            UsernamePasswordAuthenticationToken.unauthenticated(
+                body.email().trim(), body.password()));
+    startSession(authentication, request, response);
+    AppUserPrincipal principal = (AppUserPrincipal) authentication.getPrincipal();
+    return currentUser(principal);
+  }
+
+  @Operation(summary = "Create an account and log in")
+  @PostMapping("/register")
+  @ResponseStatus(HttpStatus.CREATED)
+  public UserResponse register(
+      @Valid @RequestBody AuthDtos.RegisterRequest body,
+      HttpServletRequest request,
+      HttpServletResponse response) {
+    registrationService.register(body);
+    return login(new AuthDtos.LoginRequest(body.email(), body.password()), request, response);
+  }
+
+  @Operation(summary = "The logged-in user")
+  @GetMapping("/me")
+  @Transactional(readOnly = true)
+  public UserResponse me(@AuthenticationPrincipal AppUserPrincipal principal) {
+    return currentUser(principal);
+  }
+
+  @ExceptionHandler(LockedException.class)
+  ResponseEntity<ProblemDetail> handleLocked() {
+    return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+        .body(
+            ProblemDetail.forStatusAndDetail(
+                HttpStatus.TOO_MANY_REQUESTS,
+                "Too many failed attempts. The account is locked for a while."));
+  }
+
+  @ExceptionHandler({BadCredentialsException.class, AuthenticationException.class})
+  ResponseEntity<ProblemDetail> handleBadCredentials() {
+    // Same message for unknown email and wrong password, so accounts cannot be probed.
+    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+        .body(
+            ProblemDetail.forStatusAndDetail(
+                HttpStatus.UNAUTHORIZED, "Invalid email or password."));
+  }
+
+  private void startSession(
+      Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
+    sessionStrategy.onAuthentication(authentication, request, response);
+    SecurityContext context = contextHolder.createEmptyContext();
+    context.setAuthentication(authentication);
+    contextHolder.setContext(context);
+    contextRepository.saveContext(context, request, response);
+    // The CSRF token was rotated; touch the new one so this response already sets the cookie.
+    if (request.getAttribute(CsrfToken.class.getName()) instanceof CsrfToken csrfToken) {
+      csrfToken.getToken();
+    }
+  }
+
+  private UserResponse currentUser(AppUserPrincipal principal) {
+    User user =
+        users
+            .findById(principal.id())
+            .orElseThrow(() -> new BadCredentialsException("User no longer exists"));
+    return UserResponse.from(user);
+  }
+}

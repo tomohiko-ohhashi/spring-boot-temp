@@ -1,0 +1,80 @@
+"use client";
+import type { Route } from "next";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, type ReactNode } from "react";
+import { LogOutIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useCurrentUser, useLogout } from "@/lib/queries";
+import { cn } from "@/lib/utils";
+
+/** Header + auth gate for every page under (app). The backend still authorizes each call. */
+export function AppShell({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { data: user, isPending } = useCurrentUser();
+  const logout = useLogout();
+
+  useEffect(() => {
+    if (!isPending && user === null) {
+      router.replace(`/login?next=${encodeURIComponent(pathname)}` as Route);
+    }
+  }, [isPending, user, pathname, router]);
+
+  const nav = [
+    { href: "/notes" as const, label: "Notes", show: true },
+    { href: "/admin" as const, label: "Admin", show: user?.role === "ADMIN" },
+  ];
+
+  return (
+    <div className="min-h-dvh">
+      <header className="border-b">
+        <div className="mx-auto flex h-14 max-w-5xl items-center gap-6 px-6">
+          <Link href="/" className="font-semibold">
+            App
+          </Link>
+          <nav className="flex gap-4 text-sm">
+            {nav
+              .filter((item) => item.show)
+              .map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "text-muted-foreground transition-colors hover:text-foreground",
+                    pathname.startsWith(item.href) && "text-foreground",
+                  )}
+                >
+                  {item.label}
+                </Link>
+              ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-3 text-sm">
+            {user ? (
+              <>
+                <span className="text-muted-foreground">{user.displayName}</span>
+                {user.role === "ADMIN" && <Badge variant="secondary">Admin</Badge>}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    logout.mutate(undefined, { onSettled: () => router.replace("/login") })
+                  }
+                >
+                  <LogOutIcon data-icon="inline-start" />
+                  Log out
+                </Button>
+              </>
+            ) : (
+              <Skeleton className="h-5 w-32" />
+            )}
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-5xl px-6 py-8">{user ? children : null}</main>
+    </div>
+  );
+}

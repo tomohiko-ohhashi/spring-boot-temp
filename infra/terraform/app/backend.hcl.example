@@ -1,0 +1,6 @@
+# Copy to backend.hcl (git-ignored) and fill in the bucket created by ../bootstrap.
+bucket       = "CHANGE-ME-terraform-state"
+key          = "app/dev/terraform.tfstate"
+region       = "ap-northeast-1"
+use_lockfile = true # S3-native state locking (no DynamoDB table needed)
+encrypt      = true

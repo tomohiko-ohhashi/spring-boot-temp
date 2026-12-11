@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.note.NoteMapper">
+
+  <sql id="columns">
+    id, owner_id, title, body, created_at, updated_at, version
+  </sql>
+
+  <select id="findPageByOwner" resultType="com.example.app.note.Note">
+    SELECT <include refid="columns"/>
+    FROM notes
+    WHERE owner_id = #{ownerId}
+    ORDER BY updated_at DESC, id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countByOwner" resultType="long">
+    SELECT count(*) FROM notes WHERE owner_id = #{ownerId}
+  </select>
+
+  <select id="findByIdAndOwner" resultType="com.example.app.note.Note">
+    SELECT <include refid="columns"/> FROM notes WHERE id = #{id} AND owner_id = #{ownerId}
+  </select>
+
+  <select id="insert" resultType="com.example.app.note.Note" flushCache="true" useCache="false">
+    INSERT INTO notes (owner_id, title, body)
+    VALUES (#{ownerId}, #{title}, #{body})
+    RETURNING <include refid="columns"/>
+  </select>
+
+  <!-- Optimistic locking: no row comes back when the version is stale. -->
+  <select id="update" resultType="com.example.app.note.Note" flushCache="true" useCache="false">
+    UPDATE notes
+    SET title = #{title}, body = #{body}, version = version + 1, updated_at = now()
+    WHERE id = #{id} AND owner_id = #{ownerId} AND version = #{version}
+    RETURNING <include refid="columns"/>
+  </select>
+
+  <delete id="delete">
+    DELETE FROM notes WHERE id = #{id} AND owner_id = #{ownerId}
+  </delete>
+</mapper>
