@@ -13,3 +13,7 @@ CREATE TABLE email_tokens (
 );
 
 CREATE INDEX email_tokens_expires_at_idx ON email_tokens (expires_at);
+
+COMMENT ON TABLE email_tokens IS 'One-time links sent by email';
+COMMENT ON COLUMN email_tokens.token_hash IS 'SHA-256 of the token in the link';
+COMMENT ON COLUMN email_tokens.purpose IS 'VERIFY_EMAIL or RESET_PASSWORD';

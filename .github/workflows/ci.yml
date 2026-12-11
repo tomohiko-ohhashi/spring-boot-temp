@@ -99,3 +99,18 @@ jobs:
             terraform -chdir=$dir init -backend=false -input=false
             terraform -chdir=$dir validate
           done
+
+  schema-docs:
+    name: Database docs up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Applies the migrations to a scratch PostgreSQL and regenerates docs/schema with tbls.
+      - run: scripts/schema-docs.sh
+      - name: Fail if docs/schema changed
+        run: |
+          if [ -n "$(git status --porcelain docs/schema)" ]; then
+            git status --porcelain docs/schema
+            echo "::error::docs/schema is out of date. Run scripts/schema-docs.sh and commit the result."
+            exit 1
+          fi

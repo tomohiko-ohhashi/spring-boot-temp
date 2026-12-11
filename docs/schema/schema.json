@@ -1,0 +1,1073 @@
+{
+  "name": "app",
+  "tables": [
+    {
+      "name": "public.users",
+      "type": "BASE TABLE",
+      "comment": "Application users (log in with email + password)",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuidv7()"
+        },
+        {
+          "name": "email",
+          "type": "varchar(254)",
+          "nullable": false,
+          "comment": "Stored lower-cased; unique regardless of case"
+        },
+        {
+          "name": "display_name",
+          "type": "varchar(100)",
+          "nullable": false
+        },
+        {
+          "name": "password_hash",
+          "type": "varchar(255)",
+          "nullable": false,
+          "comment": "DelegatingPasswordEncoder format, e.g. {bcrypt}..."
+        },
+        {
+          "name": "role",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default": "'USER'::character varying",
+          "comment": "USER or ADMIN"
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true"
+        },
+        {
+          "name": "email_verified_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "NULL until the confirmation link is opened"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default": "0",
+          "comment": "Optimistic locking counter"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_pkey",
+          "def": "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)",
+          "table": "public.users",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "users_email_key",
+          "def": "CREATE UNIQUE INDEX users_email_key ON public.users USING btree (lower((email)::text))",
+          "table": "public.users",
+          "columns": [
+            "lower"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "users_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "users_display_name_not_null",
+          "type": "n",
+          "def": "NOT NULL display_name",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "display_name"
+          ]
+        },
+        {
+          "name": "users_email_not_null",
+          "type": "n",
+          "def": "NOT NULL email",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "email"
+          ]
+        },
+        {
+          "name": "users_enabled_not_null",
+          "type": "n",
+          "def": "NOT NULL enabled",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "enabled"
+          ]
+        },
+        {
+          "name": "users_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "users_password_hash_not_null",
+          "type": "n",
+          "def": "NOT NULL password_hash",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "password_hash"
+          ]
+        },
+        {
+          "name": "users_role_check",
+          "type": "CHECK",
+          "def": "CHECK (((role)::text = ANY ((ARRAY['USER'::character varying, 'ADMIN'::character varying])::text[])))",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "role"
+          ]
+        },
+        {
+          "name": "users_role_not_null",
+          "type": "n",
+          "def": "NOT NULL role",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "role"
+          ]
+        },
+        {
+          "name": "users_updated_at_not_null",
+          "type": "n",
+          "def": "NOT NULL updated_at",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "updated_at"
+          ]
+        },
+        {
+          "name": "users_version_not_null",
+          "type": "n",
+          "def": "NOT NULL version",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "version"
+          ]
+        },
+        {
+          "name": "users_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.notes",
+      "type": "BASE TABLE",
+      "comment": "Sample feature: notes, visible only to their owner",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuidv7()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "varchar(200)",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false,
+          "default": "''::text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default": "0",
+          "comment": "Optimistic locking counter (409 on a stale update)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_pkey",
+          "def": "CREATE UNIQUE INDEX notes_pkey ON public.notes USING btree (id)",
+          "table": "public.notes",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "notes_owner_id_updated_at_idx",
+          "def": "CREATE INDEX notes_owner_id_updated_at_idx ON public.notes USING btree (owner_id, updated_at DESC)",
+          "table": "public.notes",
+          "columns": [
+            "owner_id",
+            "updated_at"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "notes_body_not_null",
+          "type": "n",
+          "def": "NOT NULL body",
+          "table": "public.notes",
+          "referenced_table": "",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "notes_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.notes",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "notes_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.notes",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "notes_owner_id_not_null",
+          "type": "n",
+          "def": "NOT NULL owner_id",
+          "table": "public.notes",
+          "referenced_table": "",
+          "columns": [
+            "owner_id"
+          ]
+        },
+        {
+          "name": "notes_title_not_null",
+          "type": "n",
+          "def": "NOT NULL title",
+          "table": "public.notes",
+          "referenced_table": "",
+          "columns": [
+            "title"
+          ]
+        },
+        {
+          "name": "notes_updated_at_not_null",
+          "type": "n",
+          "def": "NOT NULL updated_at",
+          "table": "public.notes",
+          "referenced_table": "",
+          "columns": [
+            "updated_at"
+          ]
+        },
+        {
+          "name": "notes_version_not_null",
+          "type": "n",
+          "def": "NOT NULL version",
+          "table": "public.notes",
+          "referenced_table": "",
+          "columns": [
+            "version"
+          ]
+        },
+        {
+          "name": "notes_owner_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.notes",
+          "referenced_table": "public.users",
+          "columns": [
+            "owner_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "notes_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.notes",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.spring_session",
+      "type": "BASE TABLE",
+      "comment": "Spring Session JDBC: one row per HTTP session",
+      "columns": [
+        {
+          "name": "primary_id",
+          "type": "character(36)",
+          "nullable": false
+        },
+        {
+          "name": "session_id",
+          "type": "character(36)",
+          "nullable": false
+        },
+        {
+          "name": "creation_time",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "last_access_time",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "max_inactive_interval",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "expiry_time",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "principal_name",
+          "type": "varchar(100)",
+          "nullable": true,
+          "comment": "Login name (email) of the user, for \"log out everywhere\""
+        }
+      ],
+      "indexes": [
+        {
+          "name": "spring_session_pk",
+          "def": "CREATE UNIQUE INDEX spring_session_pk ON public.spring_session USING btree (primary_id)",
+          "table": "public.spring_session",
+          "columns": [
+            "primary_id"
+          ]
+        },
+        {
+          "name": "spring_session_ix1",
+          "def": "CREATE UNIQUE INDEX spring_session_ix1 ON public.spring_session USING btree (session_id)",
+          "table": "public.spring_session",
+          "columns": [
+            "session_id"
+          ]
+        },
+        {
+          "name": "spring_session_ix2",
+          "def": "CREATE INDEX spring_session_ix2 ON public.spring_session USING btree (expiry_time)",
+          "table": "public.spring_session",
+          "columns": [
+            "expiry_time"
+          ]
+        },
+        {
+          "name": "spring_session_ix3",
+          "def": "CREATE INDEX spring_session_ix3 ON public.spring_session USING btree (principal_name)",
+          "table": "public.spring_session",
+          "columns": [
+            "principal_name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "spring_session_creation_time_not_null",
+          "type": "n",
+          "def": "NOT NULL creation_time",
+          "table": "public.spring_session",
+          "referenced_table": "",
+          "columns": [
+            "creation_time"
+          ]
+        },
+        {
+          "name": "spring_session_expiry_time_not_null",
+          "type": "n",
+          "def": "NOT NULL expiry_time",
+          "table": "public.spring_session",
+          "referenced_table": "",
+          "columns": [
+            "expiry_time"
+          ]
+        },
+        {
+          "name": "spring_session_last_access_time_not_null",
+          "type": "n",
+          "def": "NOT NULL last_access_time",
+          "table": "public.spring_session",
+          "referenced_table": "",
+          "columns": [
+            "last_access_time"
+          ]
+        },
+        {
+          "name": "spring_session_max_inactive_interval_not_null",
+          "type": "n",
+          "def": "NOT NULL max_inactive_interval",
+          "table": "public.spring_session",
+          "referenced_table": "",
+          "columns": [
+            "max_inactive_interval"
+          ]
+        },
+        {
+          "name": "spring_session_primary_id_not_null",
+          "type": "n",
+          "def": "NOT NULL primary_id",
+          "table": "public.spring_session",
+          "referenced_table": "",
+          "columns": [
+            "primary_id"
+          ]
+        },
+        {
+          "name": "spring_session_session_id_not_null",
+          "type": "n",
+          "def": "NOT NULL session_id",
+          "table": "public.spring_session",
+          "referenced_table": "",
+          "columns": [
+            "session_id"
+          ]
+        },
+        {
+          "name": "spring_session_pk",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (primary_id)",
+          "table": "public.spring_session",
+          "referenced_table": "",
+          "columns": [
+            "primary_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.spring_session_attributes",
+      "type": "BASE TABLE",
+      "comment": "Spring Session JDBC: serialized session attributes",
+      "columns": [
+        {
+          "name": "session_primary_id",
+          "type": "character(36)",
+          "nullable": false
+        },
+        {
+          "name": "attribute_name",
+          "type": "varchar(200)",
+          "nullable": false
+        },
+        {
+          "name": "attribute_bytes",
+          "type": "bytea",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "spring_session_attributes_pk",
+          "def": "CREATE UNIQUE INDEX spring_session_attributes_pk ON public.spring_session_attributes USING btree (session_primary_id, attribute_name)",
+          "table": "public.spring_session_attributes",
+          "columns": [
+            "session_primary_id",
+            "attribute_name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "spring_session_attributes_attribute_bytes_not_null",
+          "type": "n",
+          "def": "NOT NULL attribute_bytes",
+          "table": "public.spring_session_attributes",
+          "referenced_table": "",
+          "columns": [
+            "attribute_bytes"
+          ]
+        },
+        {
+          "name": "spring_session_attributes_attribute_name_not_null",
+          "type": "n",
+          "def": "NOT NULL attribute_name",
+          "table": "public.spring_session_attributes",
+          "referenced_table": "",
+          "columns": [
+            "attribute_name"
+          ]
+        },
+        {
+          "name": "spring_session_attributes_session_primary_id_not_null",
+          "type": "n",
+          "def": "NOT NULL session_primary_id",
+          "table": "public.spring_session_attributes",
+          "referenced_table": "",
+          "columns": [
+            "session_primary_id"
+          ]
+        },
+        {
+          "name": "spring_session_attributes_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (session_primary_id) REFERENCES spring_session(primary_id) ON DELETE CASCADE",
+          "table": "public.spring_session_attributes",
+          "referenced_table": "public.spring_session",
+          "columns": [
+            "session_primary_id"
+          ],
+          "referenced_columns": [
+            "primary_id"
+          ]
+        },
+        {
+          "name": "spring_session_attributes_pk",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (session_primary_id, attribute_name)",
+          "table": "public.spring_session_attributes",
+          "referenced_table": "",
+          "columns": [
+            "session_primary_id",
+            "attribute_name"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.login_attempts",
+      "type": "BASE TABLE",
+      "comment": "Failed logins per (email, client IP) for the lockout",
+      "columns": [
+        {
+          "name": "email",
+          "type": "varchar(254)",
+          "nullable": false
+        },
+        {
+          "name": "client_ip",
+          "type": "varchar(45)",
+          "nullable": false
+        },
+        {
+          "name": "failed_count",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "locked_until",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "Logins from this pair are refused until then"
+        },
+        {
+          "name": "last_failed_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "login_attempts_pkey",
+          "def": "CREATE UNIQUE INDEX login_attempts_pkey ON public.login_attempts USING btree (email, client_ip)",
+          "table": "public.login_attempts",
+          "columns": [
+            "email",
+            "client_ip"
+          ]
+        },
+        {
+          "name": "login_attempts_last_failed_at_idx",
+          "def": "CREATE INDEX login_attempts_last_failed_at_idx ON public.login_attempts USING btree (last_failed_at)",
+          "table": "public.login_attempts",
+          "columns": [
+            "last_failed_at"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "login_attempts_client_ip_not_null",
+          "type": "n",
+          "def": "NOT NULL client_ip",
+          "table": "public.login_attempts",
+          "referenced_table": "",
+          "columns": [
+            "client_ip"
+          ]
+        },
+        {
+          "name": "login_attempts_email_not_null",
+          "type": "n",
+          "def": "NOT NULL email",
+          "table": "public.login_attempts",
+          "referenced_table": "",
+          "columns": [
+            "email"
+          ]
+        },
+        {
+          "name": "login_attempts_failed_count_not_null",
+          "type": "n",
+          "def": "NOT NULL failed_count",
+          "table": "public.login_attempts",
+          "referenced_table": "",
+          "columns": [
+            "failed_count"
+          ]
+        },
+        {
+          "name": "login_attempts_last_failed_at_not_null",
+          "type": "n",
+          "def": "NOT NULL last_failed_at",
+          "table": "public.login_attempts",
+          "referenced_table": "",
+          "columns": [
+            "last_failed_at"
+          ]
+        },
+        {
+          "name": "login_attempts_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (email, client_ip)",
+          "table": "public.login_attempts",
+          "referenced_table": "",
+          "columns": [
+            "email",
+            "client_ip"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.products",
+      "type": "BASE TABLE",
+      "comment": "Sample catalog for the cart (carts themselves live in Valkey)",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuidv7()"
+        },
+        {
+          "name": "sku",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "varchar(200)",
+          "nullable": false
+        },
+        {
+          "name": "price",
+          "type": "integer",
+          "nullable": false,
+          "comment": "In the smallest currency unit (yen, cents)"
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "products_pkey",
+          "def": "CREATE UNIQUE INDEX products_pkey ON public.products USING btree (id)",
+          "table": "public.products",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "products_sku_key",
+          "def": "CREATE UNIQUE INDEX products_sku_key ON public.products USING btree (sku)",
+          "table": "public.products",
+          "columns": [
+            "sku"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "products_active_not_null",
+          "type": "n",
+          "def": "NOT NULL active",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "active"
+          ]
+        },
+        {
+          "name": "products_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "products_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "products_name_not_null",
+          "type": "n",
+          "def": "NOT NULL name",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "products_price_check",
+          "type": "CHECK",
+          "def": "CHECK ((price \u003e= 0))",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "price"
+          ]
+        },
+        {
+          "name": "products_price_not_null",
+          "type": "n",
+          "def": "NOT NULL price",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "price"
+          ]
+        },
+        {
+          "name": "products_sku_not_null",
+          "type": "n",
+          "def": "NOT NULL sku",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "sku"
+          ]
+        },
+        {
+          "name": "products_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "products_sku_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (sku)",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "sku"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.email_tokens",
+      "type": "BASE TABLE",
+      "comment": "One-time links sent by email",
+      "columns": [
+        {
+          "name": "token_hash",
+          "type": "bytea",
+          "nullable": false,
+          "comment": "SHA-256 of the token in the link"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "purpose",
+          "type": "varchar(32)",
+          "nullable": false,
+          "comment": "VERIFY_EMAIL or RESET_PASSWORD"
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "email_tokens_pkey",
+          "def": "CREATE UNIQUE INDEX email_tokens_pkey ON public.email_tokens USING btree (token_hash)",
+          "table": "public.email_tokens",
+          "columns": [
+            "token_hash"
+          ]
+        },
+        {
+          "name": "email_tokens_user_purpose_key",
+          "def": "CREATE UNIQUE INDEX email_tokens_user_purpose_key ON public.email_tokens USING btree (user_id, purpose)",
+          "table": "public.email_tokens",
+          "columns": [
+            "user_id",
+            "purpose"
+          ]
+        },
+        {
+          "name": "email_tokens_expires_at_idx",
+          "def": "CREATE INDEX email_tokens_expires_at_idx ON public.email_tokens USING btree (expires_at)",
+          "table": "public.email_tokens",
+          "columns": [
+            "expires_at"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "email_tokens_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "email_tokens_expires_at_not_null",
+          "type": "n",
+          "def": "NOT NULL expires_at",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "expires_at"
+          ]
+        },
+        {
+          "name": "email_tokens_purpose_check",
+          "type": "CHECK",
+          "def": "CHECK (((purpose)::text = ANY ((ARRAY['VERIFY_EMAIL'::character varying, 'RESET_PASSWORD'::character varying])::text[])))",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "purpose"
+          ]
+        },
+        {
+          "name": "email_tokens_purpose_not_null",
+          "type": "n",
+          "def": "NOT NULL purpose",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "purpose"
+          ]
+        },
+        {
+          "name": "email_tokens_token_hash_not_null",
+          "type": "n",
+          "def": "NOT NULL token_hash",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "token_hash"
+          ]
+        },
+        {
+          "name": "email_tokens_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "email_tokens_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.email_tokens",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "email_tokens_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (token_hash)",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "token_hash"
+          ]
+        },
+        {
+          "name": "email_tokens_user_purpose_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_id, purpose)",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "user_id",
+            "purpose"
+          ]
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "public.notes",
+      "columns": [
+        "owner_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.spring_session_attributes",
+      "columns": [
+        "session_primary_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.spring_session",
+      "parent_columns": [
+        "primary_id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (session_primary_id) REFERENCES spring_session(primary_id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.email_tokens",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    }
+  ],
+  "driver": {
+    "name": "postgres",
+    "database_version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "meta": {
+      "current_schema": "public",
+      "search_paths": [
+        "app",
+        "public"
+      ],
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}
