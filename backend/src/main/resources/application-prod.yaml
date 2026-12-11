@@ -1,0 +1,26 @@
+# Activated with SPRING_PROFILES_ACTIVE=prod (the Docker image and Terraform set it).
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  flyway:
+    locations: classpath:db/migration # no demo users in production
+  docker:
+    compose:
+      enabled: false
+
+app:
+  security:
+    secure-cookies: true
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  structured:
+    format:
+      console: ecs # JSON logs for CloudWatch

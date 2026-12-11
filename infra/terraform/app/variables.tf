@@ -1,0 +1,108 @@
+variable "name" {
+  description = "Short project name used in resource names."
+  type        = string
+  default     = "app"
+}
+
+variable "environment" {
+  description = "Environment name (dev, stg, prod...)."
+  type        = string
+  default     = "dev"
+}
+
+variable "region" {
+  description = "AWS region."
+  type        = string
+  default     = "ap-northeast-1"
+}
+
+variable "vpc_cidr" {
+  description = "CIDR block of the VPC."
+  type        = string
+  default     = "10.0.0.0/16"
+}
+
+variable "certificate_arn" {
+  description = "ACM certificate for HTTPS on the load balancer. Without it the app is served over plain HTTP and session cookies are not marked Secure (fine for a first try, not for real users)."
+  type        = string
+  default     = null
+}
+
+variable "backend_image_tag" {
+  description = "Tag of the backend image in ECR."
+  type        = string
+  default     = "latest"
+}
+
+variable "frontend_image_tag" {
+  description = "Tag of the frontend image in ECR."
+  type        = string
+  default     = "latest"
+}
+
+variable "backend_cpu" {
+  type    = number
+  default = 512
+}
+
+variable "backend_memory" {
+  type    = number
+  default = 1024
+}
+
+variable "frontend_cpu" {
+  type    = number
+  default = 256
+}
+
+variable "frontend_memory" {
+  type    = number
+  default = 512
+}
+
+variable "desired_count" {
+  description = "Tasks per service. Use 2+ in production for zero-downtime deploys across AZs."
+  type        = number
+  default     = 1
+}
+
+variable "db_instance_class" {
+  type    = string
+  default = "db.t4g.micro"
+}
+
+variable "db_allocated_storage" {
+  description = "Initial storage in GiB (grows automatically up to 5x)."
+  type        = number
+  default     = 20
+}
+
+variable "db_multi_az" {
+  description = "Standby replica in a second AZ. Recommended for production."
+  type        = bool
+  default     = false
+}
+
+variable "deletion_protection" {
+  description = "Protect the database and load balancer from accidental deletion."
+  type        = bool
+  default     = true
+}
+
+variable "enable_waf" {
+  description = "Attach AWS WAF (managed rules + rate limiting) to the load balancer."
+  type        = bool
+  default     = true
+}
+
+variable "github_repository" {
+  description = "\"owner/repo\" allowed to deploy through GitHub Actions OIDC. null = no deploy role."
+  type        = string
+  default     = null
+}
+
+variable "create_github_oidc_provider" {
+  description = "Create the GitHub OIDC provider. Set false if the account already has one."
+  type        = bool
+  default     = true
+}

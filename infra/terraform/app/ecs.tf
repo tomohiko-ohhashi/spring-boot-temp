@@ -1,0 +1,134 @@
+# Both containers run on ECS Fargate in the private subnets.
+
+resource "aws_ecs_cluster" "main" {
+  name = local.prefix
+
+  setting {
+    name  = "containerInsights"
+    value = "enhanced"
+  }
+}
+
+resource "aws_cloudwatch_log_group" "app" {
+  for_each = toset(["backend", "frontend"])
+
+  name              = "/ecs/${local.prefix}/${each.key}"
+  retention_in_days = 30
+}
+
+locals {
+  public_url = "${local.https ? "https" : "http"}://${aws_lb.main.dns_name}"
+
+  log_configuration = {
+    for service in ["backend", "frontend"] : service => {
+      logDriver = "awslogs"
+      options = {
+        awslogs-group         = aws_cloudwatch_log_group.app[service].name
+        awslogs-region        = var.region
+        awslogs-stream-prefix = service
+      }
+    }
+  }
+}
+
+resource "aws_ecs_task_definition" "backend" {
+  family                   = "${local.prefix}-backend"
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+  cpu                      = var.backend_cpu
+  memory                   = var.backend_memory
+  execution_role_arn       = aws_iam_role.execution.arn
+  task_role_arn            = aws_iam_role.task.arn
+
+  runtime_platform {
+    operating_system_family = "LINUX"
+    cpu_architecture        = "X86_64"
+  }
+
+  container_definitions = jsonencode([{
+    name                   = "backend"
+    image                  = "${aws_ecr_repository.app["backend"].repository_url}:${var.backend_image_tag}"
+    essential              = true
+    readonlyRootFilesystem = true
+    portMappings           = [{ containerPort = 8080, protocol = "tcp" }]
+    environment = [
+      { name = "SPRING_PROFILES_ACTIVE", value = "prod" },
+      { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.main.address}:${aws_db_instance.main.port}/${aws_db_instance.main.db_name}?sslmode=require" },
+      { name = "DB_USERNAME", value = aws_db_instance.main.username },
+      # Secure cookies need HTTPS; without a certificate they would never be sent back.
+      { name = "APP_SECURITY_SECURE_COOKIES", value = tostring(local.https) },
+    ]
+    secrets = [
+      { name = "DB_PASSWORD", valueFrom = "${aws_db_instance.main.master_user_secret[0].secret_arn}:password::" },
+    ]
+    # Tomcat needs a writable temp directory even with a read-only root filesystem.
+    mountPoints      = [{ sourceVolume = "tmp", containerPath = "/tmp" }]
+    logConfiguration = local.log_configuration["backend"]
+  }])
+
+  volume {
+    name = "tmp"
+  }
+}
+
+resource "aws_ecs_task_definition" "frontend" {
+  family                   = "${local.prefix}-frontend"
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+  cpu                      = var.frontend_cpu
+  memory                   = var.frontend_memory
+  execution_role_arn       = aws_iam_role.execution.arn
+  task_role_arn            = aws_iam_role.task.arn
+
+  runtime_platform {
+    operating_system_family = "LINUX"
+    cpu_architecture        = "X86_64"
+  }
+
+  container_definitions = jsonencode([{
+    name         = "frontend"
+    image        = "${aws_ecr_repository.app["frontend"].repository_url}:${var.frontend_image_tag}"
+    essential    = true
+    portMappings = [{ containerPort = 3000, protocol = "tcp" }]
+    environment = [
+      # The ALB already routes /api/* to the backend; this is only a fallback.
+      { name = "BACKEND_URL", value = local.public_url },
+    ]
+    logConfiguration = local.log_configuration["frontend"]
+  }])
+}
+
+resource "aws_ecs_service" "app" {
+  for_each = {
+    backend  = { task = aws_ecs_task_definition.backend.arn, tg = aws_lb_target_group.backend.arn, port = 8080 }
+    frontend = { task = aws_ecs_task_definition.frontend.arn, tg = aws_lb_target_group.frontend.arn, port = 3000 }
+  }
+
+  name            = each.key
+  cluster         = aws_ecs_cluster.main.id
+  task_definition = each.value.task
+  desired_count   = var.desired_count
+  launch_type     = "FARGATE"
+
+  # Flyway migrations and the JVM need a moment before the first health check counts.
+  health_check_grace_period_seconds = 120
+
+  network_configuration {
+    subnets          = aws_subnet.private[*].id
+    security_groups  = [aws_security_group.tasks.id]
+    assign_public_ip = false
+  }
+
+  load_balancer {
+    target_group_arn = each.value.tg
+    container_name   = each.key
+    container_port   = each.value.port
+  }
+
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+
+  depends_on = [aws_lb_listener.http, aws_lb_listener.https]
+}

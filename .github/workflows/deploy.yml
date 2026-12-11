@@ -1,0 +1,63 @@
+# Builds both images, pushes them to ECR and rolls the ECS services.
+# Setup (once): `terraform apply` in infra/terraform/app with github_repository set, then add
+# repository variables AWS_DEPLOY_ROLE_ARN, AWS_REGION and APP_PREFIX (e.g. "app-dev").
+name: Deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write # GitHub OIDC -> AWS, no stored keys
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      PREFIX: ${{ vars.APP_PREFIX }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build and push backend
+        uses: docker/build-push-action@v7
+        with:
+          context: backend
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/${{ env.PREFIX }}-backend:${{ github.sha }}
+            ${{ steps.ecr.outputs.registry }}/${{ env.PREFIX }}-backend:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Build and push frontend
+        uses: docker/build-push-action@v7
+        with:
+          context: frontend
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/${{ env.PREFIX }}-frontend:${{ github.sha }}
+            ${{ steps.ecr.outputs.registry }}/${{ env.PREFIX }}-frontend:latest
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+      - name: Roll out
+        run: |
+          for service in backend frontend; do
+            aws ecs update-service --cluster "$PREFIX" --service "$service" --force-new-deployment > /dev/null
+          done
+          aws ecs wait services-stable --cluster "$PREFIX" --services backend frontend

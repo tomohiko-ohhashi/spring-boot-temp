@@ -1,0 +1,119 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "./api/client";
+import { CSRF_HEADER, csrfToken } from "./api/csrf";
+import { unwrap } from "./api/problem";
+import type { components } from "./api/schema";
+
+export type User = components["schemas"]["UserResponse"];
+export type Note = components["schemas"]["NoteResponse"];
+
+export const queryKeys = {
+  me: ["me"] as const,
+  notes: (page: number) => ["notes", page] as const,
+  adminUsers: (page: number) => ["admin", "users", page] as const,
+};
+
+/** The logged-in user. Resolves to null (not an error) when nobody is logged in. */
+export function useCurrentUser() {
+  return useQuery({
+    queryKey: queryKeys.me,
+    queryFn: async () => {
+      const result = await api.GET("/api/auth/me");
+      if (result.response.status === 401) return null;
+      return unwrap(result);
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useLogin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { email: string; password: string }) =>
+      unwrap(await api.POST("/api/auth/login", { body })),
+    onSuccess: (user) => queryClient.setQueryData(queryKeys.me, user),
+  });
+}
+
+export function useRegister() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { email: string; password: string; displayName: string }) =>
+      unwrap(await api.POST("/api/auth/register", { body })),
+    onSuccess: (user) => queryClient.setQueryData(queryKeys.me, user),
+  });
+}
+
+export function useLogout() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    // Spring Security's logout endpoint (not in the OpenAPI document).
+    mutationFn: async () => {
+      const token = await csrfToken();
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: token ? { [CSRF_HEADER]: token } : {},
+      });
+    },
+    onSettled: () => queryClient.clear(),
+  });
+}
+
+export function useNotes(page: number) {
+  return useQuery({
+    queryKey: queryKeys.notes(page),
+    queryFn: async () =>
+      unwrap(await api.GET("/api/notes", { params: { query: { page, size: 10 } } })),
+    placeholderData: (previous) => previous,
+  });
+}
+
+function useInvalidateNotes() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: ["notes"] });
+}
+
+export function useCreateNote() {
+  const invalidate = useInvalidateNotes();
+  return useMutation({
+    mutationFn: async (body: { title: string; body: string }) =>
+      unwrap(await api.POST("/api/notes", { body })),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateNote() {
+  const invalidate = useInvalidateNotes();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      ...body
+    }: {
+      id: string;
+      title: string;
+      body: string;
+      version: number;
+    }) => unwrap(await api.PUT("/api/notes/{id}", { params: { path: { id } }, body })),
+    onSettled: invalidate,
+  });
+}
+
+export function useDeleteNote() {
+  const invalidate = useInvalidateNotes();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.DELETE("/api/notes/{id}", { params: { path: { id } } })),
+    onSuccess: invalidate,
+  });
+}
+
+export function useAdminUsers(page: number) {
+  return useQuery({
+    queryKey: queryKeys.adminUsers(page),
+    queryFn: async () =>
+      unwrap(await api.GET("/api/admin/users", { params: { query: { page, size: 20 } } })),
+    placeholderData: (previous) => previous,
+  });
+}

@@ -1,0 +1,39 @@
+data "aws_iam_policy_document" "ecs_tasks_assume" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["ecs-tasks.amazonaws.com"]
+    }
+  }
+}
+
+# Used by ECS itself: pull images, write logs, inject the DB password.
+resource "aws_iam_role" "execution" {
+  name               = "${local.prefix}-ecs-execution"
+  assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume.json
+}
+
+resource "aws_iam_role_policy_attachment" "execution" {
+  role       = aws_iam_role.execution.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+}
+
+data "aws_iam_policy_document" "read_db_secret" {
+  statement {
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [aws_db_instance.main.master_user_secret[0].secret_arn]
+  }
+}
+
+resource "aws_iam_role_policy" "execution_db_secret" {
+  name   = "read-db-secret"
+  role   = aws_iam_role.execution.id
+  policy = data.aws_iam_policy_document.read_db_secret.json
+}
+
+# Used by the application code. Empty on purpose: grant only what the app needs (S3, SES...).
+resource "aws_iam_role" "task" {
+  name               = "${local.prefix}-ecs-task"
+  assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume.json
+}

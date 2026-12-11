@@ -1,0 +1,54 @@
+# Local development stack.
+#
+#   docker compose up -d                  # PostgreSQL only (for ./gradlew bootRun + npm run dev)
+#   docker compose --profile app up -d --build   # everything: db + backend + frontend
+#
+# Spring Boot's Docker Compose support also starts the `db` service automatically on bootRun.
+name: app
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app # local only
+    ports:
+      - "5432:5432"
+    volumes:
+      # PostgreSQL 18 images keep data under /var/lib/postgresql/18/docker
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    profiles: [app]
+    build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/app
+      DB_USERNAME: app
+      DB_PASSWORD: app
+      # Local: keep demo users and Swagger UI (the image defaults to the prod profile).
+      SPRING_PROFILES_ACTIVE: default
+      SPRING_DOCKER_COMPOSE_ENABLED: "false"
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    profiles: [app]
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://backend:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend # BACKEND_URL is only used at request time
+
+volumes:
+  db-data:
