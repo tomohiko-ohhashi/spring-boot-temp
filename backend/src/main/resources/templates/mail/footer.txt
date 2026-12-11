@@ -1,0 +1,4 @@
+
+--
+[(${appName})] [(${siteUrl})]
+This email was sent to [(${to})] because it is the address of your account.

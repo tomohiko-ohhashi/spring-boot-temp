@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<!--/* "Something changed on your account": password, two-factor authentication, passkeys. */-->
+<html data-th-replace="~{mail/layout.html :: layout(~{::content})}">
+<body>
+<div data-th-fragment="content">
+  <p style="margin:0 0 16px;">Hello <span data-th-text="${name}">Ada</span>,</p>
+  <p style="margin:0;" data-th-text="${message}">Two-factor authentication was turned on.</p>
+  <p style="margin:16px 0 0;">If this was not you, reset your password right away.</p>
+  <table data-th-replace="~{mail/parts.html :: button(${resetUrl}, 'Reset your password')}"></table>
+</div>
+</body>
+</html>

@@ -45,7 +45,10 @@ public final class Mailbox {
     JsonNode message =
         JSON.readTree(rest.get().uri("/api/v1/message/{id}", id).retrieve().body(String.class));
     return Optional.of(
-        new Email(message.path("Subject").asString(), message.path("Text").asString()));
+        new Email(
+            message.path("Subject").asString(),
+            message.path("Text").asString(),
+            message.path("HTML").asString()));
   }
 
   private JsonNode search(String address) {
@@ -57,8 +60,8 @@ public final class Mailbox {
             .body(String.class));
   }
 
-  /** A received email (plain text). */
-  public record Email(String subject, String text) {
+  /** A received email: its plain-text part and its HTML part. */
+  public record Email(String subject, String text, String html) {
 
     /** The {@code token} query parameter of the link in the email. */
     public String token() {

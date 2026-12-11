@@ -19,6 +19,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
@@ -223,14 +224,11 @@ public class MfaService {
     mailer.send(
         user.email(),
         subject,
-        """
-        Hello %s,
-
-        %s
-
-        If this was not you, change your password right away: %s
-        """
-            .formatted(user.displayName(), what, mailer.page("/forgot-password")));
+        "security-notice",
+        Map.of(
+            "name", user.displayName(),
+            "message", what,
+            "resetUrl", mailer.page("/forgot-password")));
   }
 
   private static String newBackupCode() {

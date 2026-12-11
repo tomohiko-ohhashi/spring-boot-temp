@@ -118,6 +118,8 @@ app:
     read-url: ${DB_READ_URL:}
   mail:
     from: ${MAIL_FROM:no-reply@example.com}
+    # Shown in the header of every email and as the sender's name.
+    app-name: ${APP_NAME:App}
     # Links in emails point at the frontend.
     link-base-url: ${APP_BASE_URL:http://localhost:${FRONTEND_PORT:3000}}
   terms:

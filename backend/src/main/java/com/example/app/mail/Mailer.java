@@ -1,20 +1,28 @@
 package com.example.app.mail;
 
+import com.example.app.mail.MailTemplates.Rendered;
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
+import java.io.UnsupportedEncodingException;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * Sends plain-text emails over SMTP ({@code spring.mail.*}): Mailpit locally, Amazon SES or any
- * other SMTP service in production.
+ * Sends emails over SMTP ({@code spring.mail.*}): Mailpit locally, Amazon SES or any other SMTP
+ * service in production. Every email has an HTML part and a plain-text part, both rendered from
+ * {@code templates/mail/<template>.html} and {@code .txt}.
  *
  * <p>Sending is best effort. When no SMTP host is configured, or the server refuses, the message is
  * dropped with a log line and the request that caused it still succeeds. The message body is never
@@ -27,6 +35,7 @@ public class Mailer {
 
   private final @Nullable JavaMailSender sender;
   private final MailSettings settings;
+  private final MailTemplates templates = new MailTemplates();
 
   Mailer(ObjectProvider<JavaMailSender> sender, MailSettings settings) {
     this.sender = sender.getIfAvailable();
@@ -50,7 +59,19 @@ public class Mailer {
         .toUriString();
   }
 
-  public void send(String to, String subject, String text) {
+  /**
+   * Renders {@code template} with {@code model} and sends it. Every template also gets {@code
+   * subject}, {@code appName}, {@code siteUrl} and {@code to} (the recipient).
+   */
+  public void send(String to, String subject, String template, Map<String, ?> model) {
+    Map<String, Object> variables = new HashMap<>(model);
+    variables.put("subject", subject);
+    variables.put("appName", settings.appName());
+    variables.put("siteUrl", page("/"));
+    variables.put("to", to);
+    // Rendered even when nothing is sent, so a broken template shows up in tests and locally.
+    Rendered body = templates.render(template, variables);
+
     JavaMailSender mailSender = sender;
     if (mailSender == null
         || (mailSender instanceof JavaMailSenderImpl impl
@@ -58,14 +79,16 @@ public class Mailer {
       log.warn("No SMTP server configured (MAIL_HOST); dropped the email \"{}\"", subject);
       return;
     }
-    SimpleMailMessage message = new SimpleMailMessage();
-    message.setFrom(settings.from());
-    message.setTo(to);
-    message.setSubject(subject);
-    message.setText(text);
     try {
+      MimeMessage message = mailSender.createMimeMessage();
+      MimeMessageHelper helper =
+          new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
+      helper.setFrom(settings.from(), settings.appName());
+      helper.setTo(to);
+      helper.setSubject(subject);
+      helper.setText(body.text(), body.html());
       mailSender.send(message);
-    } catch (MailException e) {
+    } catch (MailException | MessagingException | UnsupportedEncodingException e) {
       log.error("Could not send the email \"{}\"", subject, e);
     }
   }

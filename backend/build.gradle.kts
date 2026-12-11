@@ -30,6 +30,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
     implementation("org.springframework.boot:spring-boot-starter-mail")
+    implementation("org.thymeleaf:thymeleaf") // email templates
     implementation("org.springframework.boot:spring-boot-starter-graphql") // study sample (graphql/)
     // File storage over the S3 protocol: Amazon S3, or any S3-compatible store (SeaweedFS locally,
     // Cloudflare R2, Google Cloud Storage's XML API, ...). Blocking client only, no Netty.

@@ -8,6 +8,7 @@ import com.example.app.mail.Mailer;
 import com.example.app.user.User;
 import com.example.app.user.UserMapper;
 import java.time.Clock;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,20 +65,11 @@ class EmailVerificationService {
         mailer.send(
             user.email(),
             "Confirm your email address",
-            """
-            Hello %s,
-
-            Open this link to confirm your email address:
-
-            %s
-
-            The link works once and expires in %s. If you did not create an account, you can \
-            ignore this email.
-            """
-                .formatted(
-                    user.displayName(),
-                    mailer.link(LINK_PATH, t),
-                    Durations.describe(properties.emailVerificationTtl()))));
+            "verify-email",
+            Map.of(
+                "name", user.displayName(),
+                "link", mailer.link(LINK_PATH, t),
+                "expiresIn", Durations.describe(properties.emailVerificationTtl()))));
     return token.isPresent();
   }
 

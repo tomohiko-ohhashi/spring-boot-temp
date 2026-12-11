@@ -236,14 +236,11 @@ class PasskeyService {
     mailer.send(
         user.email(),
         subject,
-        """
-        Hello %s,
-
-        %s
-
-        If this was not you, change your password right away: %s
-        """
-            .formatted(user.displayName(), what, mailer.page("/forgot-password")));
+        "security-notice",
+        Map.of(
+            "name", user.displayName(),
+            "message", what,
+            "resetUrl", mailer.page("/forgot-password")));
   }
 
   private static PasskeyResponse toResponse(Passkey passkey) {

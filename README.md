@@ -566,6 +566,11 @@ compose.yaml             local stack
 - **Email over plain SMTP**: Spring Mail talks to any provider (Amazon SES, SendGrid, Postmark,
   your own server) with four environment variables and no vendor SDK. Mailpit plays the server
   locally and in tests, so the integration and E2E tests open real emails and click their links.
+  Every email has an HTML part and a plain-text part, rendered by Thymeleaf from
+  `backend/src/main/resources/templates/mail/<name>.html` and `.txt` (`layout.html` is the frame,
+  `parts.html` the button). Values are escaped in HTML; tables and inline styles only, because
+  email clients drop `<style>` blocks. Preview them in Mailpit, which also scores client support
+  (HTML Check tab).
 - **S3 protocol for files**: the AWS SDK's S3 client is used only as a client of the S3 API,
   which Google Cloud Storage (interoperability mode), Cloudflare R2, Backblaze B2, MinIO-style
   servers and SeaweedFS all speak; set `STORAGE_ENDPOINT` and keys and nothing else changes.
@@ -801,6 +806,7 @@ Kubernetes or a single VM with Docker Compose all work. You need:
   | `DB_POOL_SIZE` | connections per backend instance (default 10); keep instances x this below `max_connections` |
   | `DB_READ_URL` | optional JDBC URL of a read replica for `readOnly` transactions |
   | `APP_BASE_URL` | the public address of the frontend, e.g. `https://app.example.com` (links in emails) |
+  | `APP_NAME` | the product name in emails and authenticator apps (default `App`) |
   | `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_FROM` | any SMTP service with STARTTLS (no `MAIL_HOST`: emails are dropped with a log line) |
   | `CACHE_ENDPOINT` | `<host>:<port>` of Valkey/Redis in cluster mode with TLS (`prod` expects that; change `spring.data.redis` in `application-prod.yaml` for a single server) |
   | `STORAGE_BUCKET` / `STORAGE_ENDPOINT` / `STORAGE_REGION` | a private bucket and the S3 API address, e.g. `https://storage.googleapis.com` (GCS) or `https://<account>.r2.cloudflarestorage.com` (R2). No endpoint means Amazon S3 |
@@ -820,7 +826,8 @@ Kubernetes or a single VM with Docker Compose all work. You need:
 
 ## Before you build a real product
 
-- Rename the package (`com.example.app`), the `name` in Terraform and the page titles.
+- Rename the package (`com.example.app`), the `name` in Terraform and the page titles, and set
+  `APP_NAME` (the name in emails and authenticator apps).
 - Remove the demo accounts and products (`db/seed`) and the hint on the login page.
 - Replace the sample text of `/terms` and `/privacy` (have it reviewed), and set `TERMS_VERSION`
   to its date.
@@ -885,6 +892,11 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
 登録するとメールアドレスの確認リンクが届き、確認するまで画面の上にお知らせが出ます（ログインはできます）。
 ログイン画面の「Forgot your password?」から、パスワード再設定のリンクを送れます。手元ではメールは外に
 出ず、Mailpit が受け取って http://localhost:8025 で読めます。
+
+メールは HTML とテキストの両方を送ります。中身は `backend/src/main/resources/templates/mail/` の
+`<名前>.html` と `.txt`（Thymeleaf）で、枠は `layout.html`、ボタンは `parts.html` です。メールソフトは
+`<style>` を捨てるので、表と style 属性だけで書きます。Mailpit の「HTML Check」で、どのメールソフトで
+崩れるかも見られます。メールに出る名前は `APP_NAME` で変えます。
 
 - リンクの中身は 256 ビットの乱数で、DB には SHA-256 のハッシュだけを保存。1回使うと消え、確認は
   24時間・再設定は1時間で切れます。同じ人には1分に1通まで

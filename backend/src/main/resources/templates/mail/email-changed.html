@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html data-th-replace="~{mail/layout.html :: layout(~{::content})}">
+<body>
+<div data-th-fragment="content">
+  <p style="margin:0 0 16px;">Hello <span data-th-text="${name}">Ada</span>,</p>
+  <p style="margin:0 0 16px;">Your account now uses <strong data-th-text="${newEmail}">new@example.com</strong> instead of
+    this address, and every device was logged out.</p>
+  <p style="margin:0;">If this was not you, contact support right away.</p>
+</div>
+</body>
+</html>

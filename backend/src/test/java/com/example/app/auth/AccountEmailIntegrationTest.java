@@ -31,6 +31,9 @@ class AccountEmailIntegrationTest {
     Mailbox.Email mail = mailbox.latestTo(email);
     assertThat(mail.subject()).isEqualTo("Confirm your email address");
     assertThat(mail.text()).contains("/verify-email?token=");
+    assertThat(mail.html())
+        .contains("Confirm email address")
+        .contains("/verify-email?token=" + mail.token());
 
     // The link is opened in a browser that is not logged in.
     ApiClient browser = new ApiClient(port);
