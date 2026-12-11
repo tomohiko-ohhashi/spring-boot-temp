@@ -42,6 +42,9 @@ jobs:
           tags: |
             ${{ steps.ecr.outputs.registry }}/${{ env.PREFIX }}-backend:${{ github.sha }}
             ${{ steps.ecr.outputs.registry }}/${{ env.PREFIX }}-backend:latest
+          # Fresh base image, and the runtime stage rebuilt so it takes the latest OS fixes.
+          pull: true
+          no-cache-filters: runtime
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
 
@@ -53,6 +56,9 @@ jobs:
           tags: |
             ${{ steps.ecr.outputs.registry }}/${{ env.PREFIX }}-frontend:${{ github.sha }}
             ${{ steps.ecr.outputs.registry }}/${{ env.PREFIX }}-frontend:latest
+          # Fresh base image, and the runtime stage rebuilt so it takes the latest OS fixes.
+          pull: true
+          no-cache-filters: runtime
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
 

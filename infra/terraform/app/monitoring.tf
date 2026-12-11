@@ -6,6 +6,7 @@
 
 # Not encrypted with KMS on purpose: CloudWatch cannot publish to a topic encrypted with the
 # AWS-managed key, and alarm messages hold no user data.
+#trivy:ignore:AWS-0095
 resource "aws_sns_topic" "alarms" {
   name = "${local.prefix}-alarms"
 }
@@ -261,6 +262,8 @@ resource "aws_iam_role_policy" "task_telemetry" {
 # One line per request (client IP, path, status, timing), for questions the metrics cannot answer.
 # Query them with Amazon Athena. The bucket must use S3-managed keys: the load balancer cannot
 # write with KMS.
+# Logs are written once and expire; old versions would only cost money.
+#trivy:ignore:AWS-0090
 resource "aws_s3_bucket" "alb_logs" {
   bucket        = "${local.prefix}-alb-logs-${data.aws_caller_identity.current.account_id}"
   force_destroy = !var.deletion_protection
@@ -281,6 +284,8 @@ resource "aws_s3_bucket_ownership_controls" "alb_logs" {
   }
 }
 
+# Load balancer logs can only go to a bucket with S3-managed keys (SSE-S3).
+#trivy:ignore:AWS-0132
 resource "aws_s3_bucket_server_side_encryption_configuration" "alb_logs" {
   bucket = aws_s3_bucket.alb_logs.id
   rule {
