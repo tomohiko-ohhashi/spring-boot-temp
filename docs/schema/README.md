@@ -10,7 +10,7 @@
 | [public.spring_session_attributes](public.spring_session_attributes.md) | 3       | Spring Session JDBC: serialized session attributes            | BASE TABLE |
 | [public.login_attempts](public.login_attempts.md)                       | 5       | Failed logins per (email, client IP) for the lockout          | BASE TABLE |
 | [public.products](public.products.md)                                   | 6       | Sample catalog for the cart (carts themselves live in Valkey) | BASE TABLE |
-| [public.email_tokens](public.email_tokens.md)                           | 5       | One-time links sent by email                                  | BASE TABLE |
+| [public.email_tokens](public.email_tokens.md)                           | 6       | One-time links sent by email                                  | BASE TABLE |
 
 ## Relations
 
@@ -75,6 +75,7 @@ erDiagram
   bytea token_hash
   uuid user_id FK
   varchar_32_ purpose
+  varchar_254_ new_email
   timestamp_with_time_zone expires_at
   timestamp_with_time_zone created_at
 }

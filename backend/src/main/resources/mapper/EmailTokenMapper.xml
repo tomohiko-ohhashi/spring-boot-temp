@@ -4,19 +4,21 @@
 
   <!-- One statement, so two requests at once cannot both pass the cooldown check. -->
   <insert id="issue">
-    INSERT INTO email_tokens AS t (token_hash, user_id, purpose, expires_at, created_at)
-    VALUES (#{tokenHash}, #{userId}, #{purpose}, #{expiresAt}, #{now})
+    INSERT INTO email_tokens AS t (token_hash, user_id, purpose, new_email, expires_at, created_at)
+    VALUES (#{tokenHash}, #{userId}, #{purpose}, #{newEmail}, #{expiresAt}, #{now})
     ON CONFLICT (user_id, purpose) DO UPDATE SET
       token_hash = excluded.token_hash,
+      new_email = excluded.new_email,
       expires_at = excluded.expires_at,
       created_at = excluded.created_at
     WHERE t.created_at &lt;= #{cooldownStart}
   </insert>
 
-  <select id="consume" resultType="java.util.UUID" flushCache="true" useCache="false">
+  <select id="consume" resultType="com.example.app.auth.EmailTokenMapper$ConsumedToken"
+      flushCache="true" useCache="false">
     DELETE FROM email_tokens
     WHERE token_hash = #{tokenHash} AND purpose = #{purpose} AND expires_at &gt; #{now}
-    RETURNING user_id
+    RETURNING user_id, new_email
   </select>
 
   <delete id="deleteFor">

@@ -7,6 +7,8 @@ import java.time.Instant;
 import java.util.Locale;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Locks out password guessing per (email, client IP) after {@code app.security.max-failed-logins}
@@ -34,6 +36,11 @@ class LoginThrottle {
     return attempts.isLocked(normalize(email), clientIp, clock.instant());
   }
 
+  /**
+   * Counts a wrong password. Runs in its own transaction, so the failure sticks even when the
+   * caller's transaction rolls back because of it (a wrong current password on the account page).
+   */
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
   void recordFailure(String email, String clientIp) {
     Instant now = clock.instant();
     attempts.recordFailure(

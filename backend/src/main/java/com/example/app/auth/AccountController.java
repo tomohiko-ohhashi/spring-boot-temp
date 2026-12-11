@@ -1,0 +1,93 @@
+package com.example.app.auth;
+
+import com.example.app.common.ApiPaths;
+import com.example.app.user.UserResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** The logged-in user's own account. Admins manage other users elsewhere. */
+@RestController
+@Tag(name = "account")
+public class AccountController {
+
+  private final AccountService accounts;
+  private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
+
+  AccountController(AccountService accounts) {
+    this.accounts = accounts;
+  }
+
+  @Operation(summary = "Change the display name")
+  @PutMapping(ApiPaths.ACCOUNT_PROFILE)
+  public UserResponse updateProfile(
+      @AuthenticationPrincipal AppUserPrincipal principal,
+      @Valid @RequestBody AccountDtos.UpdateProfileRequest body) {
+    return UserResponse.from(accounts.updateProfile(principal.id(), body));
+  }
+
+  @Operation(
+      summary = "Change the password",
+      description = "Needs the current password. Logs out every other device and emails the user.")
+  @PutMapping(ApiPaths.ACCOUNT_PASSWORD)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void changePassword(
+      @AuthenticationPrincipal AppUserPrincipal principal,
+      @Valid @RequestBody AccountDtos.ChangePasswordRequest body,
+      HttpServletRequest request) {
+    HttpSession session = request.getSession(false);
+    accounts.changePassword(
+        principal.id(), body, request.getRemoteAddr(), session == null ? null : session.getId());
+  }
+
+  @Operation(
+      summary = "Start changing the email address",
+      description =
+          "Needs the current password. Emails a confirmation link to the new address; the old"
+              + " one stays in use until the link is opened.")
+  @PostMapping(ApiPaths.ACCOUNT_EMAIL)
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  public void requestEmailChange(
+      @AuthenticationPrincipal AppUserPrincipal principal,
+      @Valid @RequestBody AccountDtos.ChangeEmailRequest body,
+      HttpServletRequest request) {
+    accounts.requestEmailChange(principal.id(), body, request.getRemoteAddr());
+  }
+
+  @Operation(
+      summary = "Switch to the new email address with the token from the link",
+      description = "Logs the user out on every device; they log in again with the new address.")
+  @PostMapping(ApiPaths.ACCOUNT_EMAIL_CONFIRM)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void confirmEmailChange(@Valid @RequestBody AccountDtos.ConfirmEmailChangeRequest body) {
+    accounts.confirmEmailChange(body.token());
+  }
+
+  @Operation(
+      summary = "Delete the account",
+      description =
+          "Needs the current password. Deletes the user's data and logs out everywhere. The last"
+              + " admin gets 409.")
+  @PostMapping(ApiPaths.ACCOUNT_DELETE)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void deleteAccount(
+      @AuthenticationPrincipal AppUserPrincipal principal,
+      @Valid @RequestBody AccountDtos.DeleteAccountRequest body,
+      HttpServletRequest request,
+      HttpServletResponse response) {
+    accounts.deleteAccount(principal.id(), body, request.getRemoteAddr());
+    logoutHandler.logout(request, response, SecurityContextHolder.getContext().getAuthentication());
+  }
+}

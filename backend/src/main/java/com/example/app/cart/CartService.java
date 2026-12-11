@@ -6,6 +6,7 @@ import com.example.app.common.ConflictException;
 import com.example.app.common.NotFoundException;
 import com.example.app.product.Product;
 import com.example.app.product.ProductMapper;
+import com.example.app.user.UserDeletedEvent;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -18,6 +19,7 @@ import java.util.stream.Collectors;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Shopping carts in Valkey (Redis-compatible): short-lived data that does not belong in PostgreSQL.
@@ -116,6 +118,12 @@ public class CartService {
 
   public void remove(UUID userId, UUID productId) {
     hash.delete(key(userId), productId.toString());
+  }
+
+  /** A deleted account's cart goes with it. */
+  @TransactionalEventListener
+  void onUserDeleted(UserDeletedEvent event) {
+    clear(event.userId());
   }
 
   public void clear(UUID userId) {

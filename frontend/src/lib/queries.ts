@@ -207,3 +207,49 @@ export function useResendVerification() {
     mutationFn: async () => unwrap(await api.POST("/api/auth/verify-email/resend")),
   });
 }
+
+/** Changes the display name; the header picks it up from the returned user. */
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { displayName: string }) =>
+      unwrap(await api.PUT("/api/account/profile", { body })),
+    onSuccess: (user) => queryClient.setQueryData(queryKeys.me, user),
+  });
+}
+
+/** Changes the password. This device stays logged in; every other one is logged out. */
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: async (body: { currentPassword: string; newPassword: string }) =>
+      unwrap(await api.PUT("/api/account/password", { body })),
+  });
+}
+
+/** Emails a confirmation link to the new address. Nothing changes until it is opened. */
+export function useRequestEmailChange() {
+  return useMutation({
+    mutationFn: async (body: { newEmail: string; currentPassword: string }) =>
+      unwrap(await api.POST("/api/account/email", { body })),
+  });
+}
+
+/** Switches to the new address with the token from the link. Every session ends. */
+export function useConfirmEmailChange() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (token: string) =>
+      unwrap(await api.POST("/api/account/email/confirm", { body: { token } })),
+    onSuccess: () => queryClient.clear(),
+  });
+}
+
+/** Deletes the account and logs out. */
+export function useDeleteAccount() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { currentPassword: string }) =>
+      unwrap(await api.POST("/api/account/delete", { body })),
+    onSuccess: () => queryClient.clear(),
+  });
+}

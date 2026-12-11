@@ -46,6 +46,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     return Problems.of(HttpStatus.BAD_REQUEST, Problems.INVALID_LINK, ex.getMessage());
   }
 
+  @ExceptionHandler(InvalidFieldException.class)
+  ProblemDetail handleInvalidField(InvalidFieldException ex) {
+    ProblemDetail body =
+        Problems.of(
+            HttpStatus.BAD_REQUEST, Problems.VALIDATION_FAILED, "Request validation failed.");
+    body.setProperty("errors", Map.of(ex.field(), ex.getMessage()));
+    return body;
+  }
+
   @ExceptionHandler(InvalidCursorException.class)
   ProblemDetail handleInvalidCursor(InvalidCursorException ex) {
     return Problems.of(HttpStatus.BAD_REQUEST, Problems.INVALID_CURSOR, ex.getMessage());

@@ -24,6 +24,15 @@ public final class ApiPaths {
   public static final String AUTH_PASSWORD_RESET = AUTH + "/password-reset";
   public static final String AUTH_PASSWORD_RESET_CONFIRM = AUTH_PASSWORD_RESET + "/confirm";
 
+  /** The logged-in user's own account: profile, password, email address, deletion. */
+  public static final String ACCOUNT = API + "/account";
+
+  public static final String ACCOUNT_PROFILE = ACCOUNT + "/profile";
+  public static final String ACCOUNT_PASSWORD = ACCOUNT + "/password";
+  public static final String ACCOUNT_EMAIL = ACCOUNT + "/email";
+  public static final String ACCOUNT_EMAIL_CONFIRM = ACCOUNT_EMAIL + "/confirm";
+  public static final String ACCOUNT_DELETE = ACCOUNT + "/delete";
+
   public static final String NOTES = API + "/notes";
   public static final String PRODUCTS = API + "/products";
   public static final String CART = API + "/cart";

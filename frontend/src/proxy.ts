@@ -30,5 +30,5 @@ export const config = {
   // Next.js reads this at build time, so it must be literal strings. /api is ApiPaths.API in the
   // backend; the rest are the pages under src/app/(app). Page links elsewhere are checked by
   // typedRoutes, and API calls by the generated OpenAPI types.
-  matcher: ["/api/:path*", "/notes/:path*", "/shop/:path*", "/admin/:path*"],
+  matcher: ["/api/:path*", "/notes/:path*", "/shop/:path*", "/account/:path*", "/admin/:path*"],
 };

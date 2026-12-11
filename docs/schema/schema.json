@@ -878,7 +878,13 @@
           "name": "purpose",
           "type": "varchar(32)",
           "nullable": false,
-          "comment": "VERIFY_EMAIL or RESET_PASSWORD"
+          "comment": "VERIFY_EMAIL, RESET_PASSWORD or CHANGE_EMAIL"
+        },
+        {
+          "name": "new_email",
+          "type": "varchar(254)",
+          "nullable": true,
+          "comment": "CHANGE_EMAIL only: the address the link was sent to"
         },
         {
           "name": "expires_at",
@@ -940,9 +946,20 @@
           ]
         },
         {
+          "name": "email_tokens_new_email_check",
+          "type": "CHECK",
+          "def": "CHECK ((((purpose)::text = 'CHANGE_EMAIL'::text) = (new_email IS NOT NULL)))",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "purpose",
+            "new_email"
+          ]
+        },
+        {
           "name": "email_tokens_purpose_check",
           "type": "CHECK",
-          "def": "CHECK (((purpose)::text = ANY ((ARRAY['VERIFY_EMAIL'::character varying, 'RESET_PASSWORD'::character varying])::text[])))",
+          "def": "CHECK (((purpose)::text = ANY ((ARRAY['VERIFY_EMAIL'::character varying, 'RESET_PASSWORD'::character varying, 'CHANGE_EMAIL'::character varying])::text[])))",
           "table": "public.email_tokens",
           "referenced_table": "",
           "columns": [
