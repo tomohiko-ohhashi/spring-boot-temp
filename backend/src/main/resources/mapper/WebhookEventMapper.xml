@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.integration.webhook.WebhookEventMapper">
+
+  <insert id="insertIfNew">
+    INSERT INTO webhook_events (source, event_id, type)
+    VALUES (#{source}, #{eventId}, #{type})
+    ON CONFLICT (source, event_id) DO NOTHING
+  </insert>
+
+  <delete id="deleteReceivedBefore">
+    DELETE FROM webhook_events WHERE received_at &lt; #{cutoff}
+  </delete>
+</mapper>

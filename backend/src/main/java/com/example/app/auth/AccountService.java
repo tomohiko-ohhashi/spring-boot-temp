@@ -1,5 +1,7 @@
 package com.example.app.auth;
 
+import com.example.app.audit.AuditAction;
+import com.example.app.audit.AuditLog;
 import com.example.app.auth.EmailTokenMapper.ConsumedToken;
 import com.example.app.common.ConflictException;
 import com.example.app.common.InvalidFieldException;
@@ -8,6 +10,7 @@ import com.example.app.common.NotFoundException;
 import com.example.app.common.TooManyRequestsException;
 import com.example.app.config.SecurityProperties;
 import com.example.app.mail.Mailer;
+import com.example.app.notification.NotificationService;
 import com.example.app.user.Role;
 import com.example.app.user.User;
 import com.example.app.user.UserDeletedEvent;
@@ -38,9 +41,13 @@ class AccountService {
   /** Frontend page where a user asks for a password reset link. */
   private static final String FORGOT_PASSWORD_PATH = "/forgot-password";
 
+  /** Where in-app security notices point: the page with these settings. */
+  private static final String ACCOUNT_PAGE = "/account";
+
   private final UserMapper users;
   private final EmailTokens tokens;
   private final Mailer mailer;
+  private final NotificationService notifications;
   private final PasswordEncoder passwordEncoder;
   private final CurrentPasswordCheck passwordCheck;
   private final LoginThrottle loginThrottle;
@@ -48,21 +55,25 @@ class AccountService {
   private final ApplicationEventPublisher events;
   private final SecurityProperties properties;
   private final Clock clock;
+  private final AuditLog audit;
 
   AccountService(
       UserMapper users,
       EmailTokens tokens,
       Mailer mailer,
+      NotificationService notifications,
       PasswordEncoder passwordEncoder,
       CurrentPasswordCheck passwordCheck,
       LoginThrottle loginThrottle,
       DeviceSessions deviceSessions,
       ApplicationEventPublisher events,
       SecurityProperties properties,
-      Clock clock) {
+      Clock clock,
+      AuditLog audit) {
     this.users = users;
     this.tokens = tokens;
     this.mailer = mailer;
+    this.notifications = notifications;
     this.passwordEncoder = passwordEncoder;
     this.passwordCheck = passwordCheck;
     this.loginThrottle = loginThrottle;
@@ -70,6 +81,7 @@ class AccountService {
     this.events = events;
     this.properties = properties;
     this.clock = clock;
+    this.audit = audit;
   }
 
   @Transactional
@@ -93,6 +105,12 @@ class AccountService {
     User user = passwordCheck.check(userId, request.currentPassword(), clientIp);
     users.changePassword(userId, passwordEncoder.encode(request.newPassword()), clock.instant());
     deviceSessions.endAllExcept(user.email(), currentSessionId);
+    audit.event(AuditAction.PASSWORD_CHANGED).target("user", userId).record();
+    notifications.notify(
+        userId,
+        "Your password was changed",
+        "Every other device was logged out. If this was not you, reset your password right away.",
+        ACCOUNT_PAGE);
     mailer.send(
         user.email(),
         "Your password was changed",
@@ -157,6 +175,19 @@ class AccountService {
     }
     deviceSessions.endAllExcept(user.email(), null);
     loginThrottle.clearEmail(user.email());
+    // Confirmed from the emailed link, perhaps on a device where the user is not logged in.
+    audit
+        .event(AuditAction.EMAIL_CHANGED)
+        .actor(user.id(), user.email())
+        .target("user", user.id())
+        .detail("from", user.email())
+        .detail("to", newEmail)
+        .record();
+    notifications.notify(
+        user.id(),
+        "Your email address was changed",
+        "Your account now uses " + newEmail + ", and every device was logged out.",
+        ACCOUNT_PAGE);
     mailer.send(
         user.email(),
         "Your email address was changed",
@@ -176,6 +207,11 @@ class AccountService {
           "You are the only admin. Make someone else an admin before deleting your account.");
     }
     users.delete(userId);
+    audit
+        .event(AuditAction.ACCOUNT_DELETED)
+        .target("user", userId)
+        .detail("email", user.email())
+        .record();
     loginThrottle.clearEmail(user.email());
     deviceSessions.endAllExcept(user.email(), null);
     // Listeners (the cart, ...) clean up after the transaction commits.

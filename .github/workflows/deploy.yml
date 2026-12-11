@@ -63,21 +63,32 @@ jobs:
         env:
           REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
-          for service in backend frontend; do
-            family="$PREFIX-$service"
-            aws ecs describe-task-definition --task-definition "$family" --include TAGS --output json \
-              | jq --arg image "$REGISTRY/$PREFIX-$service:$GITHUB_SHA" '
+          # new_revision <family> <image>: registers the family's latest revision with this image.
+          new_revision() {
+            aws ecs describe-task-definition --task-definition "$1" --include TAGS --output json \
+              | jq --arg image "$2" '
                   .taskDefinition + {tags: (.tags // [])}
                   | .containerDefinitions[0].image = $image
                   | del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
                         .compatibilities, .registeredAt, .registeredBy, .deregisteredAt)
                   | if (.tags | length) == 0 then del(.tags) else . end' \
-              > "$RUNNER_TEMP/$service.json"
-            revision=$(aws ecs register-task-definition \
-              --cli-input-json "file://$RUNNER_TEMP/$service.json" \
-              --query taskDefinition.taskDefinitionArn --output text)
+              > "$RUNNER_TEMP/task.json"
+            aws ecs register-task-definition --cli-input-json "file://$RUNNER_TEMP/task.json" \
+              --query taskDefinition.taskDefinitionArn --output text
+          }
+
+          for service in backend frontend; do
+            revision=$(new_revision "$PREFIX-$service" "$REGISTRY/$PREFIX-$service:$GITHUB_SHA")
             echo "$service -> $revision"
             aws ecs update-service --cluster "$PREFIX" --service "$service" \
               --task-definition "$revision" > /dev/null
           done
+
+          # Batch jobs (infra/terraform/app/batch.tf) run the backend image; their schedules start
+          # the latest revision, so registering one is all they need.
+          for family in $(aws ecs list-task-definition-families --family-prefix "$PREFIX-batch-" \
+              --status ACTIVE --query 'families[]' --output text); do
+            echo "$family -> $(new_revision "$family" "$REGISTRY/$PREFIX-backend:$GITHUB_SHA")"
+          done
+
           aws ecs wait services-stable --cluster "$PREFIX" --services backend frontend

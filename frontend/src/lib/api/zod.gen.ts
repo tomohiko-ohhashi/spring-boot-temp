@@ -2,6 +2,12 @@
 
 import * as z from 'zod';
 
+export const zPushSubscriptionRequest = z.object({
+    endpoint: z.string().min(1).max(1000),
+    p256dh: z.string().min(1).max(100),
+    auth: z.string().min(1).max(50)
+});
+
 export const zUpdateNoteRequest = z.object({
     title: z.string().min(1).max(200),
     body: z.string().min(0).max(20000),
@@ -14,7 +20,8 @@ export const zNoteResponse = z.object({
     body: z.string(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
-    version: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' })
+    version: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    attachmentCount: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
 
 export const zSetQuantityRequest = z.object({
@@ -57,7 +64,9 @@ export const zUserResponse = z.object({
     permissions: z.array(z.enum([
         'USER_READ',
         'USER_WRITE',
-        'PRODUCT_WRITE'
+        'PRODUCT_WRITE',
+        'NOTICE_SEND',
+        'AUDIT_READ'
     ])),
     emailVerified: z.boolean(),
     enabled: z.boolean(),
@@ -97,9 +106,26 @@ export const zChangePasswordRequest = z.object({
     newPassword: z.string().min(12).max(128)
 });
 
+export const zPushUnsubscribeRequest = z.object({
+    endpoint: z.string().min(1).max(1000)
+});
+
+export const zPushTestResponse = z.object({
+    devices: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
 export const zCreateNoteRequest = z.object({
     title: z.string().min(1).max(200),
     body: z.string().min(0).max(20000)
+});
+
+export const zAttachmentResponse = z.object({
+    id: z.uuid(),
+    fileName: z.string(),
+    contentType: z.string(),
+    size: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    image: z.boolean(),
+    createdAt: z.iso.datetime()
 });
 
 export const zVerifyEmailRequest = z.object({
@@ -109,7 +135,8 @@ export const zVerifyEmailRequest = z.object({
 export const zRegisterRequest = z.object({
     email: z.email().min(1).max(254),
     password: z.string().min(12).max(128),
-    displayName: z.string().min(1).max(100)
+    displayName: z.string().min(1).max(100),
+    acceptTerms: z.boolean()
 });
 
 export const zPasswordResetRequest = z.object({
@@ -136,6 +163,20 @@ export const zProductRequest = z.object({
     name: z.string().min(1).max(200),
     price: z.int().gte(0).lte(10000000).optional(),
     active: z.boolean().optional()
+});
+
+export const zNoticeRequest = z.object({
+    title: z.string().min(1).max(200),
+    body: z.string().min(0).max(2000),
+    link: z.string().min(0).max(500).regex(/^\/(?![\/\\]).*/).optional()
+});
+
+export const zNoticeResponse = z.object({
+    recipients: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zAcceptTermsRequest = z.object({
+    version: z.string().min(1).max(50)
 });
 
 export const zRegisterPasskeyRequest = z.object({
@@ -181,6 +222,10 @@ export const zDeleteAccountRequest = z.object({
     currentPassword: z.string().min(1)
 });
 
+export const zPushKeyResponse = z.object({
+    publicKey: z.string()
+});
+
 export const zProductResponse = z.object({
     id: z.uuid(),
     sku: z.string(),
@@ -188,9 +233,40 @@ export const zProductResponse = z.object({
     price: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
 
+export const zNotificationResponse = z.object({
+    id: z.uuid(),
+    title: z.string(),
+    body: z.string(),
+    link: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+    readAt: z.iso.datetime().nullable()
+});
+
+export const zCursorPageNotificationResponse = z.object({
+    items: z.array(zNotificationResponse),
+    nextCursor: z.string().nullable()
+});
+
+export const zUnreadCountResponse = z.object({
+    count: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' })
+});
+
 export const zCursorPageNoteResponse = z.object({
     items: z.array(zNoteResponse),
     nextCursor: z.string().nullable()
+});
+
+export const zAttachmentListResponse = z.object({
+    items: z.array(zAttachmentResponse),
+    maxSize: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    maxCount: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    allowedTypes: z.array(z.string())
+});
+
+export const zExchangeRatesResponse = z.object({
+    base: z.string(),
+    date: z.iso.date().nullable(),
+    rates: z.record(z.string(), z.number())
 });
 
 export const zCsrfResponse = z.object({
@@ -231,7 +307,9 @@ export const zRoleResponse = z.object({
     permissions: z.array(z.enum([
         'USER_READ',
         'USER_WRITE',
-        'PRODUCT_WRITE'
+        'PRODUCT_WRITE',
+        'NOTICE_SEND',
+        'AUDIT_READ'
     ]))
 });
 
@@ -241,6 +319,56 @@ export const zPageResponseProductAdminResponse = z.object({
     size: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     totalElements: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
     totalPages: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zAuditEventResponse = z.object({
+    id: z.uuid(),
+    occurredAt: z.iso.datetime(),
+    action: z.enum([
+        'LOGIN',
+        'LOGIN_FAILED',
+        'LOGOUT',
+        'ACCOUNT_CREATED',
+        'EMAIL_CONFIRMED',
+        'PASSWORD_CHANGED',
+        'PASSWORD_RESET',
+        'EMAIL_CHANGED',
+        'ACCOUNT_DELETED',
+        'MFA_ENABLED',
+        'MFA_DISABLED',
+        'BACKUP_CODES_REPLACED',
+        'PASSKEY_ADDED',
+        'PASSKEY_REMOVED',
+        'SESSION_ENDED',
+        'OTHER_SESSIONS_ENDED',
+        'USER_ROLE_CHANGED',
+        'USER_ENABLED',
+        'USER_DISABLED',
+        'USER_SESSIONS_ENDED',
+        'USER_MFA_RESET',
+        'USER_PASSWORD_RESET_SENT',
+        'PRODUCT_CREATED',
+        'PRODUCT_UPDATED',
+        'NOTICE_SENT'
+    ]),
+    actorId: z.uuid().nullable(),
+    actorEmail: z.string().nullable(),
+    targetType: z.string().nullable(),
+    targetId: z.string().nullable(),
+    clientIp: z.string().nullable(),
+    userAgent: z.string().nullable(),
+    details: z.record(z.string(), z.unknown())
+});
+
+export const zCursorPageAuditEventResponse = z.object({
+    items: z.array(zAuditEventResponse),
+    nextCursor: z.string().nullable()
+});
+
+export const zTermsStatusResponse = z.object({
+    version: z.string(),
+    accepted: z.boolean(),
+    acceptedAt: z.iso.datetime()
 });
 
 export const zMfaStatusResponse = z.object({
@@ -260,6 +388,13 @@ export const zProblem = z.object({
     instance: z.url().optional(),
     errors: z.record(z.string(), z.string()).optional()
 });
+
+export const zSavePushSubscriptionBody = zPushSubscriptionRequest;
+
+/**
+ * No Content
+ */
+export const zSavePushSubscriptionResponse = z.void();
 
 export const zDeletePath = z.object({
     id: z.uuid()
@@ -347,6 +482,45 @@ export const zChangePasswordBody = zChangePasswordRequest;
  */
 export const zChangePasswordResponse = z.void();
 
+export const zReceiveInventoryWebhookBody = z.string();
+
+export const zReceiveInventoryWebhookHeaders = z.object({
+    'webhook-id': z.string(),
+    'webhook-timestamp': z.string(),
+    'webhook-signature': z.string()
+});
+
+/**
+ * No Content
+ */
+export const zReceiveInventoryWebhookResponse = z.void();
+
+export const zDeletePushSubscriptionBody = zPushUnsubscribeRequest;
+
+/**
+ * No Content
+ */
+export const zDeletePushSubscriptionResponse = z.void();
+
+/**
+ * OK
+ */
+export const zSendTestPushResponse = zPushTestResponse;
+
+export const zMarkNotificationReadPath = z.object({
+    id: z.uuid()
+});
+
+/**
+ * No Content
+ */
+export const zMarkNotificationReadResponse = z.void();
+
+/**
+ * No Content
+ */
+export const zMarkAllNotificationsReadResponse = z.void();
+
 export const zListQuery = z.object({
     cursor: z.string().min(0).max(200).nullish(),
     size: z.int().gte(1).lte(100).nullish()
@@ -363,6 +537,28 @@ export const zCreateBody = zCreateNoteRequest;
  * OK
  */
 export const zCreateResponse = zNoteResponse;
+
+export const zListAttachmentsPath = z.object({
+    noteId: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zListAttachmentsResponse = zAttachmentListResponse;
+
+export const zUploadAttachmentBody = z.object({
+    file: z.string()
+});
+
+export const zUploadAttachmentPath = z.object({
+    noteId: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zUploadAttachmentResponse = zAttachmentResponse;
 
 export const zVerifyEmailBody = zVerifyEmailRequest;
 
@@ -438,6 +634,25 @@ export const zCreate1Body = zProductRequest;
  */
 export const zCreate1Response = zProductAdminResponse;
 
+export const zSendNoticeBody = zNoticeRequest;
+
+/**
+ * OK
+ */
+export const zSendNoticeResponse = zNoticeResponse;
+
+/**
+ * OK
+ */
+export const zTermsStatusResponse2 = zTermsStatusResponse;
+
+export const zAcceptTermsBody = zAcceptTermsRequest;
+
+/**
+ * No Content
+ */
+export const zAcceptTermsResponse = z.void();
+
 /**
  * OK
  */
@@ -504,7 +719,51 @@ export const zDeleteAccountResponse = z.void();
 /**
  * OK
  */
+export const zPushKeyResponse2 = zPushKeyResponse;
+
+export const zList3Query = z.object({
+    q: z.string().min(0).max(100).nullish()
+});
+
+/**
+ * OK
+ */
 export const zList3Response = z.array(zProductResponse);
+
+export const zListNotificationsQuery = z.object({
+    cursor: z.string().min(0).max(200).nullish(),
+    size: z.int().gte(1).lte(100).nullish()
+});
+
+/**
+ * OK
+ */
+export const zListNotificationsResponse = zCursorPageNotificationResponse;
+
+/**
+ * OK
+ */
+export const zUnreadNotificationCountResponse = zUnreadCountResponse;
+
+export const zDeleteAttachmentPath = z.object({
+    noteId: z.uuid(),
+    id: z.uuid()
+});
+
+export const zDownloadAttachmentPath = z.object({
+    noteId: z.uuid(),
+    id: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zDownloadAttachmentResponse = z.string();
+
+/**
+ * OK
+ */
+export const zExchangeRatesResponse2 = zExchangeRatesResponse;
 
 /**
  * OK
@@ -551,6 +810,47 @@ export const zGet2Response = zUserDetailResponse;
  * OK
  */
 export const zRolesResponse = z.array(zRoleResponse);
+
+export const zListAuditEventsQuery = z.object({
+    action: z.enum([
+        'LOGIN',
+        'LOGIN_FAILED',
+        'LOGOUT',
+        'ACCOUNT_CREATED',
+        'EMAIL_CONFIRMED',
+        'PASSWORD_CHANGED',
+        'PASSWORD_RESET',
+        'EMAIL_CHANGED',
+        'ACCOUNT_DELETED',
+        'MFA_ENABLED',
+        'MFA_DISABLED',
+        'BACKUP_CODES_REPLACED',
+        'PASSKEY_ADDED',
+        'PASSKEY_REMOVED',
+        'SESSION_ENDED',
+        'OTHER_SESSIONS_ENDED',
+        'USER_ROLE_CHANGED',
+        'USER_ENABLED',
+        'USER_DISABLED',
+        'USER_SESSIONS_ENDED',
+        'USER_MFA_RESET',
+        'USER_PASSWORD_RESET_SENT',
+        'PRODUCT_CREATED',
+        'PRODUCT_UPDATED',
+        'NOTICE_SENT'
+    ]).optional(),
+    user: z.uuid().nullish(),
+    email: z.string().min(0).max(254).nullish(),
+    from: z.iso.datetime().nullish(),
+    to: z.iso.datetime().nullish(),
+    cursor: z.string().min(0).max(200).nullish(),
+    size: z.int().gte(1).lte(100).nullish()
+});
+
+/**
+ * OK
+ */
+export const zListAuditEventsResponse = zCursorPageAuditEventResponse;
 
 /**
  * No Content

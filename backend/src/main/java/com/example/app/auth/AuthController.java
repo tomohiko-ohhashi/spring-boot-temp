@@ -1,7 +1,10 @@
 package com.example.app.auth;
 
+import com.example.app.audit.AuditAction;
+import com.example.app.audit.AuditLog;
 import com.example.app.common.ApiPaths;
 import com.example.app.common.Problems;
+import com.example.app.ratelimit.RateLimit;
 import com.example.app.user.RolePermissions;
 import com.example.app.user.User;
 import com.example.app.user.UserMapper;
@@ -21,6 +24,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -61,6 +65,7 @@ public class AuthController {
   private final UserMapper users;
   private final Clock clock;
   private final RolePermissions rolePermissions;
+  private final AuditLog audit;
   private final SecurityContextRepository contextRepository =
       new HttpSessionSecurityContextRepository();
   private final SecurityContextHolderStrategy contextHolder =
@@ -77,6 +82,7 @@ public class AuthController {
       UserDetailsService userDetailsService,
       UserMapper users,
       RolePermissions rolePermissions,
+      AuditLog audit,
       Clock clock) {
     this.authenticationManager = authenticationManager;
     this.sessionStrategy = sessionStrategy;
@@ -88,6 +94,7 @@ public class AuthController {
     this.userDetailsService = userDetailsService;
     this.users = users;
     this.rolePermissions = rolePermissions;
+    this.audit = audit;
     this.clock = clock;
   }
 
@@ -102,6 +109,7 @@ public class AuthController {
       description =
           "With two-factor authentication on, the first try answers 401 mfa-required; send the"
               + " same request again with code. A wrong code is 400 validation-failed on code.")
+  @RateLimit("sign-in")
   @PostMapping(ApiPaths.AUTH_LOGIN)
   public UserResponse login(
       @Valid @RequestBody AuthDtos.LoginRequest body,
@@ -110,6 +118,7 @@ public class AuthController {
     String email = body.email().trim();
     String clientIp = request.getRemoteAddr();
     if (loginThrottle.isLocked(email, clientIp)) {
+      loginFailed(email, "too-many-attempts");
       throw new LockedException("Too many failed attempts");
     }
     Authentication authentication;
@@ -119,19 +128,26 @@ public class AuthController {
               UsernamePasswordAuthenticationToken.unauthenticated(email, body.password()));
     } catch (AuthenticationException e) {
       loginThrottle.recordFailure(email, clientIp);
+      loginFailed(email, e instanceof DisabledException ? "disabled" : "wrong-password");
       throw e;
     }
     if (!(authentication.getPrincipal() instanceof AppUserPrincipal principal)) {
       throw new IllegalStateException("Unexpected principal after login");
     }
-    checkSecondFactor(principal, body.code(), email, clientIp);
+    boolean withCode = checkSecondFactor(principal, body.code(), email, clientIp);
     loginThrottle.recordSuccess(email, clientIp);
     startSession(authentication, request, response);
     users.recordLogin(principal.id(), clock.instant());
+    audit
+        .event(AuditAction.LOGIN)
+        .actor(principal.id(), principal.email())
+        .detail("method", withCode ? "password+code" : "password")
+        .record();
     return currentUser(principal);
   }
 
   @Operation(summary = "Create an account, email a confirmation link and log in")
+  @RateLimit("sign-up")
   @PostMapping(ApiPaths.AUTH_REGISTER)
   @ResponseStatus(HttpStatus.CREATED)
   public UserResponse register(
@@ -148,6 +164,7 @@ public class AuthController {
           "Returns the options for navigator.credentials.get()"
               + " (PublicKeyCredentialRequestOptionsJSON); then send the result to POST"
               + " /api/auth/passkey.")
+  @RateLimit("sign-in")
   @PostMapping(ApiPaths.AUTH_PASSKEY_OPTIONS)
   public Map<String, Object> passkeyOptions(
       HttpServletRequest request, HttpServletResponse response) {
@@ -159,6 +176,7 @@ public class AuthController {
       description =
           "No password or two-factor code: the passkey is something you have, unlocked with your"
               + " fingerprint, face or PIN. 401 invalid-credentials when it is not accepted.")
+  @RateLimit("sign-in")
   @PostMapping(ApiPaths.AUTH_PASSKEY)
   public UserResponse passkeyLogin(
       @Valid @RequestBody PasskeyDtos.PasskeyLoginRequest body,
@@ -171,12 +189,22 @@ public class AuthController {
               passkeys.authenticate(body.credential(), request, response));
       new AccountStatusUserDetailsChecker().check(details);
     } catch (AuthenticationException e) {
+      audit
+          .event(AuditAction.LOGIN_FAILED)
+          .actor(null, null)
+          .detail("reason", "passkey-rejected")
+          .record();
       throw new PasskeyRejectedException(e);
     }
     if (!(details instanceof AppUserPrincipal principal)) {
       throw new IllegalStateException("Unexpected principal");
     }
     loginThrottle.recordSuccess(principal.email(), request.getRemoteAddr());
+    audit
+        .event(AuditAction.LOGIN)
+        .actor(principal.id(), principal.email())
+        .detail("method", "passkey")
+        .record();
     startSession(
         UsernamePasswordAuthenticationToken.authenticated(
             principal, null, principal.getAuthorities()),
@@ -224,18 +252,25 @@ public class AuthController {
    * With two-factor authentication on, a right password is not enough: no session starts until a
    * code is sent too. A wrong code counts as a failed login.
    */
-  private void checkSecondFactor(
+  private boolean checkSecondFactor(
       AppUserPrincipal principal, @Nullable String code, String email, String clientIp) {
     if (!mfa.isEnabled(principal.id())) {
-      return;
+      return false;
     }
     if (code == null || code.isBlank()) {
       throw new MfaRequiredException();
     }
     if (!mfa.verifyLogin(principal.id(), code)) {
       loginThrottle.recordFailure(email, clientIp);
+      loginFailed(email, "wrong-code");
       throw MfaService.wrongCode();
     }
+    return true;
+  }
+
+  /** The email as typed: the address may not belong to anyone, which is worth seeing too. */
+  private void loginFailed(String email, String reason) {
+    audit.event(AuditAction.LOGIN_FAILED).actor(null, email).detail("reason", reason).record();
   }
 
   @ExceptionHandler(MfaRequiredException.class)

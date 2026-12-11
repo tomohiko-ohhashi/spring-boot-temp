@@ -28,6 +28,7 @@ import { asError, GeneralError, Section, TextField } from "./account-parts";
 import { DevicesCard } from "./devices-card";
 import { MfaCard } from "./mfa-card";
 import { PasskeysCard } from "./passkeys-card";
+import { PushCard } from "./push-card";
 
 /** The account page: one card per thing the user can change about themselves. */
 export function AccountSettings({ user }: { user: User }) {
@@ -39,6 +40,7 @@ export function AccountSettings({ user }: { user: User }) {
       <PasskeysCard />
       <MfaCard />
       <DevicesCard />
+      <PushCard userId={user.id} />
       <EmailCard user={user} />
       <DeleteCard />
     </div>

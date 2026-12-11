@@ -21,6 +21,14 @@ resource "aws_secretsmanager_secret" "db" {
 
   name                    = "${local.prefix}/db/${each.key}"
   recovery_window_in_days = var.deletion_protection ? 30 : 0
+
+  # Present in the backup region too, for a restore there (backup.tf).
+  dynamic "replica" {
+    for_each = local.backup_copy ? [var.backup_copy_region] : []
+    content {
+      region = replica.value
+    }
+  }
 }
 
 resource "aws_secretsmanager_secret_version" "db" {
@@ -78,7 +86,10 @@ resource "aws_db_instance" "main" {
   publicly_accessible    = false
   multi_az               = var.db_multi_az
 
-  backup_retention_period    = 7
+  backup_retention_period    = var.db_backup_retention_days
+  backup_window              = "16:00-17:00"         # 01:00-02:00 JST
+  maintenance_window         = "sun:19:00-sun:20:00" # Monday 04:00-05:00 JST
+  delete_automated_backups   = false                 # keep the automated backups if the instance is deleted
   auto_minor_version_upgrade = true
   copy_tags_to_snapshot      = true
   deletion_protection        = var.deletion_protection

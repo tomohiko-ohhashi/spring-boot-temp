@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.push.PushSubscriptionMapper">
+
+  <insert id="upsert">
+    INSERT INTO push_subscriptions
+      (user_id, endpoint, p256dh, auth, vapid_public_key, session_handle, user_agent)
+    VALUES
+      (#{userId}, #{endpoint}, #{p256dh}, #{auth}, #{vapidPublicKey}, #{sessionHandle}, #{userAgent})
+    ON CONFLICT (endpoint) DO UPDATE SET
+      user_id = EXCLUDED.user_id,
+      p256dh = EXCLUDED.p256dh,
+      auth = EXCLUDED.auth,
+      vapid_public_key = EXCLUDED.vapid_public_key,
+      session_handle = EXCLUDED.session_handle,
+      user_agent = EXCLUDED.user_agent,
+      last_seen_at = now()
+  </insert>
+
+  <delete id="deleteByEndpoint">
+    DELETE FROM push_subscriptions WHERE user_id = #{userId} AND endpoint = #{endpoint}
+  </delete>
+
+  <delete id="deleteBySessionHandles">
+    DELETE FROM push_subscriptions
+    WHERE session_handle IN
+    <foreach item="handle" collection="handles" open="(" separator="," close=")">#{handle}</foreach>
+  </delete>
+
+  <delete id="delete">
+    DELETE FROM push_subscriptions WHERE id = #{id}
+  </delete>
+
+  <select id="findSendable" resultType="com.example.app.push.PushSubscription">
+    SELECT s.id, s.user_id, s.endpoint, s.p256dh, s.auth
+    FROM push_subscriptions s
+    JOIN users u ON u.id = s.user_id
+    WHERE s.id = #{id} AND s.vapid_public_key = #{vapidPublicKey} AND u.enabled
+  </select>
+
+  <select id="findIdsByUser" resultType="java.util.UUID">
+    SELECT id FROM push_subscriptions
+    WHERE user_id = #{userId} AND vapid_public_key = #{vapidPublicKey}
+  </select>
+
+  <select id="findIdsPage" resultType="java.util.UUID">
+    SELECT s.id
+    FROM push_subscriptions s
+    JOIN users u ON u.id = s.user_id
+    WHERE s.vapid_public_key = #{vapidPublicKey} AND u.enabled
+    <if test="afterId != null">
+      AND s.id &gt; #{afterId}
+    </if>
+    ORDER BY s.id
+    LIMIT #{limit}
+  </select>
+
+  <delete id="deleteOtherKeysSeenBefore">
+    DELETE FROM push_subscriptions
+    WHERE vapid_public_key &lt;&gt; #{vapidPublicKey} AND last_seen_at &lt; #{cutoff}
+  </delete>
+</mapper>

@@ -118,9 +118,14 @@ class NoteIntegrationTest {
         client.post(
             "/api/auth/register",
             Map.of(
-                "email", "u-" + UUID.randomUUID() + "@example.com",
-                "password", "correct-horse-battery",
-                "displayName", "Test"));
+                "email",
+                "u-" + UUID.randomUUID() + "@example.com",
+                "password",
+                "correct-horse-battery",
+                "displayName",
+                "Test",
+                "acceptTerms",
+                true));
     assertThat(response.status()).isEqualTo(201);
     return client;
   }

@@ -11,6 +11,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.Session;
 import org.springframework.stereotype.Service;
@@ -30,9 +31,13 @@ public class DeviceSessions {
   private static final int MAX_USER_AGENT = 300;
 
   private final FindByIndexNameSessionRepository<? extends Session> sessions;
+  private final ApplicationEventPublisher events;
 
-  DeviceSessions(FindByIndexNameSessionRepository<? extends Session> sessions) {
+  DeviceSessions(
+      FindByIndexNameSessionRepository<? extends Session> sessions,
+      ApplicationEventPublisher events) {
     this.sessions = sessions;
+    this.events = events;
   }
 
   /** Remembers where a login came from, to show it in the list later. */
@@ -71,15 +76,20 @@ public class DeviceSessions {
       throw new NotFoundException("Use log out to end the current session.");
     }
     sessions.deleteById(id);
+    events.publishEvent(new SessionsEndedEvent(List.of(handle(id))));
   }
 
   /** Ends every session of the user except {@code keep} (null: every session). */
   public void endAllExcept(String email, @Nullable String keep) {
     Map<String, ? extends Session> all = sessions.findByPrincipalName(email);
-    all.keySet().stream().filter(id -> !id.equals(keep)).forEach(sessions::deleteById);
+    List<String> ended = all.keySet().stream().filter(id -> !id.equals(keep)).toList();
+    ended.forEach(sessions::deleteById);
+    events.publishEvent(
+        new SessionsEndedEvent(ended.stream().map(DeviceSessions::handle).toList()));
   }
 
-  private static String handle(String sessionId) {
+  /** How the API names a session: a hash of its id (the id itself is the cookie, a secret). */
+  public static String handle(String sessionId) {
     try {
       byte[] digest =
           MessageDigest.getInstance("SHA-256").digest(sessionId.getBytes(StandardCharsets.UTF_8));

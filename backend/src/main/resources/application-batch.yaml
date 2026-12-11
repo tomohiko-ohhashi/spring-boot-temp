@@ -1,0 +1,15 @@
+# Runs one Spring Batch job and exits (see the batch package). Combine with prod on AWS:
+# SPRING_PROFILES_ACTIVE=prod,batch and --spring.batch.job.name=<job>.
+spring:
+  batch:
+    job:
+      enabled: true # run the job named by spring.batch.job.name at startup
+
+server:
+  # The same beans as the web app (some need a web context), but no HTTP port: nothing to call,
+  # and BackendApplication exits once the job is done.
+  port: -1
+
+app:
+  scheduling:
+    enabled: false # no cleanups or queue worker in a batch task; the web app does those

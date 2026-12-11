@@ -27,6 +27,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/problem";
 import { type Note, useCreateNote, useDeleteNote, useNotes, useUpdateNote } from "@/lib/queries";
+import { NoteAttachments } from "./note-attachments";
 import { NoteForm } from "./note-form";
 
 export function NotesView() {
@@ -169,11 +170,10 @@ function NoteCard({ note }: { note: Note }) {
           </AlertDialog>
         </CardAction>
       </CardHeader>
-      {note.body && (
-        <CardContent>
-          <p className="whitespace-pre-wrap text-sm">{note.body}</p>
-        </CardContent>
-      )}
+      <CardContent className="flex flex-col gap-3">
+        {note.body && <p className="whitespace-pre-wrap text-sm">{note.body}</p>}
+        <NoteAttachments noteId={note.id} count={note.attachmentCount} />
+      </CardContent>
     </Card>
   );
 }

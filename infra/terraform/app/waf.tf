@@ -21,6 +21,15 @@ resource "aws_wafv2_web_acl" "main" {
       managed_rule_group_statement {
         vendor_name = "AWS"
         name        = "AWSManagedRulesCommonRuleSet"
+
+        # This rule blocks every request body over 8 KB, which would turn a long note (up to
+        # 20,000 characters) into a 403. Count it instead; the backend validates sizes itself.
+        rule_action_override {
+          name = "SizeRestrictions_BODY"
+          action_to_use {
+            count {}
+          }
+        }
       }
     }
     visibility_config {

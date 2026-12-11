@@ -1,5 +1,7 @@
 package com.example.app.auth;
 
+import com.example.app.audit.AuditAction;
+import com.example.app.audit.AuditLog;
 import com.example.app.auth.PasskeyDtos.PasskeyResponse;
 import com.example.app.auth.PasskeyMapper.Passkey;
 import com.example.app.auth.PasskeyMapper.PasskeyUser;
@@ -8,6 +10,7 @@ import com.example.app.common.InvalidFieldException;
 import com.example.app.common.NotFoundException;
 import com.example.app.config.SecurityProperties;
 import com.example.app.mail.Mailer;
+import com.example.app.notification.NotificationService;
 import com.example.app.user.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -55,26 +58,34 @@ class PasskeyService {
 
   private static final String CREDENTIAL = "credential";
 
+  /** Where in-app security notices point: the page with these settings. */
+  private static final String ACCOUNT_PAGE = "/account";
+
   private final Webauthn4JRelyingPartyOperations relyingParty;
   private final PasskeyMapper passkeys;
   private final PasskeyJson json;
   private final CurrentPasswordCheck passwordCheck;
   private final Mailer mailer;
+  private final NotificationService notifications;
   private final PublicKeyCredentialCreationOptionsRepository creationOptions =
       new HttpSessionPublicKeyCredentialCreationOptionsRepository();
   private final PublicKeyCredentialRequestOptionsRepository requestOptions =
       new HttpSessionPublicKeyCredentialRequestOptionsRepository();
+  private final AuditLog audit;
 
   PasskeyService(
       PasskeyMapper passkeys,
       PasskeyJson json,
       CurrentPasswordCheck passwordCheck,
       Mailer mailer,
-      SecurityProperties properties) {
+      NotificationService notifications,
+      SecurityProperties properties,
+      AuditLog audit) {
     this.passkeys = passkeys;
     this.json = json;
     this.passwordCheck = passwordCheck;
     this.mailer = mailer;
+    this.notifications = notifications;
     this.relyingParty =
         new Webauthn4JRelyingPartyOperations(
             new PasskeyRepositories.UserEntities(passkeys),
@@ -92,6 +103,7 @@ class PasskeyService {
                 .build()));
     relyingParty.setCustomizeRequestOptions(
         options -> options.userVerification(UserVerificationRequirement.REQUIRED));
+    this.audit = audit;
   }
 
   @Transactional(readOnly = true)
@@ -156,6 +168,11 @@ class PasskeyService {
         passkeys
             .findById(credentialId)
             .orElseThrow(() -> new IllegalStateException("Passkey not stored"));
+    audit
+        .event(AuditAction.PASSKEY_ADDED)
+        .target("user", user.id())
+        .detail("label", label.trim())
+        .record();
     notify(user, "A passkey was added", "A passkey named \"" + label.trim() + "\" was added.");
     return toResponse(saved);
   }
@@ -171,6 +188,7 @@ class PasskeyService {
     if (passkeys.delete(user.id(), credentialId) == 0) {
       throw notFound();
     }
+    audit.event(AuditAction.PASSKEY_REMOVED).target("user", user.id()).record();
     notify(user, "A passkey was removed", "A passkey can no longer be used to log in.");
   }
 
@@ -214,6 +232,7 @@ class PasskeyService {
   }
 
   private void notify(User user, String subject, String what) {
+    notifications.notify(user.id(), subject, what, ACCOUNT_PAGE);
     mailer.send(
         user.email(),
         subject,

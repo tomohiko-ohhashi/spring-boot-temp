@@ -1,6 +1,10 @@
 package com.example.app.auth;
 
+import com.example.app.audit.AuditAction;
+import com.example.app.audit.AuditLog;
 import com.example.app.common.ConflictException;
+import com.example.app.notification.NotificationService;
+import com.example.app.terms.TermsService;
 import com.example.app.user.Role;
 import com.example.app.user.User;
 import com.example.app.user.UserMapper;
@@ -13,31 +17,62 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class RegistrationService {
 
+  /** The welcome notification opens the notes, the first thing to try. */
+  private static final String WELCOME_LINK = "/notes";
+
   private final UserMapper users;
   private final PasswordEncoder passwordEncoder;
+  private final TermsService terms;
+  private final NotificationService notifications;
+  private final AuditLog audit;
 
-  RegistrationService(UserMapper users, PasswordEncoder passwordEncoder) {
+  RegistrationService(
+      UserMapper users,
+      PasswordEncoder passwordEncoder,
+      TermsService terms,
+      NotificationService notifications,
+      AuditLog audit) {
     this.users = users;
     this.passwordEncoder = passwordEncoder;
+    this.terms = terms;
+    this.notifications = notifications;
+    this.audit = audit;
   }
 
-  /** Creates the account; its email address starts unverified. */
+  /**
+   * Creates the account, which agreed to the current terms (the request is only valid with {@code
+   * acceptTerms}); its email address starts unverified.
+   */
   @Transactional
   User register(AuthDtos.RegisterRequest request) {
     String email = request.email().trim().toLowerCase(Locale.ROOT);
     if (users.existsByEmail(email)) {
       throw alreadyRegistered();
     }
+    User user;
     try {
-      return users.insert(
-          email,
-          request.displayName().trim(),
-          passwordEncoder.encode(request.password()),
-          Role.USER);
+      user =
+          users.insert(
+              email,
+              request.displayName().trim(),
+              passwordEncoder.encode(request.password()),
+              Role.USER);
     } catch (DuplicateKeyException e) {
       // Two sign-ups with the same email at once: the unique index decides.
       throw alreadyRegistered();
     }
+    terms.acceptCurrent(user.id());
+    audit
+        .event(AuditAction.ACCOUNT_CREATED)
+        .actor(user.id(), user.email())
+        .target("user", user.id())
+        .record();
+    notifications.notify(
+        user.id(),
+        "Welcome, " + user.displayName(),
+        "Your notifications appear here. Start by writing your first note.",
+        WELCOME_LINK);
+    return user;
   }
 
   private static ConflictException alreadyRegistered() {

@@ -6,6 +6,7 @@ import com.example.app.auth.RequirePermission;
 import com.example.app.common.ApiPaths;
 import com.example.app.common.PageQuery;
 import com.example.app.common.PageResponse;
+import com.example.app.ratelimit.RateLimit;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -79,6 +80,7 @@ public class AdminUserController {
       description =
           "Admins never set passwords; the user picks one through the link. 409 for a disabled"
               + " user or yourself, 429 when a link was sent a moment ago.")
+  @RateLimit("email")
   @PostMapping(ApiPaths.ADMIN_USER_PASSWORD_RESET)
   @RequirePermission(Permission.USER_WRITE)
   @ResponseStatus(HttpStatus.ACCEPTED)

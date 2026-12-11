@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.terms.TermsMapper">
+
+  <select id="findAcceptedAt" resultType="java.time.Instant">
+    SELECT accepted_at FROM terms_acceptances WHERE user_id = #{userId} AND version = #{version}
+  </select>
+
+  <insert id="insert">
+    INSERT INTO terms_acceptances (user_id, version, accepted_at)
+    VALUES (#{userId}, #{version}, #{now})
+    ON CONFLICT (user_id, version) DO NOTHING
+  </insert>
+
+</mapper>
