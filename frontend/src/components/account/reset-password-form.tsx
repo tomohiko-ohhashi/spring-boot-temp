@@ -5,12 +5,14 @@ import { useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/forms/password-input";
 import { ApiError } from "@/lib/api/problem";
 import { useConfirmPasswordReset } from "@/lib/queries";
 import { useLinkToken } from "@/lib/use-link-token";
+import { useHydrated } from "@/lib/use-hydrated";
 
 export function ResetPasswordForm() {
+  const hydrated = useHydrated();
   const token = useLinkToken();
   const reset = useConfirmPasswordReset();
   const [error, setError] = useState<ApiError | Error>();
@@ -63,10 +65,9 @@ export function ResetPasswordForm() {
         )}
         <Field data-invalid={!!passwordError}>
           <FieldLabel htmlFor="newPassword">New password</FieldLabel>
-          <Input
+          <PasswordInput
             id="newPassword"
             name="newPassword"
-            type="password"
             autoComplete="new-password"
             minLength={12}
             required
@@ -80,17 +81,16 @@ export function ResetPasswordForm() {
         </Field>
         <Field data-invalid={mismatch}>
           <FieldLabel htmlFor="confirmPassword">Repeat the new password</FieldLabel>
-          <Input
+          <PasswordInput
             id="confirmPassword"
             name="confirmPassword"
-            type="password"
             autoComplete="new-password"
             required
             aria-invalid={mismatch}
           />
           {mismatch && <FieldError>The passwords do not match.</FieldError>}
         </Field>
-        <Button type="submit" disabled={reset.isPending}>
+        <Button type="submit" disabled={!hydrated || reset.isPending}>
           {reset.isPending ? "Saving…" : "Set new password"}
         </Button>
       </FieldGroup>

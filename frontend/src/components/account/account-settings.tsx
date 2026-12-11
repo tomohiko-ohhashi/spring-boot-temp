@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/forms/password-input";
 import { ApiError } from "@/lib/api/problem";
 import {
   type User,
@@ -299,7 +300,17 @@ function TextField({
   return (
     <Field data-invalid={!!message}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input id={id} name={name} required aria-invalid={!!message} {...input} />
+      {input.type === "password" ? (
+        <PasswordInput
+          id={id}
+          name={name}
+          required
+          aria-invalid={!!message}
+          autoComplete={input.autoComplete}
+        />
+      ) : (
+        <Input id={id} name={name} required aria-invalid={!!message} {...input} />
+      )}
       {message ? (
         <FieldError>{message}</FieldError>
       ) : (

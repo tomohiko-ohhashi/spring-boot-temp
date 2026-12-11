@@ -6,24 +6,29 @@ import { backendUrl, frontendPort } from "./local-env.mjs";
 
 const require = createRequire(import.meta.url);
 const bin = (pkg, file) => join(dirname(require.resolve(`${pkg}/package.json`)), file);
+const openApiUrl = `${backendUrl}/v3/api-docs`;
+// Each command is a list of steps, run one after another.
 const commands = {
-  dev: [bin("next", "dist/bin/next"), "dev", "--port", frontendPort],
+  dev: [[bin("next", "dist/bin/next"), "dev", "--port", frontendPort]],
   "gen:api": [
-    bin("openapi-typescript", "bin/cli.js"),
-    `${backendUrl}/v3/api-docs`,
-    "-o",
-    "src/lib/api/schema.d.ts",
+    // Types for openapi-fetch.
+    [bin("openapi-typescript", "bin/cli.js"), openApiUrl, "-o", "src/lib/api/schema.d.ts"],
+    // Zod schemas for form validation (see openapi-ts.config.ts).
+    [bin("@hey-api/openapi-ts", "bin/run.js")],
   ],
 };
 
-const args = commands[process.argv[2]];
-if (!args) {
+const steps = commands[process.argv[2]];
+if (!steps) {
   console.error(`Usage: node scripts/run.mjs ${Object.keys(commands).join("|")}`);
   process.exit(1);
 }
 // src/proxy.ts forwards /api/* to BACKEND_URL.
-const child = spawn(process.execPath, args, {
-  stdio: "inherit",
-  env: { ...process.env, BACKEND_URL: backendUrl },
-});
-child.on("exit", (code, signal) => process.exit(signal ? 1 : (code ?? 0)));
+const env = { ...process.env, BACKEND_URL: backendUrl, OPENAPI_URL: openApiUrl };
+for (const args of steps) {
+  const code = await new Promise((resolve) => {
+    const child = spawn(process.execPath, args, { stdio: "inherit", env });
+    child.on("exit", (exit, signal) => resolve(signal ? 1 : (exit ?? 0)));
+  });
+  if (code !== 0) process.exit(code);
+}

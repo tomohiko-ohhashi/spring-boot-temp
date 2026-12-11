@@ -76,6 +76,11 @@ cp .env.example .env   # then uncomment / edit DB_PORT, CACHE_PORT, MAIL_PORT, B
 Docker Compose, `./gradlew bootRun`, `npm run dev`, `npm run gen:api` and `npm run e2e` all read
 it. Containers keep the usual ports inside, so nothing else changes.
 
+The dev server serves its scripts to `localhost` and `127.0.0.1` only (Chrome does not save
+passwords for `http://localhost`, so `http://127.0.0.1:3000` is handy). To open it from another
+device too, list its hostnames: `ALLOWED_DEV_ORIGINS=100.64.0.1,my-pc`. Without that the page loads
+but never becomes interactive.
+
 To open a SQL shell on the local database without caring about ports:
 `docker compose exec db psql -U app app`.
 
@@ -148,6 +153,15 @@ including 401/403 from Spring Security and Spring MVC's own 405/415. Branch on `
 Add a new type as a constant in `common/Problems.java`. The OpenAPI document declares the
 `Problem` schema as the `4XX`/`5XX` response of every operation, so the frontend gets it as a
 type; `ApiError.type` gives the name without the prefix.
+
+**Validation** rules are written once, as Bean Validation annotations on the request records
+(`@NotBlank`, `@Size`, `@Pattern`, `@Min` ...). The backend enforces them (`validation-failed`
+above). `npm run gen:api` also turns them, through the OpenAPI document, into Zod schemas
+(`frontend/src/lib/api/zod.gen.ts`), and every mutation checks its body with
+`validate(zXRequest, body)` before sending. A failure throws the same `validation-failed` problem
+locally, so forms show it like a server error without a round trip. Rules that need the database
+(an email already used) stay on the server only. Write `@Pattern` with `^...$`: Java matches the
+whole value, JavaScript searches inside it.
 
 **Lists** come in two shapes:
 
@@ -403,6 +417,8 @@ http://localhost:3000 を開き、`user@example.com` / `user-password`（サポ�
 PC でほかのアプリがポート（5432・6379・1025・8025・8080・3000）を使っているときは、`.env.example` を
 `.env` にコピーして `DB_PORT` `CACHE_PORT` `MAIL_PORT` `MAIL_UI_PORT` `BACKEND_PORT` `FRONTEND_PORT` を書きかえます（`.env` は git に入りません）。
 Docker Compose・`./gradlew bootRun`・`npm run dev` などがすべてこれを読みます。
+開発サーバーの画面が動く（JS が届く）のは `localhost` と `127.0.0.1` だけです（Chrome は `http://localhost` のパスワードを
+保存しないので `http://127.0.0.1:3000` が便利）。ほかの端末から開くときは `ALLOWED_DEV_ORIGINS=100.64.0.1,my-pc` のように足します。
 
 ### コードを変えたときの自動反映
 
@@ -495,6 +511,12 @@ Spring MVC の 405/415 も同じ形です。画面での分け方は `type` で�
 決めません。種類は上の英語の表のとおりで、新しく足すときは `common/Problems.java` に定数を足します。
 OpenAPI にはすべての操作の `4XX`/`5XX` として `Problem` の形が書かれ、フロントでは `ApiError.type` で
 `urn:problem-type:` を除いた名前が取れます。
+
+**入力チェック**のルールは、受け取る record の注釈（`@NotBlank` `@Size` `@Pattern` `@Min` など）にだけ書きます。
+バックエンドはそれで確かめ（上の `validation-failed`）、`npm run gen:api` が OpenAPI 経由で同じルールの Zod スキーマ
+（`frontend/src/lib/api/zod.gen.ts`）を作ります。フロントは送る前に `validate(zXRequest, body)` で確かめ、だめなら
+サーバーと同じ形のエラーをその場で出します（通信しない）。「そのメールはもう使われている」のように DB を見るものはサーバーだけです。
+`@Pattern` は `^...$` で書きます（Java は全体、JavaScript は一部が合えば通るため）。
 
 **一覧**は2つの形があります。
 

@@ -10,7 +10,7 @@ describe("NoteForm", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Add note" }));
 
-    expect(await screen.findByText("Title is required.")).toBeInTheDocument();
+    expect(await screen.findByText("Required.")).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 

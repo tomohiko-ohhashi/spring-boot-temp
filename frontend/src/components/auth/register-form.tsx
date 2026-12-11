@@ -6,11 +6,14 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/forms/password-input";
 import { ApiError } from "@/lib/api/problem";
 import { useRegister } from "@/lib/queries";
 import { offerToSavePassword } from "@/lib/save-password";
+import { useHydrated } from "@/lib/use-hydrated";
 
 export function RegisterForm() {
+  const hydrated = useHydrated();
   const router = useRouter();
   const register = useRegister();
   const [error, setError] = useState<ApiError | Error>();
@@ -55,18 +58,20 @@ export function RegisterForm() {
         </Field>
         <Field data-invalid={!!fieldError("password")}>
           <FieldLabel htmlFor="password">Password</FieldLabel>
-          <Input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
             autoComplete="new-password"
             minLength={12}
             required
           />
-          <FieldDescription>At least 12 characters.</FieldDescription>
-          <FieldError>{fieldError("password")}</FieldError>
+          {fieldError("password") ? (
+            <FieldError>{fieldError("password")}</FieldError>
+          ) : (
+            <FieldDescription>At least 12 characters.</FieldDescription>
+          )}
         </Field>
-        <Button type="submit" disabled={register.isPending}>
+        <Button type="submit" disabled={!hydrated || register.isPending}>
           {register.isPending ? "Creating account…" : "Create account"}
         </Button>
       </FieldGroup>

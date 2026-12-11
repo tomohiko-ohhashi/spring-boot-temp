@@ -7,7 +7,7 @@ test("sign up, write a note, edit it, delete it, log out", async ({ page }) => {
   await page.goto("/register");
   await page.getByLabel("Name").fill("E2E User");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
   await page.getByRole("button", { name: "Create account" }).click();
 
   await expect(page).toHaveURL(/\/notes$/);
@@ -39,11 +39,14 @@ test("protected pages redirect to login", async ({ page }) => {
 test("admin sees the user list; regular users do not see the Admin link", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill("admin@example.com");
-  await page.getByLabel("Password").fill("admin-password");
+  await page.getByLabel("Password", { exact: true }).fill("admin-password");
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
   await page.getByRole("link", { name: "Admin", exact: true }).click();
+  // Search, since earlier test runs may have pushed the demo user off the first page.
+  await page.getByLabel("Search email or name").fill("user@example.com");
+  await page.getByRole("button", { name: "Search" }).click();
   await expect(page.getByRole("cell", { name: "user@example.com" })).toBeVisible();
 });
 
@@ -52,7 +55,7 @@ test("the cart keeps what you add across reloads", async ({ page }) => {
   await page.goto("/register");
   await page.getByLabel("Name").fill("Shopper");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
@@ -76,7 +79,7 @@ test("confirm the email address, then reset a forgotten password", async ({ page
   await page.goto("/register");
   await page.getByLabel("Name").fill("Forgetful");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Confirm your email address")).toBeVisible();
 
@@ -104,7 +107,7 @@ test("confirm the email address, then reset a forgotten password", async ({ page
   await page.getByRole("link", { name: "Log in", exact: true }).click();
   await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("a-brand-new-password");
+  await page.getByLabel("Password", { exact: true }).fill("a-brand-new-password");
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/notes$/);
 });
@@ -120,7 +123,7 @@ test("change the name, password and email address, then delete the account", asy
   await page.goto("/register");
   await page.getByLabel("Name").fill("Before");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
@@ -149,14 +152,14 @@ test("change the name, password and email address, then delete the account", asy
   await expect(page.getByText("Your email address was changed")).toBeVisible();
   await page.getByRole("alert").getByRole("link", { name: "Log in" }).click();
   await page.getByLabel("Email").fill(newEmail);
-  await page.getByLabel("Password").fill("a-brand-new-password");
+  await page.getByLabel("Password", { exact: true }).fill("a-brand-new-password");
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
   await page.goto("/account");
   await page.getByRole("button", { name: "Delete account" }).click();
   const dialog = page.getByRole("alertdialog");
-  await dialog.getByLabel("Password").fill("a-brand-new-password");
+  await dialog.getByLabel("Password", { exact: true }).fill("a-brand-new-password");
   await dialog.getByRole("button", { name: "Delete for good" }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/notes");
@@ -168,7 +171,7 @@ test("log out another device from the account page", async ({ page, browser }) =
   await page.goto("/register");
   await page.getByLabel("Name").fill("Two Devices");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
@@ -177,7 +180,7 @@ test("log out another device from the account page", async ({ page, browser }) =
   const phone = await other.newPage();
   await phone.goto("/login");
   await phone.getByLabel("Email").fill(email);
-  await phone.getByLabel("Password").fill("correct-horse-battery");
+  await phone.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
   await phone.getByRole("button", { name: "Log in" }).click();
   await expect(phone).toHaveURL(/\/notes$/);
 
@@ -198,7 +201,7 @@ test("support can look at users; an admin can change roles", async ({ page }) =>
   await page.goto("/register");
   await page.getByLabel("Name").fill("Promoted");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/notes$/);
   await expect(page.getByRole("link", { name: "Admin", exact: true })).toBeHidden();
@@ -207,7 +210,7 @@ test("support can look at users; an admin can change roles", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
 
   await page.getByLabel("Email").fill("support@example.com");
-  await page.getByLabel("Password").fill("support-password");
+  await page.getByLabel("Password", { exact: true }).fill("support-password");
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/notes$/);
   await page.getByRole("link", { name: "Admin", exact: true }).click();
@@ -218,7 +221,7 @@ test("support can look at users; an admin can change roles", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
 
   await page.getByLabel("Email", { exact: true }).fill("admin@example.com");
-  await page.getByLabel("Password").fill("admin-password");
+  await page.getByLabel("Password", { exact: true }).fill("admin-password");
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/(notes|admin)$/);
   await page.goto("/admin");
@@ -231,7 +234,7 @@ test("an admin adds a product, then stops selling it", async ({ page }) => {
   const name = `Teapot ${sku}`;
   await page.goto("/login");
   await page.getByLabel("Email").fill("admin@example.com");
-  await page.getByLabel("Password").fill("admin-password");
+  await page.getByLabel("Password", { exact: true }).fill("admin-password");
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
@@ -277,13 +280,13 @@ test("an admin finds a user, emails a reset link and logs them out everywhere", 
   await userPage.goto("/register");
   await userPage.getByLabel("Name").fill("Findable");
   await userPage.getByLabel("Email").fill(email);
-  await userPage.getByLabel("Password").fill("correct-horse-battery");
+  await userPage.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
   await userPage.getByRole("button", { name: "Create account" }).click();
   await expect(userPage).toHaveURL(/\/notes$/);
 
   await page.goto("/login");
   await page.getByLabel("Email").fill("admin@example.com");
-  await page.getByLabel("Password").fill("admin-password");
+  await page.getByLabel("Password", { exact: true }).fill("admin-password");
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/notes$/);
   await page.goto("/admin");
@@ -302,4 +305,35 @@ test("an admin finds a user, emails a reset link and logs them out everywhere", 
   await userPage.reload();
   await expect(userPage).toHaveURL(/\/login/);
   await other.close();
+});
+
+test("forms check the backend's rules before sending", async ({ page }) => {
+  const register = page.waitForRequest("**/api/auth/register", { timeout: 2000 }).catch(() => null);
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Too Short");
+  await page.getByLabel("Email").fill("not-an-email");
+  await page.getByLabel("Password", { exact: true }).fill("short");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Enter a valid email address." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "At least 12 characters." }),
+  ).toBeVisible();
+  expect(await register).toBeNull();
+
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Hide password" }).click();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "password");
+});
+
+test("a failed login keeps what was typed", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill("user@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("wrong-password");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByText("Invalid email or password.")).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue("user@example.com");
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue("wrong-password");
 });
