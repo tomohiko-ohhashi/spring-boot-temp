@@ -479,3 +479,39 @@ test("registering needs the terms, and new terms are asked for once", async ({ p
   await page.goto("/terms");
   await expect(page.getByRole("heading", { name: "Terms of Service" })).toBeVisible();
 });
+
+test("the bell shows notifications, and admins can send a notice", async ({ page, browser }) => {
+  const email = `bell-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Bell User");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  await page.getByRole("link", { name: "Notifications, 1 unread" }).click();
+  await expect(page).toHaveURL(/\/notifications$/);
+  await page.getByRole("button", { name: /Welcome, Bell User/ }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+  await expect(page.getByRole("link", { name: "Notifications", exact: true })).toBeVisible();
+
+  const adminPage = await (await browser.newContext()).newPage();
+  await adminPage.goto("/login");
+  await adminPage.getByLabel("Email").fill("admin@example.com");
+  await adminPage.getByLabel("Password", { exact: true }).fill("admin-password");
+  await adminPage.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(adminPage).toHaveURL(/\/notes$/);
+  await adminPage.goto("/admin/notices");
+  const title = `Maintenance ${Date.now()}`;
+  await adminPage.getByLabel("Title").fill(title);
+  await adminPage.getByLabel("Message").fill("The shop is closed from 22:00.");
+  await adminPage.getByLabel("Link (optional)").fill("/shop");
+  await adminPage.getByRole("button", { name: "Send to everyone" }).click();
+  await expect(adminPage.getByText(/Sent to \d+ users\./)).toBeVisible();
+  await adminPage.context().close();
+
+  await page.goto("/notifications");
+  await page.getByRole("button", { name: new RegExp(title) }).click();
+  await expect(page).toHaveURL(/\/shop$/);
+});

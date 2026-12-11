@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.notification.NotificationMapper">
+
+  <select id="findPage" resultType="com.example.app.notification.Notification">
+    SELECT id, user_id, title, body, link, created_at, read_at
+    FROM notifications
+    WHERE user_id = #{userId}
+    <if test="afterCreatedAt != null">
+      AND (created_at, id) &lt; (#{afterCreatedAt}, #{afterId})
+    </if>
+    ORDER BY created_at DESC, id DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="countUnread" resultType="long">
+    SELECT count(*) FROM notifications WHERE user_id = #{userId} AND read_at IS NULL
+  </select>
+
+  <insert id="insert">
+    INSERT INTO notifications (user_id, title, body, link)
+    VALUES (#{userId}, #{title}, #{body}, #{link})
+  </insert>
+
+  <insert id="insertForAllUsers">
+    INSERT INTO notifications (user_id, title, body, link)
+    SELECT id, #{title}, #{body}, #{link} FROM users WHERE enabled
+  </insert>
+
+  <update id="markRead">
+    UPDATE notifications SET read_at = coalesce(read_at, #{now})
+    WHERE id = #{id} AND user_id = #{userId}
+  </update>
+
+  <update id="markAllRead">
+    UPDATE notifications SET read_at = #{now} WHERE user_id = #{userId} AND read_at IS NULL
+  </update>
+</mapper>

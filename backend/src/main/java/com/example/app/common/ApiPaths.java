@@ -53,6 +53,14 @@ public final class ApiPaths {
   public static final String ACCOUNT_PASSKEY = ACCOUNT_PASSKEYS + "/{id}";
 
   public static final String NOTES = API + "/notes";
+
+  /** The logged-in user's in-app notifications (the bell). */
+  public static final String NOTIFICATIONS = API + "/notifications";
+
+  public static final String NOTIFICATIONS_UNREAD_COUNT = NOTIFICATIONS + "/unread-count";
+  public static final String NOTIFICATION_READ = NOTIFICATIONS + "/{id}/read";
+  public static final String NOTIFICATIONS_READ_ALL = NOTIFICATIONS + "/read-all";
+
   public static final String PRODUCTS = API + "/products";
   public static final String CART = API + "/cart";
   public static final String ADMIN = API + "/admin";
@@ -66,6 +74,7 @@ public final class ApiPaths {
   public static final String ADMIN_ROLES = ADMIN + "/roles";
   public static final String ADMIN_PRODUCTS = ADMIN + "/products";
   public static final String ADMIN_PRODUCT = ADMIN_PRODUCTS + "/{id}";
+  public static final String ADMIN_NOTICES = ADMIN + "/notices";
 
   /** Health checks for the load balancer and container platforms. */
   public static final String HEALTH = "/actuator/health";

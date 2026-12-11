@@ -1,6 +1,7 @@
 package com.example.app.auth;
 
 import com.example.app.common.ConflictException;
+import com.example.app.notification.NotificationService;
 import com.example.app.terms.TermsService;
 import com.example.app.user.Role;
 import com.example.app.user.User;
@@ -14,14 +15,23 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class RegistrationService {
 
+  /** The welcome notification opens the notes, the first thing to try. */
+  private static final String WELCOME_LINK = "/notes";
+
   private final UserMapper users;
   private final PasswordEncoder passwordEncoder;
   private final TermsService terms;
+  private final NotificationService notifications;
 
-  RegistrationService(UserMapper users, PasswordEncoder passwordEncoder, TermsService terms) {
+  RegistrationService(
+      UserMapper users,
+      PasswordEncoder passwordEncoder,
+      TermsService terms,
+      NotificationService notifications) {
     this.users = users;
     this.passwordEncoder = passwordEncoder;
     this.terms = terms;
+    this.notifications = notifications;
   }
 
   /**
@@ -47,6 +57,11 @@ class RegistrationService {
       throw alreadyRegistered();
     }
     terms.acceptCurrent(user.id());
+    notifications.notify(
+        user.id(),
+        "Welcome, " + user.displayName(),
+        "Your notifications appear here. Start by writing your first note.",
+        WELCOME_LINK);
     return user;
   }
 

@@ -181,7 +181,7 @@ Code checks **permissions**, never role names. Each user has one role; the `role
 |---|---|
 | USER | (none: only their own data) |
 | SUPPORT | `USER_READ` |
-| ADMIN | `USER_READ`, `USER_WRITE`, `PRODUCT_WRITE` |
+| ADMIN | `USER_READ`, `USER_WRITE`, `PRODUCT_WRITE`, `NOTICE_SEND` |
 
 ```java
 @RequirePermission(Permission.USER_WRITE)
@@ -218,6 +218,22 @@ everyone's access at once.
 
 The Admin menu shows only the screens the user's permissions allow (`adminSections` in
 `frontend/src/lib/permissions.ts`); add a screen there and in `app/(app)/admin/`.
+
+### In-app notifications
+
+The bell in the header shows how many notifications are unread (checked every minute and when the
+tab gets focus); `/notifications` lists them newest first and opens each one's link.
+
+- Any feature tells a user something with `NotificationService.notify(userId, title, body, link)`.
+  It joins the caller's transaction, so the notice exists only if what it talks about was saved.
+  Registration sends a welcome; password, email, two-factor and passkey changes leave a notice next
+  to the email they already send.
+- Admins with `NOTICE_SEND` send one to every enabled user from `/admin/notices` (one row per
+  user, so read state is per user).
+- `link` is a path inside the app only (`/shop`, never `https://...` or `//...`), so a notice
+  cannot send users to another site.
+- Every query is scoped by the user; someone else's notification is a 404.
+- Old notifications are kept for now; delete read ones after a while once scheduled jobs exist.
 
 ### Adding a feature (the sample `notes` feature is the pattern)
 
@@ -592,10 +608,24 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
   DNS に入れる DKIM のレコードを `mail_dns_records` に出します。新しい SES は送り先が確認済みの
   アドレスだけ（サンドボックス）なので、公開前に本番利用を申請します
 
+### アプリ内のお知らせ
+
+画面右上のベルに、まだ読んでいないお知らせの数が出ます（1分ごとと、タブに戻ったときに確かめます）。
+`/notifications` に新しい順に並び、押すとそのお知らせのリンク先へ飛びます。
+
+- どの機能からでも `NotificationService.notify(userId, title, body, link)` で知らせられます。呼んだ側と
+  同じトランザクションに入るので、知らせる中身が保存されたときだけ残ります。登録したときの「ようこそ」と、
+  パスワード・メール・2段階認証・パスキーを変えたときのお知らせ（メールと一緒）が入っています
+- `NOTICE_SEND` を持つ管理者は `/admin/notices` から全員（止めていない人）に送れます。1人1行なので、
+  読んだかどうかは人ごとです
+- `link` はアプリの中のパス（`/shop` など）だけ。`https://...` や `//...` は断るので、外のサイトへは飛ばせません
+- どの問い合わせも本人のものに絞るので、ほかの人のお知らせは 404 です
+- 古いお知らせは今は消しません。定期ジョブを入れたら、読んだものを一定期間で消します
+
 ### ロールと権限
 
 コードで見るのは**権限**で、ロールの名前は見ません。ユーザーはロールを1つ持ち、ロールごとの権限は
-`roles` と `role_permissions` の表にあります（USER：なし、SUPPORT：`USER_READ`、ADMIN：`USER_READ` `USER_WRITE` `PRODUCT_WRITE`）。
+`roles` と `role_permissions` の表にあります（USER：なし、SUPPORT：`USER_READ`、ADMIN：`USER_READ` `USER_WRITE` `PRODUCT_WRITE` `NOTICE_SEND`）。
 API は `@RequirePermission(Permission.USER_WRITE)` のように守ります。
 
 - 権限を足す：`user/Permission.java` に定数 → マイグレーションで `role_permissions` に行を足す → API に `@RequirePermission`

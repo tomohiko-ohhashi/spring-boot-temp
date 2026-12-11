@@ -26,7 +26,7 @@ class AdminUserIntegrationTest {
   @Test
   void theCurrentUserKnowsTheirPermissions() {
     assertThat(admin().get(ApiPaths.AUTH_ME).json().get("permissions").toString())
-        .isEqualTo("[\"USER_READ\",\"USER_WRITE\",\"PRODUCT_WRITE\"]");
+        .isEqualTo("[\"USER_READ\",\"USER_WRITE\",\"PRODUCT_WRITE\",\"NOTICE_SEND\"]");
     ApiClient user = login("user@example.com", "user-password");
     assertThat(user.get(ApiPaths.AUTH_ME).json().get("permissions").size()).isZero();
   }

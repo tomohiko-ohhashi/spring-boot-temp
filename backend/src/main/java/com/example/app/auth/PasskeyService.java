@@ -8,6 +8,7 @@ import com.example.app.common.InvalidFieldException;
 import com.example.app.common.NotFoundException;
 import com.example.app.config.SecurityProperties;
 import com.example.app.mail.Mailer;
+import com.example.app.notification.NotificationService;
 import com.example.app.user.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -55,11 +56,15 @@ class PasskeyService {
 
   private static final String CREDENTIAL = "credential";
 
+  /** Where in-app security notices point: the page with these settings. */
+  private static final String ACCOUNT_PAGE = "/account";
+
   private final Webauthn4JRelyingPartyOperations relyingParty;
   private final PasskeyMapper passkeys;
   private final PasskeyJson json;
   private final CurrentPasswordCheck passwordCheck;
   private final Mailer mailer;
+  private final NotificationService notifications;
   private final PublicKeyCredentialCreationOptionsRepository creationOptions =
       new HttpSessionPublicKeyCredentialCreationOptionsRepository();
   private final PublicKeyCredentialRequestOptionsRepository requestOptions =
@@ -70,11 +75,13 @@ class PasskeyService {
       PasskeyJson json,
       CurrentPasswordCheck passwordCheck,
       Mailer mailer,
+      NotificationService notifications,
       SecurityProperties properties) {
     this.passkeys = passkeys;
     this.json = json;
     this.passwordCheck = passwordCheck;
     this.mailer = mailer;
+    this.notifications = notifications;
     this.relyingParty =
         new Webauthn4JRelyingPartyOperations(
             new PasskeyRepositories.UserEntities(passkeys),
@@ -214,6 +221,7 @@ class PasskeyService {
   }
 
   private void notify(User user, String subject, String what) {
+    notifications.notify(user.id(), subject, what, ACCOUNT_PAGE);
     mailer.send(
         user.email(),
         subject,

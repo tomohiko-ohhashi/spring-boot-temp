@@ -18,6 +18,7 @@
 | [public.passkey_users](public.passkey_users.md)                         | 2       | WebAuthn user handle of a user with passkeys                      | BASE TABLE |
 | [public.passkeys](public.passkeys.md)                                   | 14      | Passkeys (WebAuthn credentials) users log in with                 | BASE TABLE |
 | [public.terms_acceptances](public.terms_acceptances.md)                 | 3       | Agreements to the terms of service and privacy policy             | BASE TABLE |
+| [public.notifications](public.notifications.md)                         | 7       | In-app notifications, visible only to their user                  | BASE TABLE |
 
 ## Relations
 
@@ -34,6 +35,7 @@ erDiagram
 "public.passkey_users" |o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 "public.passkeys" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 "public.terms_acceptances" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+"public.notifications" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 
 "public.roles" {
   varchar_16_ name
@@ -140,6 +142,15 @@ erDiagram
   uuid user_id FK
   varchar_50_ version
   timestamp_with_time_zone accepted_at
+}
+"public.notifications" {
+  uuid id
+  uuid user_id FK
+  varchar_200_ title
+  text body
+  varchar_500_ link
+  timestamp_with_time_zone created_at
+  timestamp_with_time_zone read_at
 }
 ```
 

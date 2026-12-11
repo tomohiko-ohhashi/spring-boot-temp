@@ -4,13 +4,13 @@ import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, type ReactNode } from "react";
-import { LogOutIcon } from "lucide-react";
+import { BellIcon, LogOutIcon } from "lucide-react";
 import { VerifyEmailBanner } from "@/components/account/verify-email-banner";
 import { TermsDialog } from "@/components/legal/terms-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCurrentUser, useLogout } from "@/lib/queries";
+import { useCurrentUser, useLogout, useUnreadCount } from "@/lib/queries";
 import { adminSections } from "@/lib/permissions";
 import { roleLabel } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -60,6 +60,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <CurrentNavLink href="/account" area="/account" label={user.displayName} />
                 </Suspense>
                 {user.role !== "USER" && <Badge variant="secondary">{roleLabel(user.role)}</Badge>}
+                <NotificationBell />
                 <Button variant="ghost" size="sm" onClick={logOut}>
                   <LogOutIcon data-icon="inline-start" />
                   Log out
@@ -88,6 +89,27 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 type NavItem = { href: Route; area: string; label: string; show: boolean };
+
+/** Opens /notifications; the dot shows how many are unread. */
+function NotificationBell() {
+  const { data: unread = 0 } = useUnreadCount(true);
+  const label = unread > 0 ? `Notifications, ${unread} unread` : "Notifications";
+  return (
+    <Link
+      href="/notifications"
+      aria-label={label}
+      title={label}
+      className="relative rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+    >
+      <BellIcon className="size-4" />
+      {unread > 0 && (
+        <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-medium text-primary-foreground">
+          {unread > 99 ? "99+" : unread}
+        </span>
+      )}
+    </Link>
+  );
+}
 
 /** Sends a logged-out visitor to /login, remembering where they were. */
 function LoginRedirect({ loggedOut }: { loggedOut: boolean }) {

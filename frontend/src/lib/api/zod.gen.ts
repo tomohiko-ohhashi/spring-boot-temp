@@ -57,7 +57,8 @@ export const zUserResponse = z.object({
     permissions: z.array(z.enum([
         'USER_READ',
         'USER_WRITE',
-        'PRODUCT_WRITE'
+        'PRODUCT_WRITE',
+        'NOTICE_SEND'
     ])),
     emailVerified: z.boolean(),
     enabled: z.boolean(),
@@ -139,6 +140,16 @@ export const zProductRequest = z.object({
     active: z.boolean().optional()
 });
 
+export const zNoticeRequest = z.object({
+    title: z.string().min(1).max(200),
+    body: z.string().min(0).max(2000),
+    link: z.string().min(0).max(500).regex(/^\/(?![\/\\]).*/).optional()
+});
+
+export const zNoticeResponse = z.object({
+    recipients: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
 export const zAcceptTermsRequest = z.object({
     version: z.string().min(1).max(50)
 });
@@ -193,6 +204,24 @@ export const zProductResponse = z.object({
     price: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
 
+export const zNotificationResponse = z.object({
+    id: z.uuid(),
+    title: z.string(),
+    body: z.string(),
+    link: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+    readAt: z.iso.datetime().nullable()
+});
+
+export const zCursorPageNotificationResponse = z.object({
+    items: z.array(zNotificationResponse),
+    nextCursor: z.string().nullable()
+});
+
+export const zUnreadCountResponse = z.object({
+    count: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' })
+});
+
 export const zCursorPageNoteResponse = z.object({
     items: z.array(zNoteResponse),
     nextCursor: z.string().nullable()
@@ -236,7 +265,8 @@ export const zRoleResponse = z.object({
     permissions: z.array(z.enum([
         'USER_READ',
         'USER_WRITE',
-        'PRODUCT_WRITE'
+        'PRODUCT_WRITE',
+        'NOTICE_SEND'
     ]))
 });
 
@@ -358,6 +388,20 @@ export const zChangePasswordBody = zChangePasswordRequest;
  */
 export const zChangePasswordResponse = z.void();
 
+export const zMarkNotificationReadPath = z.object({
+    id: z.uuid()
+});
+
+/**
+ * No Content
+ */
+export const zMarkNotificationReadResponse = z.void();
+
+/**
+ * No Content
+ */
+export const zMarkAllNotificationsReadResponse = z.void();
+
 export const zListQuery = z.object({
     cursor: z.string().min(0).max(200).nullish(),
     size: z.int().gte(1).lte(100).nullish()
@@ -449,6 +493,13 @@ export const zCreate1Body = zProductRequest;
  */
 export const zCreate1Response = zProductAdminResponse;
 
+export const zSendNoticeBody = zNoticeRequest;
+
+/**
+ * OK
+ */
+export const zSendNoticeResponse = zNoticeResponse;
+
 /**
  * OK
  */
@@ -528,6 +579,21 @@ export const zDeleteAccountResponse = z.void();
  * OK
  */
 export const zList3Response = z.array(zProductResponse);
+
+export const zListNotificationsQuery = z.object({
+    cursor: z.string().min(0).max(200).nullish(),
+    size: z.int().gte(1).lte(100).nullish()
+});
+
+/**
+ * OK
+ */
+export const zListNotificationsResponse = zCursorPageNotificationResponse;
+
+/**
+ * OK
+ */
+export const zUnreadNotificationCountResponse = zUnreadCountResponse;
 
 /**
  * OK

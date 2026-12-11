@@ -14,5 +14,7 @@ public enum Permission {
   /** Change a user's role and enable or disable them. */
   USER_WRITE,
   /** Maintain the product catalog: see every product, add, edit, stop selling. */
-  PRODUCT_WRITE
+  PRODUCT_WRITE,
+  /** Send a notice to every user (it appears under their bell). */
+  NOTICE_SEND
 }

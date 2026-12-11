@@ -20,6 +20,7 @@ export type Product = components["schemas"]["ProductResponse"];
 export type Cart = components["schemas"]["CartResponse"];
 export type AdminProduct = components["schemas"]["ProductAdminResponse"];
 export type ProductInput = components["schemas"]["ProductRequest"];
+export type AppNotification = components["schemas"]["NotificationResponse"];
 
 export const queryKeys = {
   me: ["me"] as const,
@@ -34,6 +35,8 @@ export const queryKeys = {
   mfa: ["account", "mfa"] as const,
   passkeys: ["account", "passkeys"] as const,
   terms: ["account", "terms"] as const,
+  notifications: ["notifications"] as const,
+  unreadCount: ["notifications", "unread-count"] as const,
 };
 
 /** The logged-in user. Resolves to null (not an error) when nobody is logged in. */
@@ -594,5 +597,61 @@ export function useAcceptTerms() {
     mutationFn: async (version: string) =>
       unwrap(await api.POST("/api/account/terms", { body: { version } })),
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.terms }),
+  });
+}
+
+/** Unread notifications for the bell; checked every minute and when the tab gets focus. */
+export function useUnreadCount(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.unreadCount,
+    queryFn: async () => unwrap(await api.GET("/api/notifications/unread-count")).count,
+    enabled,
+    refetchInterval: 60_000,
+  });
+}
+
+/** The user's notifications, newest first, one cursor page at a time ("Load more"). */
+export function useNotifications() {
+  return useInfiniteQuery({
+    queryKey: queryKeys.notifications,
+    queryFn: async ({ pageParam }) =>
+      unwrap(
+        await api.GET("/api/notifications", {
+          params: { query: { size: 20, ...(pageParam ? { cursor: pageParam } : {}) } },
+        }),
+      ),
+    initialPageParam: "",
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+export function useMarkNotificationRead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.POST("/api/notifications/{id}/read", { params: { path: { id } } })),
+    // Also refreshes the bell (its key starts with "notifications").
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
+  });
+}
+
+export function useMarkAllNotificationsRead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await api.POST("/api/notifications/read-all")),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
+  });
+}
+
+/** Admin: sends a notice to every user. Resolves to how many got it. */
+export function useSendNotice() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { title: string; body: string; link?: string }) => {
+      validate(v.zNoticeRequest, body);
+      return unwrap(await api.POST("/api/admin/notices", { body })).recipients;
+    },
+    // The sender is a user too.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
   });
 }

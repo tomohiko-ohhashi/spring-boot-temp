@@ -8,6 +8,7 @@ import com.example.app.common.NotFoundException;
 import com.example.app.common.TooManyRequestsException;
 import com.example.app.config.SecurityProperties;
 import com.example.app.mail.Mailer;
+import com.example.app.notification.NotificationService;
 import com.example.app.user.Role;
 import com.example.app.user.User;
 import com.example.app.user.UserDeletedEvent;
@@ -37,9 +38,13 @@ class AccountService {
   /** Frontend page where a user asks for a password reset link. */
   private static final String FORGOT_PASSWORD_PATH = "/forgot-password";
 
+  /** Where in-app security notices point: the page with these settings. */
+  private static final String ACCOUNT_PAGE = "/account";
+
   private final UserMapper users;
   private final EmailTokens tokens;
   private final Mailer mailer;
+  private final NotificationService notifications;
   private final PasswordEncoder passwordEncoder;
   private final CurrentPasswordCheck passwordCheck;
   private final LoginThrottle loginThrottle;
@@ -52,6 +57,7 @@ class AccountService {
       UserMapper users,
       EmailTokens tokens,
       Mailer mailer,
+      NotificationService notifications,
       PasswordEncoder passwordEncoder,
       CurrentPasswordCheck passwordCheck,
       LoginThrottle loginThrottle,
@@ -62,6 +68,7 @@ class AccountService {
     this.users = users;
     this.tokens = tokens;
     this.mailer = mailer;
+    this.notifications = notifications;
     this.passwordEncoder = passwordEncoder;
     this.passwordCheck = passwordCheck;
     this.loginThrottle = loginThrottle;
@@ -92,6 +99,11 @@ class AccountService {
     User user = passwordCheck.check(userId, request.currentPassword(), clientIp);
     users.changePassword(userId, passwordEncoder.encode(request.newPassword()), clock.instant());
     deviceSessions.endAllExcept(user.email(), currentSessionId);
+    notifications.notify(
+        userId,
+        "Your password was changed",
+        "Every other device was logged out. If this was not you, reset your password right away.",
+        ACCOUNT_PAGE);
     mailer.send(
         user.email(),
         "Your password was changed",
@@ -166,6 +178,11 @@ class AccountService {
     }
     deviceSessions.endAllExcept(user.email(), null);
     loginThrottle.clearEmail(user.email());
+    notifications.notify(
+        user.id(),
+        "Your email address was changed",
+        "Your account now uses " + newEmail + ", and every device was logged out.",
+        ACCOUNT_PAGE);
     mailer.send(
         user.email(),
         "Your email address was changed",
