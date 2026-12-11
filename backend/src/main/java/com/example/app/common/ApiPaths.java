@@ -61,6 +61,12 @@ public final class ApiPaths {
   public static final String NOTIFICATION_READ = NOTIFICATIONS + "/{id}/read";
   public static final String NOTIFICATIONS_READ_ALL = NOTIFICATIONS + "/read-all";
 
+  /**
+   * The GraphQL study sample (see the graphql package). Also set as spring.graphql.http.path in
+   * application.yaml, which cannot read this constant.
+   */
+  public static final String GRAPHQL = API + "/graphql";
+
   public static final String PRODUCTS = API + "/products";
   public static final String CART = API + "/cart";
   public static final String ADMIN = API + "/admin";

@@ -38,6 +38,8 @@ test("protected pages redirect to login", async ({ page }) => {
   await expect(page).toHaveURL(/\/login\?next=%2Fnotes/);
   await page.goto("/notifications");
   await expect(page).toHaveURL(/\/login\?next=%2Fnotifications/);
+  await page.goto("/graphql");
+  await expect(page).toHaveURL(/\/login\?next=%2Fgraphql/);
 });
 
 test("admin sees the user list; regular users do not see the Admin link", async ({ page }) => {
@@ -549,4 +551,33 @@ test("the shop searches through the URL; themes; unknown pages get the ghost", a
   await expect(page.getByRole("heading", { name: "This page went for a walk" })).toBeVisible();
   await page.getByRole("button", { name: "Poke the ghost" }).click();
   await expect(page.getByText("Boo! (Sorry. Reflex.)")).toBeVisible();
+});
+
+test("the GraphQL sample reads several things in one request and shows errors", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("user@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("user-password");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  await page.getByRole("link", { name: "GraphQL", exact: true }).click();
+  await expect(page).toHaveURL(/\/graphql$/);
+  const response = page.getByLabel("Response", { exact: true });
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(response).toContainText('"displayName": "Demo User"');
+  await expect(response).toContainText('"cart"');
+  await expect(page.getByText(/^1 request · \d+ ms$/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Search products" }).click();
+  await page.getByLabel("Variables (JSON)").fill('{ "q": "mug" }');
+  await page.getByLabel("Query").press("Control+Enter");
+  await expect(response).toContainText('"name": "Coffee mug"');
+  await expect(response).not.toContainText("Tote bag");
+
+  await page.getByRole("button", { name: "A validation error" }).click();
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(response).toContainText('"classification": "BAD_REQUEST"');
+  await expect(page.getByText(/1 error \(still 200\)/)).toBeVisible();
 });

@@ -35,6 +35,14 @@ spring:
     # starts it from compose.yaml.
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}
+  graphql:
+    # The GraphQL study sample (com.example.app.graphql). Under /api like the REST API, so the
+    # load balancer and the Next.js proxy route it to the backend. Same as ApiPaths.GRAPHQL.
+    http:
+      path: /api/graphql
+    schema:
+      printer:
+        enabled: true # GET /api/graphql/schema shows the schema (off in production)
   session:
     timeout: 8h
     jdbc:

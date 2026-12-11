@@ -40,6 +40,14 @@ spring:
   docker:
     compose:
       enabled: false
+  graphql:
+    # Do not hand out the schema in production: neither to introspection queries nor at
+    # /api/graphql/schema. The frontend knows its queries already.
+    schema:
+      introspection:
+        enabled: false
+      printer:
+        enabled: false
 
 app:
   security:

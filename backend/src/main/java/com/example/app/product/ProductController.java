@@ -24,7 +24,7 @@ public class ProductController {
 
   public record ProductResponse(UUID id, String sku, String name, int price) {
 
-    static ProductResponse from(Product product) {
+    public static ProductResponse from(Product product) {
       return new ProductResponse(product.id(), product.sku(), product.name(), product.price());
     }
   }

@@ -20,6 +20,7 @@ Terraform for AWS. Clone it and start building features on day one.
 | Short-lived data (carts) | Valkey (Redis-compatible) via Spring Data Redis | 9.1 |
 | Email | Spring Mail over SMTP (Amazon SES on AWS, Mailpit locally) | Mailpit 1.35 |
 | API docs | springdoc-openapi (OpenAPI 3.1, Swagger UI) | 3.2.1 |
+| GraphQL (study sample only) | Spring for GraphQL / graphql-java | 2.1.0 / 26.1 |
 | Frontend | Next.js (App Router, Cache Components, React Compiler) / React | 16.5.1 / 19.3 |
 | UI | shadcn/ui (Base UI) + Tailwind CSS | 4.3 |
 | Data fetching | TanStack Query + openapi-fetch (types generated from the backend) | |
@@ -250,6 +251,33 @@ Each common page shape has one working example to copy:
 | 404 | `app/not-found.tsx` | A ghost that floats (still for users who ask for less motion) and talks when poked |
 | Dark mode | header and home page | `ThemeToggle` cycles light, dark, system; next-themes sets the `dark` class before the page paints |
 
+### GraphQL sample (for learning)
+
+The app talks REST. Next to it, `POST /api/graphql` serves a small GraphQL schema over the same
+data, to see how the two compare. Open **GraphQL** in the header: pick an example, run it, and
+read what REST would need for the same thing.
+
+```graphql
+{ me { displayName notes(first: 3) { nodes { title } } cart { total lines { product { name } } } } }
+```
+
+| What | Where |
+|---|---|
+| Schema | `backend/src/main/resources/graphql/schema.graphqls`; locally also at `/api/graphql/schema` |
+| Resolvers | `graphql/GraphQlController.java`: `@QueryMapping`, `@SchemaMapping` (a field runs only when asked for), `@MutationMapping` |
+| N+1 | `CartLine.product` uses `@BatchMapping`: one `WHERE id IN (...)` for all lines, not one query per line |
+| Validation | `createNote` takes `NoteDtos.CreateNoteRequest`, so the rules are the same as `POST /api/notes` |
+| Errors | Still HTTP 200, with `errors[].extensions.classification` (`BAD_REQUEST`, `NOT_FOUND`); other failures say only `INTERNAL_ERROR` (`GraphQlConfig`) |
+| Limits | Queries deeper than 8 levels or with more than 200 fields are rejected before they run. Production turns off introspection and `/api/graphql/schema` |
+| Security | Same as REST: session cookie and CSRF header (`lib/graphql.ts` adds it), and every resolver goes through the REST services |
+| Frontend | `components/graphql/` (the playground) and `lib/graphql.ts` (a 20-line `fetch` client) |
+
+When to reach for it: several clients (web, mobile, partners) that each want a different shape,
+or screens that show deep, connected data. For one Next.js frontend with generated OpenAPI types,
+REST stays simpler: HTTP caching works, and errors are status codes. Not needed? Delete the
+`graphql` packages (backend and frontend), `schema.graphqls`, the `spring.graphql` settings, the
+`GraphQL` nav line and the dependency.
+
 ### Adding a feature (the sample `notes` feature is the pattern)
 
 1. **Migration**: add `backend/src/main/resources/db/migration/V7__create_xxx.sql` with
@@ -270,6 +298,7 @@ backend/                 Spring Boot (Gradle Kotlin DSL)
   src/main/java/.../note   sample feature (CRUD, cursor paging, optimistic locking)
   src/main/java/.../product, .../cart   products in PostgreSQL, carts in Valkey with a TTL
   src/main/java/.../user   users + admin API
+  src/main/java/.../graphql   GraphQL study sample (schema in resources/graphql)
   src/main/resources/db/migration   Flyway SQL (schema)
   src/main/resources/db/seed        demo users and products (local only)
   src/main/resources/mapper         MyBatis XML
@@ -679,6 +708,23 @@ Admin のメニューは権限で見られる画面だけ出します（`fronten
 | エラー | `(app)/error.tsx`・`global-error.tsx` | 「Try again」で描き直します（`retry()`）。ヘッダーは残ります |
 | 404 | `app/not-found.tsx` | ふわふわ浮くおばけ（動きを減らす設定の人には止まって見えます）。つつくとしゃべります |
 | ダークモード | ヘッダーとトップページ | `ThemeToggle` でライト → ダーク → OS に合わせる、の順に切りかえ。next-themes が描く前に `dark` クラスをつけるので、ちらつきません |
+
+### GraphQL のサンプル（勉強用）
+
+アプリ本体は REST です。その横で、同じデータを読む小さな GraphQL を `POST /api/graphql` に置いています。ヘッダーの **GraphQL** を開いて、例を選んで実行すると、同じことを REST でやると何が要るかも出ます。
+
+| 何 | どこ |
+|---|---|
+| スキーマ | `backend/src/main/resources/graphql/schema.graphqls`。手元では `/api/graphql/schema` でも見られます |
+| リゾルバー | `graphql/GraphQlController.java`。`@QueryMapping`・`@SchemaMapping`（聞かれた項目だけ動く）・`@MutationMapping` |
+| N+1 | `CartLine.product` は `@BatchMapping`。行ごとに1回ではなく、`WHERE id IN (...)` の1回で読みます |
+| 入力チェック | `createNote` は `NoteDtos.CreateNoteRequest` を受けるので、`POST /api/notes` と同じルールです |
+| エラー | HTTP は 200 のまま、`errors[].extensions.classification`（`BAD_REQUEST`・`NOT_FOUND`）で分かります。それ以外は `INTERNAL_ERROR` だけ（`GraphQlConfig`） |
+| 制限 | 8段より深い、または200項目より多い問い合わせは、動かす前に断ります。本番ではスキーマを見せません（introspection と `/api/graphql/schema` を止める） |
+| 守り | REST と同じ。セッションの Cookie と CSRF のヘッダー（`lib/graphql.ts` がつける）。中身は REST と同じサービスを通ります |
+| フロント | `components/graphql/`（試す画面）と `lib/graphql.ts`（20行ほどの `fetch`） |
+
+向いているのは、使う側（Web・スマホ・取引先）がいくつもあって欲しい形がちがうときや、つながったデータを深く出す画面が多いときです。自分の Next.js だけで OpenAPI から型を作れるなら、REST のほうが素直です（HTTP のキャッシュが効き、エラーは状態コード）。要らなければ、`graphql` パッケージ（バックエンドとフロント）・`schema.graphqls`・`spring.graphql` の設定・ナビの `GraphQL` の行・依存を消してください。
 
 ### ER 図と表の説明
 

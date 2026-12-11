@@ -1,0 +1,69 @@
+# GraphQL study sample. The app itself uses the REST API (see /swagger-ui.html); this schema reads
+# the same data through one endpoint, POST /api/graphql, so the two can be compared.
+# The resolvers are in com.example.app.graphql.GraphQlController.
+
+type Query {
+  "The logged-in user."
+  me: User!
+  "Products on sale, by name. `query` matches the SKU or the name."
+  products(query: String): [Product!]!
+}
+
+type Mutation {
+  "Same rules as POST /api/notes: title 1-200 characters, body up to 20,000."
+  createNote(input: CreateNoteInput!): Note!
+}
+
+type User {
+  id: ID!
+  email: String!
+  displayName: String!
+  "Most recently updated first. For the next page, pass the previous page's `endCursor` as `after`."
+  notes(first: Int = 20, after: String): NoteConnection!
+  cart: Cart!
+}
+
+type NoteConnection {
+  nodes: [Note!]!
+  "Where this page ended; null on the last page."
+  endCursor: String
+  hasNextPage: Boolean!
+}
+
+type Note {
+  id: ID!
+  title: String!
+  body: String!
+  "ISO-8601, UTC."
+  createdAt: String!
+  "ISO-8601, UTC."
+  updatedAt: String!
+  "Optimistic-locking version, as in the REST API."
+  version: Int!
+}
+
+type Cart {
+  lines: [CartLine!]!
+  itemCount: Int!
+  "In the smallest currency unit, like every price."
+  total: Int!
+}
+
+type CartLine {
+  "Loaded for all lines with one query (@BatchMapping), not one query per line."
+  product: Product!
+  quantity: Int!
+  subtotal: Int!
+}
+
+type Product {
+  id: ID!
+  sku: String!
+  name: String!
+  price: Int!
+}
+
+input CreateNoteInput {
+  title: String!
+  body: String!
+}

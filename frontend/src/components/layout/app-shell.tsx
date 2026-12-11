@@ -34,6 +34,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const nav: NavItem[] = [
     { href: "/notes", area: "/notes", label: "Notes", show: true },
     { href: "/shop", area: "/shop", label: "Shop", show: true },
+    // The GraphQL study sample; remove this line and src/app/(app)/graphql if you do not need it.
+    { href: "/graphql", area: "/graphql", label: "GraphQL", show: true },
     // Opens the first admin screen the user may see.
     { href: admin[0]?.href ?? "/admin", area: "/admin", label: "Admin", show: admin.length > 0 },
   ];

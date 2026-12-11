@@ -35,6 +35,7 @@ export const config = {
     "/notes/:path*",
     "/shop/:path*",
     "/notifications/:path*",
+    "/graphql/:path*",
     "/account/:path*",
     "/admin/:path*",
   ],
