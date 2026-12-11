@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
  * be used to find out who is registered.
  */
 @Service
-class PasswordResetService {
+public class PasswordResetService {
 
   /** Frontend page that reads the token from the link. */
   static final String LINK_PATH = "/reset-password";
@@ -53,34 +53,43 @@ class PasswordResetService {
 
   /** Emails a reset link if the address belongs to an enabled account. Otherwise does nothing. */
   void requestLink(String email) {
-    users
-        .findByEmail(email.trim())
-        .filter(User::enabled)
-        .ifPresent(user ->
-            tokens
-                .issue(
-                    user.id(),
-                    EmailTokenPurpose.RESET_PASSWORD,
-                    properties.passwordResetTtl(),
-                    properties.emailResendCooldown())
-                .ifPresent(token ->
-                    mailer.send(
-                        user.email(),
-                        "Reset your password",
-                        """
-                        Hello %s,
+    users.findByEmail(email.trim()).filter(User::enabled).ifPresent(this::sendLink);
+  }
 
-                        Open this link to choose a new password:
+  /**
+   * Emails the user a reset link, also when an admin asks for it on their behalf. The admin never
+   * sees or chooses the password.
+   *
+   * @return false when a link was sent too recently (the cooldown), so nothing was sent
+   */
+  public boolean sendLink(User user) {
+    return tokens
+        .issue(
+            user.id(),
+            EmailTokenPurpose.RESET_PASSWORD,
+            properties.passwordResetTtl(),
+            properties.emailResendCooldown())
+        .map(token -> {
+          mailer.send(
+              user.email(),
+              "Reset your password",
+              """
+              Hello %s,
 
-                        %s
+              Open this link to choose a new password:
 
-                        The link works once and expires in %s. If you did not ask for this, you \
-                        can ignore this email: your password stays the same.
-                        """
-                            .formatted(
-                                user.displayName(),
-                                mailer.link(LINK_PATH, token),
-                                Durations.describe(properties.passwordResetTtl())))));
+              %s
+
+              The link works once and expires in %s. If you did not ask for this, you \
+              can ignore this email: your password stays the same.
+              """
+                  .formatted(
+                      user.displayName(),
+                      mailer.link(LINK_PATH, token),
+                      Durations.describe(properties.passwordResetTtl())));
+          return true;
+        })
+        .orElse(false);
   }
 
   /**

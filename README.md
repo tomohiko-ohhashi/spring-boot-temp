@@ -182,8 +182,10 @@ login and kept in the session; changing a user's role or disabling them logs the
 so they never keep old permissions. `GET /api/auth/me` returns `permissions`, and the frontend's
 `can(user, "USER_WRITE")` hides what would fail (the backend still checks every call).
 
-The admin screen (`/admin`) lists users, changes roles, disables and enables users, and shows the
-roles. Nobody can change their own role or disable themselves, and the last admin cannot be
+The admin screen (`/admin`) searches users (email or name, role, status), changes roles, disables
+and enables users, and shows the roles. A user's page (`/admin/users/{id}`) shows their last login
+and logged-in devices, logs them out everywhere, and emails them a password reset link. Admins never
+set or see passwords: the user picks a new one through the link, so nobody else ever knows it. Nobody can change their own role or disable themselves, and the last admin cannot be
 demoted or disabled. Roles are edited in migrations, not on screen: a mistake there would change
 everyone's access at once.
 
@@ -456,7 +458,9 @@ API は `@RequirePermission(Permission.USER_WRITE)` のように守ります。
 - 権限を足す：`user/Permission.java` に定数 → マイグレーションで `role_permissions` に行を足す → API に `@RequirePermission`
 - 権限はログインのときに読んでセッションに持ちます。ロールを変えたり止めたりしたユーザーは全端末でログアウトするので、古い権限が残りません
 - フロントは `GET /api/auth/me` の `permissions` を見て、`can(user, "USER_WRITE")` でできないボタンを隠します（API でも必ず確かめます）
-- 管理画面（`/admin`）でユーザー一覧・ロールの変更・止める／戻す・ロールの一覧ができます。自分自身は変えられず、最後の管理者は外せません。
+- 管理画面（`/admin`）でユーザーを探す（メールか名前・ロール・状態）・ロールの変更・止める／戻す・ロールの一覧ができます。
+  ユーザーの画面（`/admin/users/{id}`）では最後のログインとログイン中の端末を見て、全端末からログアウトさせたり、
+  パスワード再設定のメールを送ったりできます。管理者がパスワードを決めたり見たりはできません（本人がリンクから決めるので、ほかの人は知りません）。自分自身は変えられず、最後の管理者は外せません。
   ロールの中身は画面ではなくマイグレーションで変えます（まちがえると全員の権限が一度に変わるので）
 
 ### マスタの管理画面（商品）

@@ -1,5 +1,6 @@
 package com.example.app.user;
 
+import com.example.app.auth.AccountDtos.SessionResponse;
 import com.example.app.auth.AppUserPrincipal;
 import com.example.app.auth.RequirePermission;
 import com.example.app.common.ApiPaths;
@@ -14,12 +15,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** User management. Each endpoint names the permission it needs. */
@@ -27,25 +31,58 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "admin")
 public class AdminUserController {
 
-  private final UserMapper users;
   private final RolePermissions rolePermissions;
   private final AdminUserService adminUsers;
 
-  AdminUserController(
-      UserMapper users, RolePermissions rolePermissions, AdminUserService adminUsers) {
-    this.users = users;
+  AdminUserController(RolePermissions rolePermissions, AdminUserService adminUsers) {
     this.rolePermissions = rolePermissions;
     this.adminUsers = adminUsers;
   }
 
-  @Operation(summary = "All users, newest first")
+  @Operation(summary = "Users, newest first; q matches email or name, role and enabled filter")
   @GetMapping(ApiPaths.ADMIN_USERS)
   @RequirePermission(Permission.USER_READ)
-  @Transactional(readOnly = true)
-  public PageResponse<UserResponse> list(@ParameterObject @Valid PageQuery page) {
+  public PageResponse<UserResponse> list(
+      @ParameterObject @Valid PageQuery page, @ParameterObject @Valid UserSearch search) {
     Map<Role, Set<Permission>> grants = rolePermissions.all();
-    return PageResponse.of(users.findPage(page.pageSize(), page.offset()), page, users.count())
+    return PageResponse.of(
+            adminUsers.search(search, page.pageSize(), page.offset()),
+            page,
+            adminUsers.count(search))
         .map(user -> UserResponse.from(user, grants.get(user.role())));
+  }
+
+  @Operation(summary = "One user with their logged-in devices")
+  @GetMapping(ApiPaths.ADMIN_USER)
+  @RequirePermission(Permission.USER_READ)
+  public UserDetailResponse get(@PathVariable UUID id) {
+    User user = adminUsers.get(id);
+    return new UserDetailResponse(
+        UserResponse.from(user, rolePermissions.of(user.role())), adminUsers.sessions(user));
+  }
+
+  @Operation(
+      summary = "Log a user out everywhere",
+      description = "For a lost device or a suspected break-in. Not yourself.")
+  @DeleteMapping(ApiPaths.ADMIN_USER_SESSIONS)
+  @RequirePermission(Permission.USER_WRITE)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void endSessions(
+      @AuthenticationPrincipal AppUserPrincipal principal, @PathVariable UUID id) {
+    adminUsers.endSessions(principal.id(), id);
+  }
+
+  @Operation(
+      summary = "Email a user a password reset link",
+      description =
+          "Admins never set passwords; the user picks one through the link. 409 for a disabled"
+              + " user or yourself, 429 when a link was sent a moment ago.")
+  @PostMapping(ApiPaths.ADMIN_USER_PASSWORD_RESET)
+  @RequirePermission(Permission.USER_WRITE)
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  public void sendPasswordReset(
+      @AuthenticationPrincipal AppUserPrincipal principal, @PathVariable UUID id) {
+    adminUsers.sendPasswordReset(principal.id(), id);
   }
 
   @Operation(summary = "Every role and what it may do")
@@ -88,4 +125,11 @@ public class AdminUserController {
   public record ChangeRoleRequest(@NotNull Role role) {}
 
   public record SetEnabledRequest(boolean enabled) {}
+
+  /**
+   * A user as admins see them.
+   *
+   * @param sessions logged-in devices, most recently active first
+   */
+  public record UserDetailResponse(UserResponse user, List<SessionResponse> sessions) {}
 }

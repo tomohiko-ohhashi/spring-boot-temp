@@ -13,6 +13,7 @@ public record User(
     Role role,
     boolean enabled,
     @Nullable Instant emailVerifiedAt,
+    @Nullable Instant lastLoginAt,
     Instant createdAt,
     Instant updatedAt,
     long version) {}

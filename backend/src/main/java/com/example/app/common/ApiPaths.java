@@ -40,8 +40,11 @@ public final class ApiPaths {
   public static final String CART = API + "/cart";
   public static final String ADMIN = API + "/admin";
   public static final String ADMIN_USERS = ADMIN + "/users";
-  public static final String ADMIN_USER_ROLE = ADMIN_USERS + "/{id}/role";
-  public static final String ADMIN_USER_ENABLED = ADMIN_USERS + "/{id}/enabled";
+  public static final String ADMIN_USER = ADMIN_USERS + "/{id}";
+  public static final String ADMIN_USER_ROLE = ADMIN_USER + "/role";
+  public static final String ADMIN_USER_ENABLED = ADMIN_USER + "/enabled";
+  public static final String ADMIN_USER_SESSIONS = ADMIN_USER + "/sessions";
+  public static final String ADMIN_USER_PASSWORD_RESET = ADMIN_USER + "/password-reset";
   public static final String ADMIN_ROLES = ADMIN + "/roles";
   public static final String ADMIN_PRODUCTS = ADMIN + "/products";
   public static final String ADMIN_PRODUCT = ADMIN_PRODUCTS + "/{id}";

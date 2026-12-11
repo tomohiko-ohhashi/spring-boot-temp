@@ -34,6 +34,7 @@ CREATE TABLE users (
     enabled               boolean      NOT NULL DEFAULT true,
     -- NULL until the user opens the confirmation link sent to this address.
     email_verified_at     timestamptz,
+    last_login_at         timestamptz,
     created_at            timestamptz  NOT NULL DEFAULT now(),
     updated_at            timestamptz  NOT NULL DEFAULT now(),
     version               bigint       NOT NULL DEFAULT 0
@@ -52,4 +53,5 @@ COMMENT ON COLUMN users.password_hash IS 'DelegatingPasswordEncoder format, e.g.
 COMMENT ON COLUMN users.role IS 'One of roles.name';
 COMMENT ON COLUMN users.enabled IS 'false: an admin disabled the account; it cannot log in';
 COMMENT ON COLUMN users.email_verified_at IS 'NULL until the confirmation link is opened';
+COMMENT ON COLUMN users.last_login_at IS 'Last successful password login; NULL if never';
 COMMENT ON COLUMN users.version IS 'Optimistic locking counter';

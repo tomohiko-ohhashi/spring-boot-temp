@@ -16,7 +16,8 @@ export type ProductInput = components["schemas"]["ProductRequest"];
 export const queryKeys = {
   me: ["me"] as const,
   notes: ["notes"] as const,
-  adminUsers: (page: number) => ["admin", "users", page] as const,
+  adminUsers: (filter: UserFilter, page: number) => ["admin", "users", filter, page] as const,
+  adminUser: (id: string) => ["admin", "users", "detail", id] as const,
   adminRoles: ["admin", "roles"] as const,
   adminProducts: (q: string, page: number) => ["admin", "products", q, page] as const,
   products: ["products"] as const,
@@ -124,12 +125,54 @@ export function useDeleteNote() {
   });
 }
 
-export function useAdminUsers(page: number) {
+/** Filters of the admin user list; an empty field does not filter. */
+export type UserFilter = { q: string; role: User["role"] | ""; enabled: "true" | "false" | "" };
+
+export function useAdminUsers(filter: UserFilter, page: number) {
   return useQuery({
-    queryKey: queryKeys.adminUsers(page),
+    queryKey: queryKeys.adminUsers(filter, page),
     queryFn: async () =>
-      unwrap(await api.GET("/api/admin/users", { params: { query: { page, size: 20 } } })),
+      unwrap(
+        await api.GET("/api/admin/users", {
+          params: {
+            query: {
+              q: filter.q || undefined,
+              role: filter.role || undefined,
+              enabled: filter.enabled === "" ? undefined : filter.enabled === "true",
+              page,
+              size: 20,
+            },
+          },
+        }),
+      ),
     placeholderData: (previous) => previous,
+  });
+}
+
+/** One user with their logged-in devices. */
+export function useAdminUser(id: string) {
+  return useQuery({
+    queryKey: queryKeys.adminUser(id),
+    queryFn: async () =>
+      unwrap(await api.GET("/api/admin/users/{id}", { params: { path: { id } } })),
+  });
+}
+
+/** Logs the user out on every device. */
+export function useEndUserSessions() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.DELETE("/api/admin/users/{id}/sessions", { params: { path: { id } } })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin", "users"] }),
+  });
+}
+
+/** Emails the user a password reset link; the admin never sees or sets the password. */
+export function useSendPasswordReset() {
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.POST("/api/admin/users/{id}/password-reset", { params: { path: { id } } })),
   });
 }
 

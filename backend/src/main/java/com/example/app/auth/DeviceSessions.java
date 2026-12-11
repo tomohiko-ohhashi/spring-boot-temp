@@ -46,7 +46,7 @@ public class DeviceSessions {
   }
 
   /** Newest activity first; the current session is marked. */
-  List<AccountDtos.SessionResponse> list(String email, @Nullable String currentSessionId) {
+  public List<AccountDtos.SessionResponse> list(String email, @Nullable String currentSessionId) {
     return sessions.findByPrincipalName(email).values().stream()
         .map(session ->
             new AccountDtos.SessionResponse(

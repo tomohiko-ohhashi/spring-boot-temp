@@ -1,9 +1,14 @@
 package com.example.app.user;
 
+import com.example.app.auth.AccountDtos.SessionResponse;
 import com.example.app.auth.DeviceSessions;
+import com.example.app.auth.PasswordResetService;
 import com.example.app.common.ConflictException;
+import com.example.app.common.LikePatterns;
 import com.example.app.common.NotFoundException;
+import com.example.app.common.TooManyRequestsException;
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,12 +22,59 @@ class AdminUserService {
 
   private final UserMapper users;
   private final DeviceSessions deviceSessions;
+  private final PasswordResetService passwordReset;
   private final Clock clock;
 
-  AdminUserService(UserMapper users, DeviceSessions deviceSessions, Clock clock) {
+  AdminUserService(
+      UserMapper users,
+      DeviceSessions deviceSessions,
+      PasswordResetService passwordReset,
+      Clock clock) {
     this.users = users;
     this.deviceSessions = deviceSessions;
+    this.passwordReset = passwordReset;
     this.clock = clock;
+  }
+
+  @Transactional(readOnly = true)
+  List<User> search(UserSearch search, int limit, long offset) {
+    return users.findPage(filter(search), limit, offset);
+  }
+
+  @Transactional(readOnly = true)
+  long count(UserSearch search) {
+    return users.count(filter(search));
+  }
+
+  @Transactional(readOnly = true)
+  User get(UUID userId) {
+    return users.findById(userId).orElseThrow(this::notFound);
+  }
+
+  /** The user's logged-in devices; none is "current" from the admin's point of view. */
+  List<SessionResponse> sessions(User user) {
+    return deviceSessions.list(user.email(), null);
+  }
+
+  /** Logs the user out everywhere, e.g. after a lost phone. Use the account page for yourself. */
+  void endSessions(UUID actorId, UUID userId) {
+    User user = find(actorId, userId, "Use the account page to log out your own devices.");
+    deviceSessions.endAllExcept(user.email(), null);
+  }
+
+  /**
+   * Emails the user a reset link. Admins never set or see passwords: the user chooses a new one, so
+   * nobody else ever knows it.
+   */
+  @Transactional
+  void sendPasswordReset(UUID actorId, UUID userId) {
+    User user = find(actorId, userId, "Use the account page to change your own password.");
+    if (!user.enabled()) {
+      throw new ConflictException("This user is disabled. Enable them first.");
+    }
+    if (!passwordReset.sendLink(user)) {
+      throw new TooManyRequestsException("A link was sent a moment ago. Try again later.");
+    }
   }
 
   @Transactional
@@ -68,6 +120,11 @@ class AdminUserService {
     if (users.countEnabledByRole(Role.ADMIN) <= 1) {
       throw new ConflictException("This is the last admin. Make someone else an admin first.");
     }
+  }
+
+  private static UserMapper.UserFilter filter(UserSearch search) {
+    return new UserMapper.UserFilter(
+        LikePatterns.contains(search.q()), search.role(), search.enabled());
   }
 
   private NotFoundException notFound() {
