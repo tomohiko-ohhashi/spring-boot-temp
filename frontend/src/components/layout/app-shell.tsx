@@ -10,6 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentUser, useLogout } from "@/lib/queries";
+import { can } from "@/lib/permissions";
+import { roleLabel } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 /** Header + auth gate for every page under (app). The backend still authorizes each call. */
@@ -28,7 +30,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const nav = [
     { href: "/notes" as const, label: "Notes", show: true },
     { href: "/shop" as const, label: "Shop", show: true },
-    { href: "/admin" as const, label: "Admin", show: user?.role === "ADMIN" },
+    { href: "/admin" as const, label: "Admin", show: can(user, "USER_READ") },
   ];
 
   return (
@@ -66,7 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 >
                   {user.displayName}
                 </Link>
-                {user.role === "ADMIN" && <Badge variant="secondary">Admin</Badge>}
+                {user.role !== "USER" && <Badge variant="secondary">{roleLabel(user.role)}</Badge>}
                 <Button
                   variant="ghost"
                   size="sm"

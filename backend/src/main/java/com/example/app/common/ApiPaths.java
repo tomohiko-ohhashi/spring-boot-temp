@@ -38,7 +38,11 @@ public final class ApiPaths {
   public static final String NOTES = API + "/notes";
   public static final String PRODUCTS = API + "/products";
   public static final String CART = API + "/cart";
-  public static final String ADMIN_USERS = API + "/admin/users";
+  public static final String ADMIN = API + "/admin";
+  public static final String ADMIN_USERS = ADMIN + "/users";
+  public static final String ADMIN_USER_ROLE = ADMIN_USERS + "/{id}/role";
+  public static final String ADMIN_USER_ENABLED = ADMIN_USERS + "/{id}/enabled";
+  public static final String ADMIN_ROLES = ADMIN + "/roles";
 
   /** Health checks for the load balancer and container platforms. */
   public static final String HEALTH = "/actuator/health";

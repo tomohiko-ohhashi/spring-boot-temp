@@ -58,7 +58,7 @@ erDiagram
   varchar_254_ email
   varchar_100_ display_name
   varchar_255_ password_hash
-  varchar_16_ role
+  varchar_16_ role FK
   boolean enabled
   timestamp_with_time_zone email_verified_at
   timestamp_with_time_zone created_at

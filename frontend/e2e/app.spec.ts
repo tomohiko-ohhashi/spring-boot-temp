@@ -192,3 +192,36 @@ test("log out another device from the account page", async ({ page, browser }) =
   await expect(phone).toHaveURL(/\/login/);
   await other.close();
 });
+
+test("support can look at users; an admin can change roles", async ({ page }) => {
+  const email = `e2e-role-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Promoted");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+  await expect(page.getByRole("link", { name: "Admin", exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
+
+  await page.getByLabel("Email").fill("support@example.com");
+  await page.getByLabel("Password").fill("support-password");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+  await page.getByRole("link", { name: "Admin", exact: true }).click();
+  await expect(page.getByRole("cell", { name: email })).toBeVisible();
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
+
+  await page.getByLabel("Email").fill("admin@example.com");
+  await page.getByLabel("Password").fill("admin-password");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/(notes|admin)$/);
+  await page.goto("/admin");
+  await page.getByLabel(`Role of ${email}`).selectOption("SUPPORT");
+  await expect(page.getByText(`${email} is now Support.`)).toBeVisible();
+});

@@ -1,6 +1,8 @@
 package com.example.app.auth;
 
 import com.example.app.common.ApiPaths;
+import com.example.app.user.RolePermissions;
+import com.example.app.user.User;
 import com.example.app.user.UserResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,11 +32,14 @@ public class AccountController {
 
   private final AccountService accounts;
   private final DeviceSessions deviceSessions;
+  private final RolePermissions rolePermissions;
   private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
-  AccountController(AccountService accounts, DeviceSessions deviceSessions) {
+  AccountController(
+      AccountService accounts, DeviceSessions deviceSessions, RolePermissions rolePermissions) {
     this.accounts = accounts;
     this.deviceSessions = deviceSessions;
+    this.rolePermissions = rolePermissions;
   }
 
   @Operation(summary = "Change the display name")
@@ -42,7 +47,8 @@ public class AccountController {
   public UserResponse updateProfile(
       @AuthenticationPrincipal AppUserPrincipal principal,
       @Valid @RequestBody AccountDtos.UpdateProfileRequest body) {
-    return UserResponse.from(accounts.updateProfile(principal.id(), body));
+    User user = accounts.updateProfile(principal.id(), body);
+    return UserResponse.from(user, rolePermissions.of(user.role()));
   }
 
   @Operation(

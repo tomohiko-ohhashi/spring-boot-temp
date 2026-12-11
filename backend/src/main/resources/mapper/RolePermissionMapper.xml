@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.user.RolePermissionMapper">
+
+  <select id="findRoles" resultType="com.example.app.user.RolePermissionMapper$RoleRow">
+    SELECT name, description FROM roles ORDER BY name
+  </select>
+
+  <select id="findAll" resultType="com.example.app.user.RolePermissionMapper$Grant">
+    SELECT role, permission FROM role_permissions ORDER BY role, permission
+  </select>
+</mapper>

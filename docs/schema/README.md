@@ -2,31 +2,43 @@
 
 ## Tables
 
-| Name                                                                    | Columns | Comment                                                       | Type       |
-| ----------------------------------------------------------------------- | ------- | ------------------------------------------------------------- | ---------- |
-| [public.users](public.users.md)                                         | 10      | Application users (log in with email + password)              | BASE TABLE |
-| [public.notes](public.notes.md)                                         | 7       | Sample feature: notes, visible only to their owner            | BASE TABLE |
-| [public.spring_session](public.spring_session.md)                       | 7       | Spring Session JDBC: one row per HTTP session                 | BASE TABLE |
-| [public.spring_session_attributes](public.spring_session_attributes.md) | 3       | Spring Session JDBC: serialized session attributes            | BASE TABLE |
-| [public.login_attempts](public.login_attempts.md)                       | 5       | Failed logins per (email, client IP) for the lockout          | BASE TABLE |
-| [public.products](public.products.md)                                   | 6       | Sample catalog for the cart (carts themselves live in Valkey) | BASE TABLE |
-| [public.email_tokens](public.email_tokens.md)                           | 6       | One-time links sent by email                                  | BASE TABLE |
+| Name                                                                    | Columns | Comment                                                           | Type       |
+| ----------------------------------------------------------------------- | ------- | ----------------------------------------------------------------- | ---------- |
+| [public.roles](public.roles.md)                                         | 2       | Roles a user can have (one per user)                              | BASE TABLE |
+| [public.role_permissions](public.role_permissions.md)                   | 2       | Which role has which permission (com.example.app.user.Permission) | BASE TABLE |
+| [public.users](public.users.md)                                         | 10      | Application users (log in with email + password)                  | BASE TABLE |
+| [public.notes](public.notes.md)                                         | 7       | Sample feature: notes, visible only to their owner                | BASE TABLE |
+| [public.spring_session](public.spring_session.md)                       | 7       | Spring Session JDBC: one row per HTTP session                     | BASE TABLE |
+| [public.spring_session_attributes](public.spring_session_attributes.md) | 3       | Spring Session JDBC: serialized session attributes                | BASE TABLE |
+| [public.login_attempts](public.login_attempts.md)                       | 5       | Failed logins per (email, client IP) for the lockout              | BASE TABLE |
+| [public.products](public.products.md)                                   | 6       | Sample catalog for the cart (carts themselves live in Valkey)     | BASE TABLE |
+| [public.email_tokens](public.email_tokens.md)                           | 6       | One-time links sent by email                                      | BASE TABLE |
 
 ## Relations
 
 ```mermaid
 erDiagram
 
+"public.role_permissions" }o--|| "public.roles" : "FOREIGN KEY (role) REFERENCES roles(name) ON DELETE CASCADE"
+"public.users" }o--|| "public.roles" : "FOREIGN KEY (role) REFERENCES roles(name)"
 "public.notes" }o--|| "public.users" : "FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE"
 "public.spring_session_attributes" }o--|| "public.spring_session" : "FOREIGN KEY (session_primary_id) REFERENCES spring_session(primary_id) ON DELETE CASCADE"
 "public.email_tokens" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 
+"public.roles" {
+  varchar_16_ name
+  varchar_200_ description
+}
+"public.role_permissions" {
+  varchar_16_ role FK
+  varchar_64_ permission
+}
 "public.users" {
   uuid id
   varchar_254_ email
   varchar_100_ display_name
   varchar_255_ password_hash
-  varchar_16_ role
+  varchar_16_ role FK
   boolean enabled
   timestamp_with_time_zone email_verified_at
   timestamp_with_time_zone created_at

@@ -2,6 +2,7 @@ package com.example.app.auth;
 
 import com.example.app.common.ApiPaths;
 import com.example.app.common.Problems;
+import com.example.app.user.RolePermissions;
 import com.example.app.user.User;
 import com.example.app.user.UserMapper;
 import com.example.app.user.UserResponse;
@@ -49,6 +50,7 @@ public class AuthController {
   private final EmailVerificationService emailVerification;
   private final LoginThrottle loginThrottle;
   private final UserMapper users;
+  private final RolePermissions rolePermissions;
   private final SecurityContextRepository contextRepository =
       new HttpSessionSecurityContextRepository();
   private final SecurityContextHolderStrategy contextHolder =
@@ -60,13 +62,15 @@ public class AuthController {
       RegistrationService registrationService,
       EmailVerificationService emailVerification,
       LoginThrottle loginThrottle,
-      UserMapper users) {
+      UserMapper users,
+      RolePermissions rolePermissions) {
     this.authenticationManager = authenticationManager;
     this.sessionStrategy = sessionStrategy;
     this.registrationService = registrationService;
     this.emailVerification = emailVerification;
     this.loginThrottle = loginThrottle;
     this.users = users;
+    this.rolePermissions = rolePermissions;
   }
 
   @Operation(summary = "Issue a CSRF token (also set as the XSRF-TOKEN cookie)")
@@ -161,6 +165,6 @@ public class AuthController {
         users
             .findById(principal.id())
             .orElseThrow(() -> new BadCredentialsException("User no longer exists"));
-    return UserResponse.from(user);
+    return UserResponse.from(user, rolePermissions.of(user.role()));
   }
 }

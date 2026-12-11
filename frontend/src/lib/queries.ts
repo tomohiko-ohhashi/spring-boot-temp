@@ -15,6 +15,7 @@ export const queryKeys = {
   me: ["me"] as const,
   notes: ["notes"] as const,
   adminUsers: (page: number) => ["admin", "users", page] as const,
+  adminRoles: ["admin", "roles"] as const,
   products: ["products"] as const,
   cart: ["cart"] as const,
   sessions: ["account", "sessions"] as const,
@@ -126,6 +127,43 @@ export function useAdminUsers(page: number) {
     queryFn: async () =>
       unwrap(await api.GET("/api/admin/users", { params: { query: { page, size: 20 } } })),
     placeholderData: (previous) => previous,
+  });
+}
+
+export function useAdminRoles() {
+  return useQuery({
+    queryKey: queryKeys.adminRoles,
+    queryFn: async () => unwrap(await api.GET("/api/admin/roles")),
+    staleTime: 5 * 60_000,
+  });
+}
+
+type Role = User["role"];
+
+/** Changes another user's role. They are logged out and get the new permissions at next login. */
+export function useChangeUserRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, role }: { id: string; role: Role }) =>
+      unwrap(
+        await api.PUT("/api/admin/users/{id}/role", { params: { path: { id } }, body: { role } }),
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin", "users"] }),
+  });
+}
+
+/** Enables or disables another user. Disabling logs them out everywhere. */
+export function useSetUserEnabled() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, enabled }: { id: string; enabled: boolean }) =>
+      unwrap(
+        await api.PUT("/api/admin/users/{id}/enabled", {
+          params: { path: { id } },
+          body: { enabled },
+        }),
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin", "users"] }),
   });
 }
 

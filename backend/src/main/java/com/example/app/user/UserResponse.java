@@ -1,28 +1,37 @@
 package com.example.app.user;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
  * Public view of a user. Never exposes the password hash or lock state.
  *
  * @param emailVerified whether the user opened the confirmation link sent to {@code email}
+ * @param enabled false when an admin disabled the account
+ * @param permissions what the user's role may do; the frontend hides what is not allowed (the
+ *     backend still checks every call)
  */
 public record UserResponse(
     UUID id,
     String email,
     String displayName,
     Role role,
+    List<Permission> permissions,
     boolean emailVerified,
+    boolean enabled,
     Instant createdAt) {
 
-  public static UserResponse from(User user) {
+  public static UserResponse from(User user, Set<Permission> permissions) {
     return new UserResponse(
         user.id(),
         user.email(),
         user.displayName(),
         user.role(),
+        permissions.stream().sorted().toList(),
         user.emailVerifiedAt() != null,
+        user.enabled(),
         user.createdAt());
   }
 }

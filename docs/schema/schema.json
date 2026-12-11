@@ -2,6 +2,140 @@
   "name": "app",
   "tables": [
     {
+      "name": "public.roles",
+      "type": "BASE TABLE",
+      "comment": "Roles a user can have (one per user)",
+      "columns": [
+        {
+          "name": "name",
+          "type": "varchar(16)",
+          "nullable": false
+        },
+        {
+          "name": "description",
+          "type": "varchar(200)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "roles_pkey",
+          "def": "CREATE UNIQUE INDEX roles_pkey ON public.roles USING btree (name)",
+          "table": "public.roles",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "roles_description_not_null",
+          "type": "n",
+          "def": "NOT NULL description",
+          "table": "public.roles",
+          "referenced_table": "",
+          "columns": [
+            "description"
+          ]
+        },
+        {
+          "name": "roles_name_not_null",
+          "type": "n",
+          "def": "NOT NULL name",
+          "table": "public.roles",
+          "referenced_table": "",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "roles_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (name)",
+          "table": "public.roles",
+          "referenced_table": "",
+          "columns": [
+            "name"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.role_permissions",
+      "type": "BASE TABLE",
+      "comment": "Which role has which permission (com.example.app.user.Permission)",
+      "columns": [
+        {
+          "name": "role",
+          "type": "varchar(16)",
+          "nullable": false
+        },
+        {
+          "name": "permission",
+          "type": "varchar(64)",
+          "nullable": false,
+          "comment": "Name of a Permission enum constant, e.g. USER_WRITE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "role_permissions_pkey",
+          "def": "CREATE UNIQUE INDEX role_permissions_pkey ON public.role_permissions USING btree (role, permission)",
+          "table": "public.role_permissions",
+          "columns": [
+            "role",
+            "permission"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "role_permissions_permission_not_null",
+          "type": "n",
+          "def": "NOT NULL permission",
+          "table": "public.role_permissions",
+          "referenced_table": "",
+          "columns": [
+            "permission"
+          ]
+        },
+        {
+          "name": "role_permissions_role_not_null",
+          "type": "n",
+          "def": "NOT NULL role",
+          "table": "public.role_permissions",
+          "referenced_table": "",
+          "columns": [
+            "role"
+          ]
+        },
+        {
+          "name": "role_permissions_role_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (role) REFERENCES roles(name) ON DELETE CASCADE",
+          "table": "public.role_permissions",
+          "referenced_table": "public.roles",
+          "columns": [
+            "role"
+          ],
+          "referenced_columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "role_permissions_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (role, permission)",
+          "table": "public.role_permissions",
+          "referenced_table": "",
+          "columns": [
+            "role",
+            "permission"
+          ]
+        }
+      ]
+    },
+    {
       "name": "public.users",
       "type": "BASE TABLE",
       "comment": "Application users (log in with email + password)",
@@ -34,13 +168,14 @@
           "type": "varchar(16)",
           "nullable": false,
           "default": "'USER'::character varying",
-          "comment": "USER or ADMIN"
+          "comment": "One of roles.name"
         },
         {
           "name": "enabled",
           "type": "boolean",
           "nullable": false,
-          "default": "true"
+          "default": "true",
+          "comment": "false: an admin disabled the account; it cannot log in"
         },
         {
           "name": "email_verified_at",
@@ -148,16 +283,6 @@
           ]
         },
         {
-          "name": "users_role_check",
-          "type": "CHECK",
-          "def": "CHECK (((role)::text = ANY ((ARRAY['USER'::character varying, 'ADMIN'::character varying])::text[])))",
-          "table": "public.users",
-          "referenced_table": "",
-          "columns": [
-            "role"
-          ]
-        },
-        {
           "name": "users_role_not_null",
           "type": "n",
           "def": "NOT NULL role",
@@ -185,6 +310,19 @@
           "referenced_table": "",
           "columns": [
             "version"
+          ]
+        },
+        {
+          "name": "users_role_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (role) REFERENCES roles(name)",
+          "table": "public.users",
+          "referenced_table": "public.roles",
+          "columns": [
+            "role"
+          ],
+          "referenced_columns": [
+            "name"
           ]
         },
         {
@@ -1034,6 +1172,32 @@
     }
   ],
   "relations": [
+    {
+      "table": "public.role_permissions",
+      "columns": [
+        "role"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.roles",
+      "parent_columns": [
+        "name"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (role) REFERENCES roles(name) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.users",
+      "columns": [
+        "role"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.roles",
+      "parent_columns": [
+        "name"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (role) REFERENCES roles(name)"
+    },
     {
       "table": "public.notes",
       "columns": [

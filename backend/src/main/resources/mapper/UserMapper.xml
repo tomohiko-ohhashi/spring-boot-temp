@@ -67,8 +67,22 @@
     DELETE FROM users WHERE id = #{id}
   </delete>
 
-  <select id="countByRole" resultType="long">
-    SELECT count(*) FROM users WHERE role = #{role}
+  <select id="countEnabledByRole" resultType="long">
+    SELECT count(*) FROM users WHERE role = #{role} AND enabled
+  </select>
+
+  <select id="updateRole" resultType="com.example.app.user.User" flushCache="true"
+      useCache="false">
+    UPDATE users SET role = #{role}, updated_at = #{now}, version = version + 1
+    WHERE id = #{id}
+    RETURNING <include refid="columns"/>
+  </select>
+
+  <select id="updateEnabled" resultType="com.example.app.user.User" flushCache="true"
+      useCache="false">
+    UPDATE users SET enabled = #{enabled}, updated_at = #{now}, version = version + 1
+    WHERE id = #{id}
+    RETURNING <include refid="columns"/>
   </select>
 
   <select id="findPage" resultType="com.example.app.user.User">
