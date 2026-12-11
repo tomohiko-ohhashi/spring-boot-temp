@@ -5,11 +5,20 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldSeparator,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/forms/password-input";
 import { ApiError } from "@/lib/api/problem";
-import { useLogin } from "@/lib/queries";
+import { useLogin, usePasskeyLogin } from "@/lib/queries";
+import { isPasskeyCancel, passkeyBlocker } from "@/lib/passkey-support";
+import { KeyRoundIcon } from "lucide-react";
 import { offerToSavePassword } from "@/lib/save-password";
 import { safeNextPath } from "@/lib/redirect";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -18,9 +27,30 @@ export function LoginForm() {
   const hydrated = useHydrated();
   const router = useRouter();
   const login = useLogin();
+  const passkeyLogin = usePasskeyLogin();
   const [error, setError] = useState<Error>();
   // Set once the backend answers mfa-required: the password was right, now the code.
   const [needsCode, setNeedsCode] = useState(false);
+
+  function goNext() {
+    const next = new URLSearchParams(window.location.search).get("next");
+    router.replace(safeNextPath(next) as Route);
+  }
+
+  async function onPasskey() {
+    setError(undefined);
+    const blocker = passkeyBlocker();
+    if (blocker) {
+      setError(new Error(blocker));
+      return;
+    }
+    try {
+      await passkeyLogin.mutateAsync();
+      goNext();
+    } catch (e) {
+      if (!isPasskeyCancel(e)) setError(e instanceof Error ? e : new Error("Login failed."));
+    }
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,8 +62,7 @@ export function LoginForm() {
     try {
       await login.mutateAsync({ email, password, code });
       offerToSavePassword(email, password);
-      const next = new URLSearchParams(window.location.search).get("next");
-      router.replace(safeNextPath(next) as Route);
+      goNext();
     } catch (e) {
       if (e instanceof ApiError && e.type === "mfa-required") {
         setNeedsCode(true);
@@ -100,6 +129,16 @@ export function LoginForm() {
         )}
         <Button type="submit" disabled={!hydrated || login.isPending}>
           {login.isPending ? "Logging in…" : needsCode ? "Verify" : "Log in"}
+        </Button>
+        <FieldSeparator>or</FieldSeparator>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onPasskey}
+          disabled={!hydrated || passkeyLogin.isPending}
+        >
+          <KeyRoundIcon aria-hidden />
+          {passkeyLogin.isPending ? "Waiting for your passkey…" : "Log in with a passkey"}
         </Button>
       </FieldGroup>
     </form>

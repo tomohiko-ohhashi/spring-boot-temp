@@ -1390,6 +1390,331 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.passkey_users",
+      "type": "BASE TABLE",
+      "comment": "WebAuthn user handle of a user with passkeys",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "user_handle",
+          "type": "bytea",
+          "nullable": false,
+          "comment": "Random id stored on the authenticator (user.id in WebAuthn)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "passkey_users_pkey",
+          "def": "CREATE UNIQUE INDEX passkey_users_pkey ON public.passkey_users USING btree (user_id)",
+          "table": "public.passkey_users",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "passkey_users_user_handle_key",
+          "def": "CREATE UNIQUE INDEX passkey_users_user_handle_key ON public.passkey_users USING btree (user_handle)",
+          "table": "public.passkey_users",
+          "columns": [
+            "user_handle"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "passkey_users_user_handle_not_null",
+          "type": "n",
+          "def": "NOT NULL user_handle",
+          "table": "public.passkey_users",
+          "referenced_table": "",
+          "columns": [
+            "user_handle"
+          ]
+        },
+        {
+          "name": "passkey_users_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.passkey_users",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "passkey_users_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.passkey_users",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "passkey_users_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "public.passkey_users",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "passkey_users_user_handle_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_handle)",
+          "table": "public.passkey_users",
+          "referenced_table": "",
+          "columns": [
+            "user_handle"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.passkeys",
+      "type": "BASE TABLE",
+      "comment": "Passkeys (WebAuthn credentials) users log in with",
+      "columns": [
+        {
+          "name": "credential_id",
+          "type": "bytea",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "public_key",
+          "type": "bytea",
+          "nullable": false,
+          "comment": "COSE public key; the private key never leaves the authenticator"
+        },
+        {
+          "name": "signature_count",
+          "type": "bigint",
+          "nullable": false,
+          "comment": "Counter from the authenticator (0 for synced passkeys)"
+        },
+        {
+          "name": "uv_initialized",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "backup_eligible",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "backup_state",
+          "type": "boolean",
+          "nullable": false,
+          "comment": "Whether the passkey is synced to other devices (iCloud Keychain, Google Password Manager...)"
+        },
+        {
+          "name": "transports",
+          "type": "varchar(200)",
+          "nullable": false
+        },
+        {
+          "name": "credential_type",
+          "type": "varchar(32)",
+          "nullable": true
+        },
+        {
+          "name": "attestation_object",
+          "type": "bytea",
+          "nullable": true
+        },
+        {
+          "name": "attestation_client_data_json",
+          "type": "bytea",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "varchar(100)",
+          "nullable": false,
+          "comment": "Name the user gave it"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "last_used_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "passkeys_pkey",
+          "def": "CREATE UNIQUE INDEX passkeys_pkey ON public.passkeys USING btree (credential_id)",
+          "table": "public.passkeys",
+          "columns": [
+            "credential_id"
+          ]
+        },
+        {
+          "name": "passkeys_user_id_idx",
+          "def": "CREATE INDEX passkeys_user_id_idx ON public.passkeys USING btree (user_id)",
+          "table": "public.passkeys",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "passkeys_backup_eligible_not_null",
+          "type": "n",
+          "def": "NOT NULL backup_eligible",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "backup_eligible"
+          ]
+        },
+        {
+          "name": "passkeys_backup_state_not_null",
+          "type": "n",
+          "def": "NOT NULL backup_state",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "backup_state"
+          ]
+        },
+        {
+          "name": "passkeys_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "passkeys_credential_id_not_null",
+          "type": "n",
+          "def": "NOT NULL credential_id",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "credential_id"
+          ]
+        },
+        {
+          "name": "passkeys_label_not_null",
+          "type": "n",
+          "def": "NOT NULL label",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "label"
+          ]
+        },
+        {
+          "name": "passkeys_last_used_at_not_null",
+          "type": "n",
+          "def": "NOT NULL last_used_at",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "last_used_at"
+          ]
+        },
+        {
+          "name": "passkeys_public_key_not_null",
+          "type": "n",
+          "def": "NOT NULL public_key",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "public_key"
+          ]
+        },
+        {
+          "name": "passkeys_signature_count_not_null",
+          "type": "n",
+          "def": "NOT NULL signature_count",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "signature_count"
+          ]
+        },
+        {
+          "name": "passkeys_transports_not_null",
+          "type": "n",
+          "def": "NOT NULL transports",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "transports"
+          ]
+        },
+        {
+          "name": "passkeys_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "passkeys_uv_initialized_not_null",
+          "type": "n",
+          "def": "NOT NULL uv_initialized",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "uv_initialized"
+          ]
+        },
+        {
+          "name": "passkeys_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.passkeys",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "passkeys_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (credential_id)",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "credential_id"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -1473,6 +1798,32 @@
     },
     {
       "table": "public.user_backup_codes",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.passkey_users",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.passkeys",
       "columns": [
         "user_id"
       ],

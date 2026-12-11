@@ -27,6 +27,7 @@ import { offerToSavePassword } from "@/lib/save-password";
 import { asError, GeneralError, Section, TextField } from "./account-parts";
 import { DevicesCard } from "./devices-card";
 import { MfaCard } from "./mfa-card";
+import { PasskeysCard } from "./passkeys-card";
 
 /** The account page: one card per thing the user can change about themselves. */
 export function AccountSettings({ user }: { user: User }) {
@@ -35,6 +36,7 @@ export function AccountSettings({ user }: { user: User }) {
       <h1 className="text-2xl font-semibold tracking-tight">Account</h1>
       <ProfileCard user={user} />
       <PasswordCard user={user} />
+      <PasskeysCard />
       <MfaCard />
       <DevicesCard />
       <EmailCard user={user} />

@@ -7,6 +7,12 @@ import { unwrap } from "./api/problem";
 import { validate } from "./api/validation";
 import * as v from "./api/zod.gen";
 import type { components } from "./api/schema";
+import {
+  startAuthentication,
+  startRegistration,
+  type PublicKeyCredentialCreationOptionsJSON,
+  type PublicKeyCredentialRequestOptionsJSON,
+} from "@simplewebauthn/browser";
 
 export type User = components["schemas"]["UserResponse"];
 export type Note = components["schemas"]["NoteResponse"];
@@ -26,6 +32,7 @@ export const queryKeys = {
   cart: ["cart"] as const,
   sessions: ["account", "sessions"] as const,
   mfa: ["account", "mfa"] as const,
+  passkeys: ["account", "passkeys"] as const,
 };
 
 /** The logged-in user. Resolves to null (not an error) when nobody is logged in. */
@@ -500,5 +507,67 @@ export function useRegenerateBackupCodes() {
       return unwrap(await api.POST("/api/account/mfa/backup-codes", { body }));
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.mfa }),
+  });
+}
+
+/** The user's passkeys, most recently used first. */
+export function usePasskeys() {
+  return useQuery({
+    queryKey: queryKeys.passkeys,
+    queryFn: async () => unwrap(await api.GET("/api/account/passkeys")),
+  });
+}
+
+/**
+ * Adds a passkey: asks the backend for options (needs the password), lets the browser create
+ * the passkey (screen lock prompt), then sends it back to be checked and stored.
+ */
+export function useAddPasskey() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { currentPassword: string; label: string }) => {
+      validate(v.zPasswordConfirmRequest, { currentPassword: body.currentPassword });
+      validate(v.zRegisterPasskeyRequest, { credential: {}, label: body.label });
+      const options = unwrap(
+        await api.POST("/api/account/passkeys/options", {
+          body: { currentPassword: body.currentPassword },
+        }),
+      );
+      const credential = await startRegistration({
+        optionsJSON: options as unknown as PublicKeyCredentialCreationOptionsJSON,
+      });
+      return unwrap(
+        await api.POST("/api/account/passkeys", {
+          body: { credential: { ...credential }, label: body.label },
+        }),
+      );
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.passkeys }),
+  });
+}
+
+export function useDeletePasskey() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.DELETE("/api/account/passkeys/{id}", { params: { path: { id } } })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.passkeys }),
+  });
+}
+
+/** Logs in with a passkey the browser offers; no email, password or code. */
+export function usePasskeyLogin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const options = unwrap(await api.POST("/api/auth/passkey/options"));
+      const credential = await startAuthentication({
+        optionsJSON: options as unknown as PublicKeyCredentialRequestOptionsJSON,
+      });
+      return unwrap(
+        await api.POST("/api/auth/passkey", { body: { credential: { ...credential } } }),
+      );
+    },
+    onSuccess: (user) => queryClient.setQueryData(queryKeys.me, user),
   });
 }

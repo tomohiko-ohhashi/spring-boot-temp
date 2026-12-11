@@ -41,7 +41,7 @@ test("admin sees the user list; regular users do not see the Admin link", async 
   await page.goto("/login");
   await page.getByLabel("Email").fill("admin@example.com");
   await page.getByLabel("Password", { exact: true }).fill("admin-password");
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
   await page.getByRole("link", { name: "Admin", exact: true }).click();
@@ -106,10 +106,10 @@ test("confirm the email address, then reset a forgotten password", async ({ page
   await expect(page.getByText("Your password was changed")).toBeVisible();
 
   await page.getByRole("link", { name: "Log in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("a-brand-new-password");
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL(/\/notes$/);
 });
 
@@ -154,7 +154,7 @@ test("change the name, password and email address, then delete the account", asy
   await page.getByRole("alert").getByRole("link", { name: "Log in" }).click();
   await page.getByLabel("Email").fill(newEmail);
   await page.getByLabel("Password", { exact: true }).fill("a-brand-new-password");
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
   await page.goto("/account");
@@ -182,7 +182,7 @@ test("log out another device from the account page", async ({ page, browser }) =
   await phone.goto("/login");
   await phone.getByLabel("Email").fill(email);
   await phone.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
-  await phone.getByRole("button", { name: "Log in" }).click();
+  await phone.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(phone).toHaveURL(/\/notes$/);
 
   await page.goto("/account");
@@ -208,22 +208,22 @@ test("support can look at users; an admin can change roles", async ({ page }) =>
   await expect(page.getByRole("link", { name: "Admin", exact: true })).toBeHidden();
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login/);
-  await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
 
   await page.getByLabel("Email").fill("support@example.com");
   await page.getByLabel("Password", { exact: true }).fill("support-password");
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL(/\/notes$/);
   await page.getByRole("link", { name: "Admin", exact: true }).click();
   await expect(page.getByRole("cell", { name: email })).toBeVisible();
   await expect(page.getByRole("table").getByRole("combobox")).toHaveCount(0);
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login/);
-  await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
 
   await page.getByLabel("Email", { exact: true }).fill("admin@example.com");
   await page.getByLabel("Password", { exact: true }).fill("admin-password");
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL(/\/(notes|admin)$/);
   await page.goto("/admin");
   await page.getByLabel(`Role of ${email}`).selectOption("SUPPORT");
@@ -236,7 +236,7 @@ test("an admin adds a product, then stops selling it", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill("admin@example.com");
   await page.getByLabel("Password", { exact: true }).fill("admin-password");
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
   await page.getByRole("link", { name: "Admin", exact: true }).click();
@@ -288,7 +288,7 @@ test("an admin finds a user, emails a reset link and logs them out everywhere", 
   await page.goto("/login");
   await page.getByLabel("Email").fill("admin@example.com");
   await page.getByLabel("Password", { exact: true }).fill("admin-password");
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL(/\/notes$/);
   await page.goto("/admin");
   await page.getByLabel("Search email or name").fill(email);
@@ -333,7 +333,7 @@ test("a failed login keeps what was typed", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill("user@example.com");
   await page.getByLabel("Password", { exact: true }).fill("wrong-password");
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page.getByText("Invalid email or password.")).toBeVisible();
   await expect(page.getByLabel("Email", { exact: true })).toHaveValue("user@example.com");
   await expect(page.getByLabel("Password", { exact: true })).toHaveValue("wrong-password");
@@ -374,7 +374,7 @@ test("turn on two-factor authentication, log in with a code and a backup code", 
     await page.goto("/login");
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
-    await page.getByRole("button", { name: "Log in" }).click();
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
     await page.getByLabel("Authentication code").fill(code);
     await page.getByRole("button", { name: "Verify" }).click();
     await expect(page).toHaveURL(/\/notes$/);
@@ -391,4 +391,48 @@ test("turn on two-factor authentication, log in with a code and a backup code", 
   await dialog.getByRole("button", { name: "Turn off" }).click();
   await expect(page.getByText("Two-factor authentication is off.")).toBeVisible();
   await expect(page.getByRole("form", { name: "Set up two-factor authentication" })).toBeVisible();
+});
+
+test("add a passkey and log in with it", async ({ page }) => {
+  // Chromium's virtual authenticator stands in for Windows Hello / Touch ID.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+
+  const email = `e2e-passkey-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const password = "correct-horse-battery";
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Passkey User");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  await page.goto("/account");
+  await expect(page.getByText("No passkeys yet.")).toBeVisible();
+  await page.getByRole("button", { name: "Add a passkey" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByLabel("Name", { exact: true }).fill("Test key");
+  await dialog.getByLabel("Password", { exact: true }).fill(password);
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Test key was added.")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Passkeys" }).getByText("Test key")).toBeVisible();
+
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Log in with a passkey" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Remove Test key" }).click();
+  await expect(page.getByText("No passkeys yet.")).toBeVisible();
 });

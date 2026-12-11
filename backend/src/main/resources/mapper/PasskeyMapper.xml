@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.auth.PasskeyMapper">
+
+  <!-- The name and display name come from users, so they follow an email or name change. -->
+  <select id="findUserByHandle" resultType="com.example.app.auth.PasskeyMapper$PasskeyUser">
+    SELECT u.id AS user_id, p.user_handle, u.email, u.display_name
+    FROM passkey_users p JOIN users u ON u.id = p.user_id
+    WHERE p.user_handle = #{userHandle}
+  </select>
+
+  <select id="findUserByEmail" resultType="com.example.app.auth.PasskeyMapper$PasskeyUser">
+    SELECT u.id AS user_id, p.user_handle, u.email, u.display_name
+    FROM users u LEFT JOIN passkey_users p ON p.user_id = u.id
+    WHERE u.email = #{email}
+  </select>
+
+  <insert id="insertUser">
+    INSERT INTO passkey_users (user_id, user_handle) VALUES (#{userId}, #{userHandle})
+  </insert>
+
+  <delete id="deleteUserByHandle">
+    DELETE FROM passkey_users WHERE user_handle = #{userHandle}
+  </delete>
+
+  <sql id="columns">
+    k.credential_id, p.user_handle, k.public_key, k.signature_count, k.uv_initialized,
+    k.backup_eligible, k.backup_state, k.transports, k.credential_type, k.attestation_object,
+    k.attestation_client_data_json, k.label, k.created_at, k.last_used_at
+  </sql>
+
+  <select id="findById" resultType="com.example.app.auth.PasskeyMapper$Passkey">
+    SELECT <include refid="columns"/>
+    FROM passkeys k JOIN passkey_users p ON p.user_id = k.user_id
+    WHERE k.credential_id = #{credentialId}
+  </select>
+
+  <select id="findByUserHandle" resultType="com.example.app.auth.PasskeyMapper$Passkey">
+    SELECT <include refid="columns"/>
+    FROM passkeys k JOIN passkey_users p ON p.user_id = k.user_id
+    WHERE p.user_handle = #{userHandle}
+  </select>
+
+  <select id="findByUserId" resultType="com.example.app.auth.PasskeyMapper$Passkey">
+    SELECT <include refid="columns"/>
+    FROM passkeys k JOIN passkey_users p ON p.user_id = k.user_id
+    WHERE k.user_id = #{userId}
+    ORDER BY k.last_used_at DESC
+  </select>
+
+  <insert id="save">
+    INSERT INTO passkeys (
+      credential_id, user_id, public_key, signature_count, uv_initialized, backup_eligible,
+      backup_state, transports, credential_type, attestation_object, attestation_client_data_json,
+      label, created_at, last_used_at)
+    SELECT #{credentialId}, p.user_id, #{publicKey}, #{signatureCount}, #{uvInitialized},
+      #{backupEligible}, #{backupState}, #{transports}, #{credentialType}, #{attestationObject},
+      #{attestationClientDataJson}, #{label}, #{createdAt}, #{lastUsedAt}
+    FROM passkey_users p WHERE p.user_handle = #{userHandle}
+    ON CONFLICT (credential_id) DO UPDATE SET
+      signature_count = excluded.signature_count,
+      backup_state = excluded.backup_state,
+      label = excluded.label,
+      last_used_at = excluded.last_used_at
+  </insert>
+
+  <delete id="deleteById">
+    DELETE FROM passkeys WHERE credential_id = #{credentialId}
+  </delete>
+
+  <delete id="delete">
+    DELETE FROM passkeys WHERE user_id = #{userId} AND credential_id = #{credentialId}
+  </delete>
+</mapper>

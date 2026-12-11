@@ -67,6 +67,8 @@ public class SecurityConfig {
                     ApiPaths.AUTH_VERIFY_EMAIL,
                     ApiPaths.AUTH_PASSWORD_RESET,
                     ApiPaths.AUTH_PASSWORD_RESET_CONFIRM,
+                    ApiPaths.AUTH_PASSKEY_OPTIONS,
+                    ApiPaths.AUTH_PASSKEY,
                     ApiPaths.ACCOUNT_EMAIL_CONFIRM)
                 .permitAll()
                 .requestMatchers(ApiPaths.HEALTH + "/**", ApiPaths.ACTUATOR_INFO)

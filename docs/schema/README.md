@@ -15,6 +15,8 @@
 | [public.email_tokens](public.email_tokens.md)                           | 6       | One-time links sent by email                                      | BASE TABLE |
 | [public.user_totp](public.user_totp.md)                                 | 5       | Authenticator app (TOTP) of a user                                | BASE TABLE |
 | [public.user_backup_codes](public.user_backup_codes.md)                 | 3       | Backup codes for two-factor authentication                        | BASE TABLE |
+| [public.passkey_users](public.passkey_users.md)                         | 2       | WebAuthn user handle of a user with passkeys                      | BASE TABLE |
+| [public.passkeys](public.passkeys.md)                                   | 14      | Passkeys (WebAuthn credentials) users log in with                 | BASE TABLE |
 
 ## Relations
 
@@ -28,6 +30,8 @@ erDiagram
 "public.email_tokens" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 "public.user_totp" |o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 "public.user_backup_codes" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+"public.passkey_users" |o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+"public.passkeys" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 
 "public.roles" {
   varchar_16_ name
@@ -109,6 +113,26 @@ erDiagram
   uuid user_id FK
   bytea code_hash
   timestamp_with_time_zone used_at
+}
+"public.passkey_users" {
+  uuid user_id FK
+  bytea user_handle
+}
+"public.passkeys" {
+  bytea credential_id
+  uuid user_id FK
+  bytea public_key
+  bigint signature_count
+  boolean uv_initialized
+  boolean backup_eligible
+  boolean backup_state
+  varchar_200_ transports
+  varchar_32_ credential_type
+  bytea attestation_object
+  bytea attestation_client_data_json
+  varchar_100_ label
+  timestamp_with_time_zone created_at
+  timestamp_with_time_zone last_used_at
 }
 ```
 

@@ -23,6 +23,8 @@ public final class ApiPaths {
   public static final String AUTH_VERIFY_EMAIL_RESEND = AUTH_VERIFY_EMAIL + "/resend";
   public static final String AUTH_PASSWORD_RESET = AUTH + "/password-reset";
   public static final String AUTH_PASSWORD_RESET_CONFIRM = AUTH_PASSWORD_RESET + "/confirm";
+  public static final String AUTH_PASSKEY = AUTH + "/passkey";
+  public static final String AUTH_PASSKEY_OPTIONS = AUTH_PASSKEY + "/options";
 
   /** The logged-in user's own account: profile, password, email address, deletion. */
   public static final String ACCOUNT = API + "/account";
@@ -42,6 +44,12 @@ public final class ApiPaths {
   public static final String ACCOUNT_MFA_ENABLE = ACCOUNT_MFA + "/enable";
   public static final String ACCOUNT_MFA_DISABLE = ACCOUNT_MFA + "/disable";
   public static final String ACCOUNT_MFA_BACKUP_CODES = ACCOUNT_MFA + "/backup-codes";
+
+  /** Passkeys (WebAuthn). */
+  public static final String ACCOUNT_PASSKEYS = ACCOUNT + "/passkeys";
+
+  public static final String ACCOUNT_PASSKEY_OPTIONS = ACCOUNT_PASSKEYS + "/options";
+  public static final String ACCOUNT_PASSKEY = ACCOUNT_PASSKEYS + "/{id}";
 
   public static final String NOTES = API + "/notes";
   public static final String PRODUCTS = API + "/products";
