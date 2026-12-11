@@ -8,8 +8,6 @@ CREATE TABLE users (
     role                  varchar(16)  NOT NULL DEFAULT 'USER'
                           CONSTRAINT users_role_check CHECK (role IN ('USER', 'ADMIN')),
     enabled               boolean      NOT NULL DEFAULT true,
-    failed_login_attempts integer      NOT NULL DEFAULT 0,
-    locked_until          timestamptz,
     created_at            timestamptz  NOT NULL DEFAULT now(),
     updated_at            timestamptz  NOT NULL DEFAULT now(),
     version               bigint       NOT NULL DEFAULT 0

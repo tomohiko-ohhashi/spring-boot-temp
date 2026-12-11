@@ -54,12 +54,14 @@ resource "aws_ecs_task_definition" "backend" {
     environment = [
       { name = "SPRING_PROFILES_ACTIVE", value = "prod" },
       { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.main.address}:${aws_db_instance.main.port}/${aws_db_instance.main.db_name}?sslmode=require" },
-      { name = "DB_USERNAME", value = aws_db_instance.main.username },
+      { name = "DB_USERNAME", value = "app_runtime" },
+      { name = "DB_MIGRATION_USERNAME", value = aws_db_instance.main.username },
       # Secure cookies need HTTPS; without a certificate they would never be sent back.
       { name = "APP_SECURITY_SECURE_COOKIES", value = tostring(local.https) },
     ]
     secrets = [
-      { name = "DB_PASSWORD", valueFrom = "${aws_db_instance.main.master_user_secret[0].secret_arn}:password::" },
+      { name = "DB_PASSWORD", valueFrom = aws_secretsmanager_secret.db["app"].arn },
+      { name = "DB_MIGRATION_PASSWORD", valueFrom = aws_secretsmanager_secret.db["master"].arn },
     ]
     # Tomcat needs a writable temp directory even with a read-only root filesystem.
     mountPoints      = [{ sourceVolume = "tmp", containerPath = "/tmp" }]
@@ -128,6 +130,13 @@ resource "aws_ecs_service" "app" {
   deployment_circuit_breaker {
     enable   = true
     rollback = true
+  }
+
+  # The Deploy workflow moves services to new revisions pinned to commit SHAs; Terraform must not
+  # roll them back to the revision it registered. After changing a task definition here, run the
+  # Deploy workflow: it starts from the latest revision, so the change goes out with it.
+  lifecycle {
+    ignore_changes = [task_definition]
   }
 
   depends_on = [aws_lb_listener.http, aws_lb_listener.https]

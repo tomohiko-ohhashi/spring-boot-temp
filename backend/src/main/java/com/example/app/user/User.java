@@ -11,13 +11,6 @@ public record User(
     String passwordHash,
     Role role,
     boolean enabled,
-    int failedLoginAttempts,
-    Instant lockedUntil,
     Instant createdAt,
     Instant updatedAt,
-    long version) {
-
-  public boolean isLocked(Instant now) {
-    return lockedUntil != null && lockedUntil.isAfter(now);
-  }
-}
+    long version) {}

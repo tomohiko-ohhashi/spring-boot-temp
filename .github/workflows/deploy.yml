@@ -1,4 +1,5 @@
-# Builds both images, pushes them to ECR and rolls the ECS services.
+# Builds both images, pushes them to ECR (tagged with the commit SHA) and rolls the ECS services
+# onto new task definition revisions that pin those images.
 # Setup (once): `terraform apply` in infra/terraform/app with github_repository set, then add
 # repository variables AWS_DEPLOY_ROLE_ARN, AWS_REGION and APP_PREFIX (e.g. "app-dev").
 name: Deploy
@@ -55,9 +56,28 @@ jobs:
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
 
+      # Each deploy registers a new task definition revision pinned to this commit's images, so
+      # the ECS circuit breaker can roll back to the previous revision (and its images) on failure.
+      # It starts from the latest revision, so settings changed by Terraform are carried over.
       - name: Roll out
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
           for service in backend frontend; do
-            aws ecs update-service --cluster "$PREFIX" --service "$service" --force-new-deployment > /dev/null
+            family="$PREFIX-$service"
+            aws ecs describe-task-definition --task-definition "$family" --include TAGS --output json \
+              | jq --arg image "$REGISTRY/$PREFIX-$service:$GITHUB_SHA" '
+                  .taskDefinition + {tags: (.tags // [])}
+                  | .containerDefinitions[0].image = $image
+                  | del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                        .compatibilities, .registeredAt, .registeredBy, .deregisteredAt)
+                  | if (.tags | length) == 0 then del(.tags) else . end' \
+              > "$RUNNER_TEMP/$service.json"
+            revision=$(aws ecs register-task-definition \
+              --cli-input-json "file://$RUNNER_TEMP/$service.json" \
+              --query taskDefinition.taskDefinitionArn --output text)
+            echo "$service -> $revision"
+            aws ecs update-service --cluster "$PREFIX" --service "$service" \
+              --task-definition "$revision" > /dev/null
           done
           aws ecs wait services-stable --cluster "$PREFIX" --services backend frontend

@@ -25,11 +25,24 @@ public final class ApiClient {
   private final String baseUrl;
 
   public ApiClient(int port) {
+    this(port, null);
+  }
+
+  /**
+   * A client that appears to come from {@code clientIp}, the way the load balancer reports it in
+   * X-Forwarded-For (the test connects from localhost, which the backend trusts as a proxy).
+   */
+  public ApiClient(int port, String clientIp) {
     this.baseUrl = "http://localhost:" + port;
     HttpClient http = HttpClient.newBuilder().cookieHandler(cookies).build();
     this.rest =
         RestClient.builder()
             .baseUrl(baseUrl)
+            .defaultHeaders(headers -> {
+              if (clientIp != null) {
+                headers.set("X-Forwarded-For", clientIp);
+              }
+            })
             .requestFactory(new JdkClientHttpRequestFactory(http))
             .defaultStatusHandler(status -> true, (request, response) -> {})
             .build();

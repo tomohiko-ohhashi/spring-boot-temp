@@ -106,3 +106,9 @@ variable "create_github_oidc_provider" {
   type        = bool
   default     = true
 }
+
+variable "db_password_version" {
+  description = "Bump to generate new database passwords (master and app_runtime), then redeploy the services."
+  type        = number
+  default     = 1
+}
