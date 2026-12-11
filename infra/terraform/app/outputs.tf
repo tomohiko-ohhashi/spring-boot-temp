@@ -32,3 +32,11 @@ output "mail_dns_records" {
     }
   ] : []
 }
+
+output "backup_vaults" {
+  description = "AWS Backup vaults holding the database snapshots (copy = in backup_copy_region)."
+  value = {
+    main = aws_backup_vault.main.name
+    copy = local.backup_copy ? aws_backup_vault.copy[0].name : null
+  }
+}

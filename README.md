@@ -25,7 +25,7 @@ Terraform for AWS. Clone it and start building features on day one.
 | Data fetching | TanStack Query + openapi-fetch (types generated from the backend) | |
 | Node.js | LTS | 26 |
 | Tests | JUnit 5 + Testcontainers, Vitest + Testing Library, Playwright | |
-| Infrastructure | Terraform + AWS (VPC, ALB, ECS Fargate, RDS, ElastiCache Serverless, ECR, WAF) | 1.17 / AWS provider 6.75 |
+| Infrastructure | Terraform + AWS (VPC, ALB, ECS Fargate, RDS, ElastiCache Serverless, ECR, WAF, AWS Backup) | 1.17 / AWS provider 6.75 |
 | CI | GitHub Actions, CodeQL, Dependabot | |
 
 ```mermaid
@@ -372,6 +372,86 @@ Rough cost of the defaults in Tokyo (NAT gateway, ALB, RDS `db.t4g.micro`, Elast
 for Valkey at its minimum, two small Fargate tasks, WAF): about USD 110–160/month, an estimate; check the AWS Pricing Calculator. `terraform destroy` removes it all (set
 `deletion_protection = false` first).
 
+## Backups and restore
+
+| What | Where | Kept |
+|---|---|---|
+| Any point in time (to the second, about 5 minutes behind) | RDS automated backups | `db_backup_retention_days` (7) |
+| Daily snapshot, 03:00 JST | AWS Backup vault `<prefix>` | `db_backup_retention_days` (7) |
+| Monthly snapshot, the 1st | AWS Backup vault `<prefix>` | `backup_monthly_retention_days` (365) |
+| Copies of both snapshots | vault `<prefix>-copy` in `backup_copy_region` | same as above |
+| Last snapshot when the instance is deleted | RDS (`<prefix>-final`) | until you delete it |
+
+The automated backups also survive a deleted instance (`delete_automated_backups = false`) until
+their retention runs out. For production, set `backup_copy_region` (e.g. `ap-northeast-3`, Osaka):
+the snapshots and the secrets (database passwords, two-factor key) are then in a second region too.
+`backup_vault_lock = true` stops anyone deleting snapshots early (governance mode: an administrator
+can still lift it). Valkey is not backed up on purpose: it only holds carts; sessions are in
+PostgreSQL.
+
+**Local database**: `scripts/db-backup.sh` saves the `db` container to `backups/*.dump`
+(git-ignored), and `scripts/db-restore.sh backups/<file>.dump` drops the local database and puts
+the dump back. The backend reconnects on its own.
+
+**Restoring on AWS** (example names for `name = "app"`, `environment = "prod"`; times are UTC):
+
+1. Restore into a new instance next to the live one. From a snapshot instead, open AWS Backup →
+   Backup vaults → `app-prod` → the recovery point → Restore, with the same subnet group,
+   security group and parameter group.
+
+   ```
+   aws rds restore-db-instance-to-point-in-time --source-db-instance-identifier app-prod --target-db-instance-identifier app-prod-restored --restore-time 2026-12-12T01:23:00Z --db-subnet-group-name app-prod --db-parameter-group-name app-prod --vpc-security-group-ids $(aws rds describe-db-instances --db-instance-identifier app-prod --query 'DBInstances[0].VpcSecurityGroups[0].VpcSecurityGroupId' --output text) --no-publicly-accessible
+   ```
+
+2. When it is `available`, swap the names. The app keeps its address, so it reconnects by itself;
+   it shows errors for the few minutes in between. Writes made after the restore time stay in
+   `app-prod-old`.
+
+   ```
+   aws rds modify-db-instance --db-instance-identifier app-prod --new-db-instance-identifier app-prod-old --apply-immediately
+   ```
+
+   ```
+   aws rds modify-db-instance --db-instance-identifier app-prod-restored --new-db-instance-identifier app-prod --apply-immediately
+   ```
+
+3. Point Terraform at the restored instance, then apply to bring back its settings (deletion
+   protection, backups, monitoring). With `db_read_replica`, also `terraform state rm
+   'aws_db_instance.replica[0]'` and delete the old replica: Terraform creates a new one.
+
+   ```
+   terraform state rm aws_db_instance.main && terraform import aws_db_instance.main app-prod && terraform apply
+   ```
+
+4. Once you are sure, delete the old one (it keeps a final snapshot).
+
+   ```
+   aws rds modify-db-instance --db-instance-identifier app-prod-old --no-deletion-protection --apply-immediately
+   ```
+
+   ```
+   aws rds delete-db-instance --db-instance-identifier app-prod-old --final-db-snapshot-identifier app-prod-old-final
+   ```
+
+Practise step 1 every few months with a throw-away name, check that it becomes `available`, and
+delete it with `--skip-final-snapshot`: a backup you have never restored is only a hope.
+
+If the whole region is down, the copies in `app-prod-copy` and the replicated secrets (same names)
+are in `backup_copy_region`: restore the newest copy there and run the app against it (this
+template does not build the second region for you).
+
+**The two-factor key** (`<prefix>/mfa-key` in Secrets Manager) encrypts the authenticator secrets
+stored in the database, so every backup needs that same key to be useful. Never change it. Keep a
+copy of its value offline, e.g. in your password manager:
+
+```
+aws secretsmanager get-secret-value --secret-id app-prod/mfa-key --query SecretString --output text
+```
+
+A deleted secret can be brought back for 30 days (`aws secretsmanager restore-secret`). If the key
+is lost anyway, an administrator can turn two-factor authentication off per user (Admin → Users →
+the user) and they set it up again.
+
 ## Running on another cloud
 
 Only `infra/terraform` is AWS-specific; the application has no cloud SDK in it. Both images take
@@ -407,7 +487,8 @@ Kubernetes or a single VM with Docker Compose all work. You need:
 
 - Rename the package (`com.example.app`), the `name` in Terraform and the page titles.
 - Remove the demo accounts and products (`db/seed`) and the hint on the login page.
-- Set `certificate_arn`, `db_multi_az = true` and `min_tasks = 2` for production.
+- Set `certificate_arn`, `db_multi_az = true`, `min_tasks = 2` and `backup_copy_region` for production,
+  and practise a restore once (see "Backups and restore").
 
 ## 日本語
 
@@ -582,6 +663,36 @@ DB のパスワードは自動では変わりません（ECS はタスクの起�
 `db_password_version` を上げて `terraform apply` し、Deploy を流します。アプリは DB を
 `app_runtime`（表の読み書きだけ、表の作成・削除はできない）で使い、マイグレーションだけが持ち主の
 ユーザーで動きます。
+
+### バックアップと戻し方
+
+| 何を | どこに | 何日 |
+|---|---|---|
+| 好きな時刻（秒まで。5分ほど遅れ） | RDS の自動バックアップ | `db_backup_retention_days`（7） |
+| 毎日 3:00（日本時間）のスナップショット | AWS Backup の金庫 `<prefix>` | `db_backup_retention_days`（7） |
+| 毎月1日のスナップショット | AWS Backup の金庫 `<prefix>` | `backup_monthly_retention_days`（365） |
+| 両方の写し | `backup_copy_region` の金庫 `<prefix>-copy` | 上と同じ |
+| インスタンスを消したときの最後のスナップショット | RDS（`<prefix>-final`） | 消すまで |
+
+インスタンスを消しても自動バックアップは保存日数まで残ります（`delete_automated_backups = false`）。
+本番では `backup_copy_region`（例：大阪 `ap-northeast-3`）を入れると、スナップショットと秘密
+（DB のパスワード・2段階認証の鍵）が別のリージョンにも置かれます。`backup_vault_lock = true` で、
+期限前のスナップショットを消せなくなります（ガバナンスモード：管理者は外せる）。Valkey はカートしか
+持たないので、わざとバックアップしません（セッションは PostgreSQL）。
+
+**手元の DB**：`scripts/db-backup.sh` で `backups/*.dump` に保存（git には入りません）、
+`scripts/db-restore.sh backups/<ファイル>.dump` で手元の DB を消してから戻します。バックエンドは
+自分でつなぎ直します。
+
+**AWS で戻す**：上の「Restoring on AWS」のとおり。①今の DB の横に、指定した時刻の新しい
+インスタンスを作る（時刻は UTC。日本時間から9時間引く）→ ②名前を入れかえる（アプリは同じ
+アドレスのまま、数分エラーのあと自分でつなぎ直す）→ ③Terraform を新しいほうにつけかえて
+`terraform apply` → ④確かめてから古いほうを消す。数か月に1回は①だけ練習して、消しておきます。
+
+**2段階認証の鍵**（Secrets Manager の `<prefix>/mfa-key`）は、DB に入っている認証アプリの秘密を
+暗号にしているので、どのバックアップを戻すにもこの鍵が要ります。変えないこと。値はパスワード管理
+アプリなどにも控えておきます。消しても30日は戻せます。それでもなくしたら、管理者がユーザーごとに
+2段階認証を外し、本人に設定し直してもらいます。
 
 ### ほかのクラウドで動かす
 
