@@ -14,6 +14,7 @@ import com.example.app.user.UserDeletedEvent;
 import com.example.app.user.UserMapper;
 import java.time.Clock;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -95,14 +96,13 @@ class AccountService {
     mailer.send(
         user.email(),
         "Your password was changed",
-        """
-        Hello %s,
-
-        The password of your account was just changed, and every other device was logged out.
-
-        If this was not you, reset your password right away: %s
-        """
-            .formatted(user.displayName(), mailer.page(FORGOT_PASSWORD_PATH)));
+        "security-notice",
+        Map.of(
+            "name", user.displayName(),
+            "message",
+                "The password of your account was just changed, and every other device was"
+                    + " logged out.",
+            "resetUrl", mailer.page(FORGOT_PASSWORD_PATH)));
   }
 
   /**
@@ -131,21 +131,12 @@ class AccountService {
     mailer.send(
         newEmail,
         "Confirm your new email address",
-        """
-        Hello %s,
-
-        Open this link to use this address for your account from now on:
-
-        %s
-
-        The link works once and expires in %s. Until then, you keep logging in with %s. If you \
-        did not ask for this, you can ignore this email.
-        """
-            .formatted(
-                user.displayName(),
-                mailer.link(EMAIL_CHANGE_LINK_PATH, token),
-                Durations.describe(properties.emailVerificationTtl()),
-                user.email()));
+        "confirm-new-email",
+        Map.of(
+            "name", user.displayName(),
+            "link", mailer.link(EMAIL_CHANGE_LINK_PATH, token),
+            "expiresIn", Durations.describe(properties.emailVerificationTtl()),
+            "currentEmail", user.email()));
   }
 
   /**
@@ -169,14 +160,8 @@ class AccountService {
     mailer.send(
         user.email(),
         "Your email address was changed",
-        """
-        Hello %s,
-
-        Your account now uses %s instead of this address, and every device was logged out.
-
-        If this was not you, contact support right away.
-        """
-            .formatted(user.displayName(), newEmail));
+        "email-changed",
+        Map.of("name", user.displayName(), "newEmail", newEmail));
   }
 
   /**

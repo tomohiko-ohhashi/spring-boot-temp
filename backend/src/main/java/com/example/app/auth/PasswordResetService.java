@@ -6,6 +6,7 @@ import com.example.app.mail.Mailer;
 import com.example.app.user.User;
 import com.example.app.user.UserMapper;
 import java.time.Clock;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -73,20 +74,11 @@ public class PasswordResetService {
           mailer.send(
               user.email(),
               "Reset your password",
-              """
-              Hello %s,
-
-              Open this link to choose a new password:
-
-              %s
-
-              The link works once and expires in %s. If you did not ask for this, you \
-              can ignore this email: your password stays the same.
-              """
-                  .formatted(
-                      user.displayName(),
-                      mailer.link(LINK_PATH, token),
-                      Durations.describe(properties.passwordResetTtl())));
+              "reset-password",
+              Map.of(
+                  "name", user.displayName(),
+                  "link", mailer.link(LINK_PATH, token),
+                  "expiresIn", Durations.describe(properties.passwordResetTtl())));
           return true;
         })
         .orElse(false);

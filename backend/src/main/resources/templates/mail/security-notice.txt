@@ -1,0 +1,6 @@
+Hello [(${name})],
+
+[(${message})]
+
+If this was not you, reset your password right away: [(${resetUrl})]
+[# th:insert="~{mail/footer.txt}" /]
