@@ -1,5 +1,7 @@
 package com.example.app.auth;
 
+import com.example.app.audit.AuditAction;
+import com.example.app.audit.AuditLog;
 import com.example.app.auth.PasskeyDtos.PasskeyResponse;
 import com.example.app.auth.PasskeyMapper.Passkey;
 import com.example.app.auth.PasskeyMapper.PasskeyUser;
@@ -69,6 +71,7 @@ class PasskeyService {
       new HttpSessionPublicKeyCredentialCreationOptionsRepository();
   private final PublicKeyCredentialRequestOptionsRepository requestOptions =
       new HttpSessionPublicKeyCredentialRequestOptionsRepository();
+  private final AuditLog audit;
 
   PasskeyService(
       PasskeyMapper passkeys,
@@ -76,7 +79,8 @@ class PasskeyService {
       CurrentPasswordCheck passwordCheck,
       Mailer mailer,
       NotificationService notifications,
-      SecurityProperties properties) {
+      SecurityProperties properties,
+      AuditLog audit) {
     this.passkeys = passkeys;
     this.json = json;
     this.passwordCheck = passwordCheck;
@@ -99,6 +103,7 @@ class PasskeyService {
                 .build()));
     relyingParty.setCustomizeRequestOptions(
         options -> options.userVerification(UserVerificationRequirement.REQUIRED));
+    this.audit = audit;
   }
 
   @Transactional(readOnly = true)
@@ -163,6 +168,11 @@ class PasskeyService {
         passkeys
             .findById(credentialId)
             .orElseThrow(() -> new IllegalStateException("Passkey not stored"));
+    audit
+        .event(AuditAction.PASSKEY_ADDED)
+        .target("user", user.id())
+        .detail("label", label.trim())
+        .record();
     notify(user, "A passkey was added", "A passkey named \"" + label.trim() + "\" was added.");
     return toResponse(saved);
   }
@@ -178,6 +188,7 @@ class PasskeyService {
     if (passkeys.delete(user.id(), credentialId) == 0) {
       throw notFound();
     }
+    audit.event(AuditAction.PASSKEY_REMOVED).target("user", user.id()).record();
     notify(user, "A passkey was removed", "A passkey can no longer be used to log in.");
   }
 

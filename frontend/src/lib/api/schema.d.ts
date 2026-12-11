@@ -891,6 +891,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The audit log, newest first
+         * @description Logins, account changes and what admins did. Filters combine with AND.
+         */
+        get: operations["listAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/sessions": {
         parameters: {
             query?: never;
@@ -1074,7 +1094,7 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             role: "USER" | "SUPPORT" | "ADMIN";
-            permissions: ("USER_READ" | "USER_WRITE" | "PRODUCT_WRITE" | "NOTICE_SEND")[];
+            permissions: ("USER_READ" | "USER_WRITE" | "PRODUCT_WRITE" | "NOTICE_SEND" | "AUDIT_READ")[];
             emailVerified: boolean;
             enabled: boolean;
             /** Format: date-time */
@@ -1311,7 +1331,7 @@ export interface components {
             /** @enum {string} */
             name: "USER" | "SUPPORT" | "ADMIN";
             description: string;
-            permissions: ("USER_READ" | "USER_WRITE" | "PRODUCT_WRITE" | "NOTICE_SEND")[];
+            permissions: ("USER_READ" | "USER_WRITE" | "PRODUCT_WRITE" | "NOTICE_SEND" | "AUDIT_READ")[];
         };
         PageResponseProductAdminResponse: {
             content: components["schemas"]["ProductAdminResponse"][];
@@ -1323,6 +1343,28 @@ export interface components {
             totalElements: number;
             /** Format: int32 */
             totalPages: number;
+        };
+        AuditEventResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** @enum {string} */
+            action: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "ACCOUNT_CREATED" | "EMAIL_CONFIRMED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "EMAIL_CHANGED" | "ACCOUNT_DELETED" | "MFA_ENABLED" | "MFA_DISABLED" | "BACKUP_CODES_REPLACED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "SESSION_ENDED" | "OTHER_SESSIONS_ENDED" | "USER_ROLE_CHANGED" | "USER_ENABLED" | "USER_DISABLED" | "USER_SESSIONS_ENDED" | "USER_MFA_RESET" | "USER_PASSWORD_RESET_SENT" | "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "NOTICE_SENT";
+            /** Format: uuid */
+            actorId: string | null;
+            actorEmail: string | null;
+            targetType: string | null;
+            targetId: string | null;
+            clientIp: string | null;
+            userAgent: string | null;
+            details: {
+                [key: string]: unknown;
+            };
+        };
+        CursorPageAuditEventResponse: {
+            items: components["schemas"]["AuditEventResponse"][];
+            nextCursor: string | null;
         };
         TermsStatusResponse: {
             version: string;
@@ -3687,6 +3729,52 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RoleResponse"][];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listAuditEvents: {
+        parameters: {
+            query?: {
+                action?: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "ACCOUNT_CREATED" | "EMAIL_CONFIRMED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "EMAIL_CHANGED" | "ACCOUNT_DELETED" | "MFA_ENABLED" | "MFA_DISABLED" | "BACKUP_CODES_REPLACED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "SESSION_ENDED" | "OTHER_SESSIONS_ENDED" | "USER_ROLE_CHANGED" | "USER_ENABLED" | "USER_DISABLED" | "USER_SESSIONS_ENDED" | "USER_MFA_RESET" | "USER_PASSWORD_RESET_SENT" | "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "NOTICE_SENT" | null;
+                user?: string | null;
+                email?: string | null;
+                from?: string | null;
+                to?: string | null;
+                cursor?: string | null;
+                size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CursorPageAuditEventResponse"];
                 };
             };
             /** @description Client error */

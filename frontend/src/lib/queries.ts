@@ -17,6 +17,7 @@ import {
   toRequest,
   unsubscribeBrowser,
 } from "./push";
+import { type AuditAction, dateRange } from "./audit";
 import {
   startAuthentication,
   startRegistration,
@@ -41,6 +42,7 @@ export const queryKeys = {
   adminUser: (id: string) => ["admin", "users", "detail", id] as const,
   adminRoles: ["admin", "roles"] as const,
   adminProducts: (q: string, page: number) => ["admin", "products", q, page] as const,
+  auditEvents: (filter: AuditFilter) => ["admin", "audit-events", filter] as const,
   cart: ["cart"] as const,
   exchangeRates: ["exchange-rates"] as const,
   sessions: ["account", "sessions"] as const,
@@ -242,6 +244,39 @@ export function useAdminUsers(filter: UserFilter, page: number) {
         }),
       ),
     placeholderData: (previous) => previous,
+  });
+}
+
+/** What the audit log is narrowed to; empty strings mean "any". */
+export type AuditFilter = {
+  action: AuditAction | "";
+  user: string;
+  email: string;
+  from: string;
+  to: string;
+};
+
+/** The audit log, newest first, a page at a time ("Load more"). */
+export function useAuditEvents(filter: AuditFilter) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.auditEvents(filter),
+    queryFn: async ({ pageParam }) =>
+      unwrap(
+        await api.GET("/api/admin/audit-events", {
+          params: {
+            query: {
+              action: filter.action || undefined,
+              user: filter.user || undefined,
+              email: filter.email || undefined,
+              ...dateRange(filter.from, filter.to),
+              size: 50,
+              ...(pageParam ? { cursor: pageParam } : {}),
+            },
+          },
+        }),
+      ),
+    initialPageParam: "",
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 }
 

@@ -65,7 +65,8 @@ export const zUserResponse = z.object({
         'USER_READ',
         'USER_WRITE',
         'PRODUCT_WRITE',
-        'NOTICE_SEND'
+        'NOTICE_SEND',
+        'AUDIT_READ'
     ])),
     emailVerified: z.boolean(),
     enabled: z.boolean(),
@@ -307,7 +308,8 @@ export const zRoleResponse = z.object({
         'USER_READ',
         'USER_WRITE',
         'PRODUCT_WRITE',
-        'NOTICE_SEND'
+        'NOTICE_SEND',
+        'AUDIT_READ'
     ]))
 });
 
@@ -317,6 +319,50 @@ export const zPageResponseProductAdminResponse = z.object({
     size: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     totalElements: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
     totalPages: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zAuditEventResponse = z.object({
+    id: z.uuid(),
+    occurredAt: z.iso.datetime(),
+    action: z.enum([
+        'LOGIN',
+        'LOGIN_FAILED',
+        'LOGOUT',
+        'ACCOUNT_CREATED',
+        'EMAIL_CONFIRMED',
+        'PASSWORD_CHANGED',
+        'PASSWORD_RESET',
+        'EMAIL_CHANGED',
+        'ACCOUNT_DELETED',
+        'MFA_ENABLED',
+        'MFA_DISABLED',
+        'BACKUP_CODES_REPLACED',
+        'PASSKEY_ADDED',
+        'PASSKEY_REMOVED',
+        'SESSION_ENDED',
+        'OTHER_SESSIONS_ENDED',
+        'USER_ROLE_CHANGED',
+        'USER_ENABLED',
+        'USER_DISABLED',
+        'USER_SESSIONS_ENDED',
+        'USER_MFA_RESET',
+        'USER_PASSWORD_RESET_SENT',
+        'PRODUCT_CREATED',
+        'PRODUCT_UPDATED',
+        'NOTICE_SENT'
+    ]),
+    actorId: z.uuid().nullable(),
+    actorEmail: z.string().nullable(),
+    targetType: z.string().nullable(),
+    targetId: z.string().nullable(),
+    clientIp: z.string().nullable(),
+    userAgent: z.string().nullable(),
+    details: z.record(z.string(), z.unknown())
+});
+
+export const zCursorPageAuditEventResponse = z.object({
+    items: z.array(zAuditEventResponse),
+    nextCursor: z.string().nullable()
 });
 
 export const zTermsStatusResponse = z.object({
@@ -764,6 +810,47 @@ export const zGet2Response = zUserDetailResponse;
  * OK
  */
 export const zRolesResponse = z.array(zRoleResponse);
+
+export const zListAuditEventsQuery = z.object({
+    action: z.enum([
+        'LOGIN',
+        'LOGIN_FAILED',
+        'LOGOUT',
+        'ACCOUNT_CREATED',
+        'EMAIL_CONFIRMED',
+        'PASSWORD_CHANGED',
+        'PASSWORD_RESET',
+        'EMAIL_CHANGED',
+        'ACCOUNT_DELETED',
+        'MFA_ENABLED',
+        'MFA_DISABLED',
+        'BACKUP_CODES_REPLACED',
+        'PASSKEY_ADDED',
+        'PASSKEY_REMOVED',
+        'SESSION_ENDED',
+        'OTHER_SESSIONS_ENDED',
+        'USER_ROLE_CHANGED',
+        'USER_ENABLED',
+        'USER_DISABLED',
+        'USER_SESSIONS_ENDED',
+        'USER_MFA_RESET',
+        'USER_PASSWORD_RESET_SENT',
+        'PRODUCT_CREATED',
+        'PRODUCT_UPDATED',
+        'NOTICE_SENT'
+    ]).optional(),
+    user: z.uuid().nullish(),
+    email: z.string().min(0).max(254).nullish(),
+    from: z.iso.datetime().nullish(),
+    to: z.iso.datetime().nullish(),
+    cursor: z.string().min(0).max(200).nullish(),
+    size: z.int().gte(1).lte(100).nullish()
+});
+
+/**
+ * OK
+ */
+export const zListAuditEventsResponse = zCursorPageAuditEventResponse;
 
 /**
  * No Content

@@ -1,5 +1,7 @@
 package com.example.app.user;
 
+import com.example.app.audit.AuditAction;
+import com.example.app.audit.AuditLog;
 import com.example.app.auth.AccountDtos.SessionResponse;
 import com.example.app.auth.DeviceSessions;
 import com.example.app.auth.MfaService;
@@ -26,18 +28,21 @@ class AdminUserService {
   private final PasswordResetService passwordReset;
   private final MfaService mfa;
   private final Clock clock;
+  private final AuditLog audit;
 
   AdminUserService(
       UserMapper users,
       DeviceSessions deviceSessions,
       PasswordResetService passwordReset,
       MfaService mfa,
-      Clock clock) {
+      Clock clock,
+      AuditLog audit) {
     this.users = users;
     this.deviceSessions = deviceSessions;
     this.passwordReset = passwordReset;
     this.mfa = mfa;
     this.clock = clock;
+    this.audit = audit;
   }
 
   @Transactional(readOnly = true)
@@ -64,6 +69,7 @@ class AdminUserService {
   void endSessions(UUID actorId, UUID userId) {
     User user = find(actorId, userId, "Use the account page to log out your own devices.");
     deviceSessions.endAllExcept(user.email(), null);
+    targeting(AuditAction.USER_SESSIONS_ENDED, user).record();
   }
 
   /**
@@ -79,6 +85,7 @@ class AdminUserService {
     if (!passwordReset.sendLink(user)) {
       throw new TooManyRequestsException("A link was sent a moment ago. Try again later.");
     }
+    targeting(AuditAction.USER_PASSWORD_RESET_SENT, user).record();
   }
 
   /** Whether the user logs in with a second factor. */
@@ -108,6 +115,10 @@ class AdminUserService {
     }
     User updated = users.updateRole(userId, role, clock.instant()).orElseThrow(this::notFound);
     deviceSessions.endAllExcept(user.email(), null);
+    targeting(AuditAction.USER_ROLE_CHANGED, user)
+        .detail("from", user.role())
+        .detail("to", role)
+        .record();
     return updated;
   }
 
@@ -125,7 +136,13 @@ class AdminUserService {
     if (!enabled) {
       deviceSessions.endAllExcept(user.email(), null);
     }
+    targeting(enabled ? AuditAction.USER_ENABLED : AuditAction.USER_DISABLED, user).record();
     return updated;
+  }
+
+  /** An event about the user, with their email: the user may be deleted later. */
+  private AuditLog.Event targeting(AuditAction action, User user) {
+    return audit.event(action).target("user", user.id()).detail("email", user.email());
   }
 
   private User find(UUID actorId, UUID userId, String selfMessage) {

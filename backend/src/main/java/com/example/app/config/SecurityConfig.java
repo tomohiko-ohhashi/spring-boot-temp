@@ -1,5 +1,8 @@
 package com.example.app.config;
 
+import com.example.app.audit.AuditAction;
+import com.example.app.audit.AuditLog;
+import com.example.app.auth.AppUserPrincipal;
 import com.example.app.auth.DeviceSessions;
 import com.example.app.auth.SessionsEndedEvent;
 import com.example.app.common.ApiPaths;
@@ -60,7 +63,8 @@ public class SecurityConfig {
       HttpSecurity http,
       CookieCsrfTokenRepository csrfTokenRepository,
       ProblemResponseWriter problemResponses,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      AuditLog audit) {
     http.authorizeHttpRequests(auth ->
             auth.requestMatchers(HttpMethod.GET, ApiPaths.AUTH_CSRF)
                 .permitAll()
@@ -102,6 +106,10 @@ public class SecurityConfig {
                 .logoutUrl(ApiPaths.AUTH_LOGOUT)
                 // Runs before the session is invalidated: tells features tied to this device.
                 .addLogoutHandler((request, response, authentication) -> {
+                  if (authentication != null
+                      && authentication.getPrincipal() instanceof AppUserPrincipal user) {
+                    audit.event(AuditAction.LOGOUT).actor(user.id(), user.email()).record();
+                  }
                   HttpSession session = request.getSession(false);
                   if (session != null) {
                     events.publishEvent(

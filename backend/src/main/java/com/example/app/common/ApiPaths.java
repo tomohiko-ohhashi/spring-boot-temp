@@ -105,6 +105,7 @@ public final class ApiPaths {
   public static final String ADMIN_PRODUCTS = ADMIN + "/products";
   public static final String ADMIN_PRODUCT = ADMIN_PRODUCTS + "/{id}";
   public static final String ADMIN_NOTICES = ADMIN + "/notices";
+  public static final String ADMIN_AUDIT_EVENTS = ADMIN + "/audit-events";
 
   /** Health checks for the load balancer and container platforms. */
   public static final String HEALTH = "/actuator/health";
