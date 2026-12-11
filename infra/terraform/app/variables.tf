@@ -233,3 +233,27 @@ variable "batch_timezone" {
   type        = string
   default     = "Asia/Tokyo"
 }
+
+variable "alarm_email" {
+  description = "Email address that gets the alarms (confirm the subscription email AWS sends). null = alarms only go to the SNS topic (subscribe Slack, PagerDuty... there)."
+  type        = string
+  default     = null
+}
+
+variable "tracing_sampling_probability" {
+  description = "Share of backend requests traced into AWS X-Ray (0-1). Traces cost money past the free tier."
+  type        = number
+  default     = 0.1
+}
+
+variable "login_failure_alarm_threshold" {
+  description = "Alarm when more logins than this fail within 5 minutes (someone guessing passwords)."
+  type        = number
+  default     = 100
+}
+
+variable "alb_log_retention_days" {
+  description = "Days to keep the load balancer's access logs in S3."
+  type        = number
+  default     = 90
+}

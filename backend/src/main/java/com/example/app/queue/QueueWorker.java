@@ -1,5 +1,7 @@
 package com.example.app.queue;
 
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.HashMap;
@@ -28,6 +30,7 @@ class QueueWorker {
 
   private static final Logger log = LoggerFactory.getLogger(QueueWorker.class);
   private static final int MAX_ERROR_LENGTH = 2000;
+  static final String TASK_OBSERVATION = "app.queue.task";
 
   private final TaskQueueMapper tasks;
   private final Map<String, TaskHandler<?>> handlers;
@@ -35,6 +38,7 @@ class QueueWorker {
   private final TransactionTemplate transaction;
   private final QueueProperties properties;
   private final Clock clock;
+  private final ObservationRegistry observations;
 
   QueueWorker(
       TaskQueueMapper tasks,
@@ -42,13 +46,15 @@ class QueueWorker {
       JsonMapper json,
       TransactionTemplate transaction,
       QueueProperties properties,
-      Clock clock) {
+      Clock clock,
+      ObservationRegistry observations) {
     this.tasks = tasks;
     this.handlers = byType(handlers);
     this.json = json;
     this.transaction = transaction;
     this.properties = properties;
     this.clock = clock;
+    this.observations = observations;
   }
 
   @Scheduled(
@@ -90,7 +96,12 @@ class QueueWorker {
     if (handler == null) {
       throw new UnknownTaskException(task.type());
     }
-    handle(handler, task.payload());
+    // One trace and one timer per task ("app.queue.task", tagged with its type); the polling
+    // around it is not traced (QueueObservations).
+    Observation.createNotStarted(TASK_OBSERVATION, observations)
+        .contextualName("task " + task.type())
+        .lowCardinalityKeyValue("task.type", task.type())
+        .observe(() -> handle(handler, task.payload()));
   }
 
   private <T> void handle(TaskHandler<T> handler, String payload) {
