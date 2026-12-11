@@ -7,6 +7,7 @@ import { unwrap } from "./api/problem";
 import { validate } from "./api/validation";
 import * as v from "./api/zod.gen";
 import type { components } from "./api/schema";
+import { type CartProduct, withQuantity } from "./cart";
 import {
   startAuthentication,
   startRegistration,
@@ -29,7 +30,6 @@ export const queryKeys = {
   adminUser: (id: string) => ["admin", "users", "detail", id] as const,
   adminRoles: ["admin", "roles"] as const,
   adminProducts: (q: string, page: number) => ["admin", "products", q, page] as const,
-  products: ["products"] as const,
   cart: ["cart"] as const,
   sessions: ["account", "sessions"] as const,
   mfa: ["account", "mfa"] as const,
@@ -267,13 +267,10 @@ export function useAdminProducts(q: string, page: number) {
 }
 
 /** After a catalog change both the master and the shop's list are stale. */
+/** The shop is rendered on the server, so only the admin list is cached here. */
 function useInvalidateProducts() {
   const queryClient = useQueryClient();
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["admin", "products"] }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.products }),
-    ]);
+  return () => queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
 }
 
 export function useCreateProduct() {
@@ -299,14 +296,6 @@ export function useUpdateProduct() {
   });
 }
 
-export function useProducts() {
-  return useQuery({
-    queryKey: queryKeys.products,
-    queryFn: async () => unwrap(await api.GET("/api/products")),
-    staleTime: 60_000,
-  });
-}
-
 export function useCart() {
   return useQuery({
     queryKey: queryKeys.cart,
@@ -315,19 +304,41 @@ export function useCart() {
 }
 
 /** Adds a product or changes its quantity. The response is the whole updated cart. */
+/**
+ * Sets a product's quantity. Optimistic: the cart changes at once and goes back if the server
+ * refuses. Pass `product` when it is not in the cart yet, so it can be shown right away.
+ */
 export function useSetCartQuantity() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ productId, quantity }: { productId: string; quantity: number }) =>
+    mutationFn: async ({ productId, quantity }: CartQuantityChange) =>
       unwrap(
         await api.PUT("/api/cart/items/{productId}", {
           params: { path: { productId } },
           body: { quantity },
         }),
       ),
+    onMutate: async ({ productId, quantity, product }) => {
+      // A refetch already on its way would overwrite the optimistic cart with an older one.
+      await queryClient.cancelQueries({ queryKey: queryKeys.cart });
+      const previous = queryClient.getQueryData<Cart>(queryKeys.cart);
+      if (previous) {
+        queryClient.setQueryData(
+          queryKeys.cart,
+          withQuantity(previous, productId, quantity, product),
+        );
+      }
+      return { previous };
+    },
+    onError: (_error, _change, context) => {
+      if (context?.previous) queryClient.setQueryData(queryKeys.cart, context.previous);
+    },
+    // The server's cart is the truth (prices are read there).
     onSuccess: (cart) => queryClient.setQueryData(queryKeys.cart, cart),
   });
 }
+
+type CartQuantityChange = { productId: string; quantity: number; product?: CartProduct };
 
 export function useRemoveFromCart() {
   const queryClient = useQueryClient();

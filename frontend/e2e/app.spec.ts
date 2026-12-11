@@ -517,3 +517,36 @@ test("the bell shows notifications, and admins can send a notice", async ({ page
   await page.getByRole("button", { name: new RegExp(title) }).click();
   await expect(page).toHaveURL(/\/shop$/);
 });
+
+test("the shop searches through the URL; themes; unknown pages get the ghost", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("user@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("user-password");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  // Server-rendered with the search from the URL.
+  await page.goto("/shop?q=mug");
+  const search = page.getByRole("searchbox", { name: "Search products" });
+  await expect(search).toHaveValue("mug");
+  await expect(page.getByRole("listitem").filter({ hasText: "Coffee mug" })).toBeVisible();
+  await search.fill("no-such-thing");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page).toHaveURL(/\/shop\?q=no-such-thing$/);
+  await expect(page.getByText("No product matches “no-such-thing”.")).toBeVisible();
+  await page.goBack();
+  await expect(search).toHaveValue("mug");
+
+  // light → dark → system
+  await page.getByRole("button", { name: /^Theme: system/ }).click();
+  await page.getByRole("button", { name: /^Theme: light/ }).click();
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await page.getByRole("button", { name: /^Theme: dark/ }).click();
+
+  await page.goto("/no-such-page");
+  await expect(page.getByRole("heading", { name: "This page went for a walk" })).toBeVisible();
+  await page.getByRole("button", { name: "Poke the ghost" }).click();
+  await expect(page.getByText("Boo! (Sorry. Reflex.)")).toBeVisible();
+});

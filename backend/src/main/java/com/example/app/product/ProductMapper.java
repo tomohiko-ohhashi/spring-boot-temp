@@ -13,8 +13,8 @@ import org.jspecify.annotations.Nullable;
 @Mapper
 public interface ProductMapper {
 
-  /** Products that can be bought, by name. */
-  List<Product> findActive();
+  /** Products that can be bought, by name; {@code query} (a LIKE pattern) matches SKU or name. */
+  List<Product> findActive(@Param("query") @Nullable String query);
 
   Optional<Product> findActiveById(UUID id);
 

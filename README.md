@@ -235,6 +235,21 @@ tab gets focus); `/notifications` lists them newest first and opens each one's l
 - Every query is scoped by the user; someone else's notification is a 404.
 - Old notifications are kept for now; delete read ones after a while once scheduled jobs exist.
 
+### Frontend patterns
+
+Each common page shape has one working example to copy:
+
+| Pattern | Where | How |
+|---|---|---|
+| Server rendering (SSR) | `/shop` product list | A Server Component (`components/shop/product-list.tsx`) calls the API with `serverApi()` (`lib/api/server.ts`: typed like the browser client, passes on the session cookie) inside `<Suspense>`, so the shell shows at once and the products stream in |
+| Search in the URL | `/shop?q=mug` | `next/form` submits as a client-side navigation; the URL can be shared and Back undoes a search, and the form works before JavaScript loads |
+| Optimistic update | cart `+` / `-` / Add to cart | `useSetCartQuantity` changes the cached cart at once (`lib/cart.ts`), rolls back on error, then takes the server's cart |
+| Infinite scroll | `/notifications` | `LoadMore` (`components/layout/load-more.tsx`) loads the next cursor page near the bottom (IntersectionObserver) and is a real button too. `/notes` keeps an explicit "Load more" |
+| Loading | `(app)/loading.tsx` | Shown at once while a page is prepared |
+| Errors | `(app)/error.tsx`, `global-error.tsx` | "Try again" re-renders the page (`retry()`); the header stays |
+| 404 | `app/not-found.tsx` | A ghost that floats (still for users who ask for less motion) and talks when poked |
+| Dark mode | header and home page | `ThemeToggle` cycles light, dark, system; next-themes sets the `dark` class before the page paints |
+
 ### Adding a feature (the sample `notes` feature is the pattern)
 
 1. **Migration**: add `backend/src/main/resources/db/migration/V7__create_xxx.sql` with
@@ -649,6 +664,21 @@ API は `@RequirePermission(Permission.USER_WRITE)` のように守ります。
 
 Admin のメニューは権限で見られる画面だけ出します（`frontend/src/lib/permissions.ts` の `adminSections`）。
 画面を足すときはここと `app/(app)/admin/` に足します。
+
+### フロントの形のサンプル
+
+よくある画面の形を、それぞれ1か所ずつ動く見本にしています：
+
+| 形 | 場所 | しくみ |
+|---|---|---|
+| サーバーで描画（SSR） | `/shop` の商品一覧 | Server Component（`components/shop/product-list.tsx`）が `serverApi()`（`lib/api/server.ts`。ブラウザと同じ型つきで、セッションの Cookie を渡す）で API を呼びます。`<Suspense>` の中なので、枠がすぐ出て商品があとから流れこみます |
+| 検索を URL に | `/shop?q=mug` | `next/form` が画面内の移動として送ります。URL を共有でき、戻るで検索を戻せ、JS が届く前でも動きます |
+| 楽観的更新 | カートの `+` `-`・Add to cart | `useSetCartQuantity` がキャッシュのカートをすぐ変え（`lib/cart.ts`）、失敗したら戻し、最後はサーバーのカートに合わせます |
+| 無限スクロール | `/notifications` | `LoadMore`（`components/layout/load-more.tsx`）が下に近づくと次のページを読みます（IntersectionObserver）。ボタンとしても押せます。`/notes` は「Load more」のまま |
+| 読み込み中 | `(app)/loading.tsx` | 画面の用意ができるまで、すぐに出ます |
+| エラー | `(app)/error.tsx`・`global-error.tsx` | 「Try again」で描き直します（`retry()`）。ヘッダーは残ります |
+| 404 | `app/not-found.tsx` | ふわふわ浮くおばけ（動きを減らす設定の人には止まって見えます）。つつくとしゃべります |
+| ダークモード | ヘッダーとトップページ | `ThemeToggle` でライト → ダーク → OS に合わせる、の順に切りかえ。next-themes が描く前に `dark` クラスをつけるので、ちらつきません |
 
 ### ER 図と表の説明
 

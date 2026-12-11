@@ -3,6 +3,7 @@
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { CheckCheckIcon, ChevronRightIcon } from "lucide-react";
+import { LoadMore } from "@/components/layout/load-more";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -59,16 +60,11 @@ export function NotificationsView() {
         </ul>
       )}
 
-      {notifications.hasNextPage && (
-        <Button
-          variant="outline"
-          className="self-center"
-          disabled={notifications.isFetchingNextPage}
-          onClick={() => notifications.fetchNextPage()}
-        >
-          {notifications.isFetchingNextPage ? "Loading..." : "Load more"}
-        </Button>
-      )}
+      <LoadMore
+        hasMore={notifications.hasNextPage}
+        loading={notifications.isFetchingNextPage}
+        onLoadMore={() => notifications.fetchNextPage()}
+      />
     </div>
   );
 }

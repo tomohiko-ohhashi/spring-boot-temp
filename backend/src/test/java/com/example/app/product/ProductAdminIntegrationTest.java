@@ -77,6 +77,11 @@ class ProductAdminIntegrationTest {
 
     JsonNode none = admin.get(ApiPaths.ADMIN_PRODUCTS + "?q=%25").json();
     assertThat(none.get("totalElements").asLong()).isZero();
+
+    // The shop searches the same way, but only what is for sale.
+    JsonNode shop = admin.get(ApiPaths.PRODUCTS + "?q=" + marker.toLowerCase()).json();
+    assertThat(shop).hasSize(1);
+    assertThat(shop.get(0).get("sku").asString()).isEqualTo(marker + "-1");
   }
 
   @Test

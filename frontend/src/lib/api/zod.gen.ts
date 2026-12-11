@@ -575,6 +575,10 @@ export const zDeleteAccountBody = zDeleteAccountRequest;
  */
 export const zDeleteAccountResponse = z.void();
 
+export const zList3Query = z.object({
+    q: z.string().min(0).max(100).nullish()
+});
+
 /**
  * OK
  */

@@ -7,6 +7,7 @@ import { Suspense, useEffect, type ReactNode } from "react";
 import { BellIcon, LogOutIcon } from "lucide-react";
 import { VerifyEmailBanner } from "@/components/account/verify-email-banner";
 import { TermsDialog } from "@/components/legal/terms-dialog";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -52,6 +53,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <CurrentNav items={nav} />
           </Suspense>
           <div className="ml-auto flex items-center gap-3 text-sm">
+            <ThemeToggle />
             {user ? (
               <>
                 <Suspense

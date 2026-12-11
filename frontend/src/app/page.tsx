@@ -2,6 +2,7 @@ import Link from "next/link";
 import { DatabaseIcon, LockKeyholeIcon, RocketIcon, ServerIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 
 const features = [
   {
@@ -28,7 +29,10 @@ const features = [
 
 export default function Home() {
   return (
-    <main className="mx-auto flex max-w-5xl flex-col gap-12 px-6 py-20">
+    <main className="relative mx-auto flex max-w-5xl flex-col gap-12 px-6 py-20">
+      <div className="absolute top-6 right-6">
+        <ThemeToggle />
+      </div>
       <section className="flex flex-col items-start gap-6">
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
           Spring Boot + Next.js
