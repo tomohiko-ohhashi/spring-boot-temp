@@ -20,7 +20,8 @@ INSERT INTO roles (name, description) VALUES
 INSERT INTO role_permissions (role, permission) VALUES
     ('SUPPORT', 'USER_READ'),
     ('ADMIN', 'USER_READ'),
-    ('ADMIN', 'USER_WRITE');
+    ('ADMIN', 'USER_WRITE'),
+    ('ADMIN', 'PRODUCT_WRITE');
 
 -- Application users.
 -- uuidv7() is built into PostgreSQL 18: time-ordered UUIDs keep B-tree indexes compact.

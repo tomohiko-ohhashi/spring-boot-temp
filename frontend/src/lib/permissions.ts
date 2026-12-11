@@ -12,3 +12,13 @@ export function can(
 ): boolean {
   return !!user?.permissions.includes(permission);
 }
+
+const ADMIN_SECTIONS = [
+  { href: "/admin" as const, label: "Users", permission: "USER_READ" },
+  { href: "/admin/products" as const, label: "Products", permission: "PRODUCT_WRITE" },
+] satisfies { href: string; label: string; permission: Permission }[];
+
+/** The admin screens the user may open, in menu order. Empty means no Admin menu at all. */
+export function adminSections(user: { permissions: readonly Permission[] } | null | undefined) {
+  return ADMIN_SECTIONS.filter((section) => can(user, section.permission));
+}
