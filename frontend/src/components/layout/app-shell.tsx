@@ -3,7 +3,7 @@ import type { Route } from "next";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
 import { LogOutIcon } from "lucide-react";
 import { VerifyEmailBanner } from "@/components/account/verify-email-banner";
 import { Badge } from "@/components/ui/badge";
@@ -14,62 +14,47 @@ import { adminSections } from "@/lib/permissions";
 import { roleLabel } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
-/** Header + auth gate for every page under (app). The backend still authorizes each call. */
+/**
+ * Header + auth gate for every page under (app). The backend still authorizes each call.
+ *
+ * Everything that reads the URL (usePathname) sits in its own Suspense boundary: on a dynamic
+ * route such as /admin/users/[id] the path is only known at request time, and Next.js prerenders
+ * the rest of the shell around it.
+ */
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname();
   const { data: user, isPending } = useCurrentUser();
   const logout = useLogout();
 
-  useEffect(() => {
-    if (!isPending && user === null) {
-      router.replace(`/login?next=${encodeURIComponent(pathname)}` as Route);
-    }
-  }, [isPending, user, pathname, router]);
-
   const admin = adminSections(user);
-  const nav = [
-    { href: "/notes" as const, area: "/notes", label: "Notes", show: true },
-    { href: "/shop" as const, area: "/shop", label: "Shop", show: true },
+  const nav: NavItem[] = [
+    { href: "/notes", area: "/notes", label: "Notes", show: true },
+    { href: "/shop", area: "/shop", label: "Shop", show: true },
     // Opens the first admin screen the user may see.
     { href: admin[0]?.href ?? "/admin", area: "/admin", label: "Admin", show: admin.length > 0 },
   ];
 
   return (
     <div className="min-h-dvh">
+      <Suspense fallback={null}>
+        <LoginRedirect loggedOut={!isPending && user === null} />
+      </Suspense>
       <header className="border-b">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-6 px-6">
           <Link href="/" className="font-semibold">
             App
           </Link>
-          <nav className="flex gap-4 text-sm">
-            {nav
-              .filter((item) => item.show)
-              .map((item) => (
-                <Link
-                  key={item.area}
-                  href={item.href}
-                  className={cn(
-                    "text-muted-foreground transition-colors hover:text-foreground",
-                    pathname.startsWith(item.area) && "text-foreground",
-                  )}
-                >
-                  {item.label}
-                </Link>
-              ))}
-          </nav>
+          <Suspense fallback={<Nav items={nav} pathname="" />}>
+            <CurrentNav items={nav} />
+          </Suspense>
           <div className="ml-auto flex items-center gap-3 text-sm">
             {user ? (
               <>
-                <Link
-                  href="/account"
-                  className={cn(
-                    "text-muted-foreground transition-colors hover:text-foreground",
-                    pathname.startsWith("/account") && "text-foreground",
-                  )}
+                <Suspense
+                  fallback={<NavLink href="/account" label={user.displayName} active={false} />}
                 >
-                  {user.displayName}
-                </Link>
+                  <CurrentNavLink href="/account" area="/account" label={user.displayName} />
+                </Suspense>
                 {user.role !== "USER" && <Badge variant="secondary">{roleLabel(user.role)}</Badge>}
                 <Button
                   variant="ghost"
@@ -101,5 +86,58 @@ export function AppShell({ children }: { children: ReactNode }) {
         {!user && <Skeleton className="h-48" />}
       </main>
     </div>
+  );
+}
+
+type NavItem = { href: Route; area: string; label: string; show: boolean };
+
+/** Sends a logged-out visitor to /login, remembering where they were. */
+function LoginRedirect({ loggedOut }: { loggedOut: boolean }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  useEffect(() => {
+    if (loggedOut) {
+      router.replace(`/login?next=${encodeURIComponent(pathname)}` as Route);
+    }
+  }, [loggedOut, pathname, router]);
+  return null;
+}
+
+function CurrentNav({ items }: { items: NavItem[] }) {
+  return <Nav items={items} pathname={usePathname()} />;
+}
+
+function Nav({ items, pathname }: { items: NavItem[]; pathname: string }) {
+  return (
+    <nav className="flex gap-4 text-sm">
+      {items
+        .filter((item) => item.show)
+        .map((item) => (
+          <NavLink
+            key={item.area}
+            href={item.href}
+            label={item.label}
+            active={pathname.startsWith(item.area)}
+          />
+        ))}
+    </nav>
+  );
+}
+
+function CurrentNavLink({ href, area, label }: { href: Route; area: string; label: string }) {
+  return <NavLink href={href} label={label} active={usePathname().startsWith(area)} />;
+}
+
+function NavLink({ href, label, active }: { href: Route; label: string; active: boolean }) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "text-muted-foreground transition-colors hover:text-foreground",
+        active && "text-foreground",
+      )}
+    >
+      {label}
+    </Link>
   );
 }
