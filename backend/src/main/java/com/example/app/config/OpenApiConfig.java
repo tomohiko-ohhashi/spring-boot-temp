@@ -1,5 +1,9 @@
 package com.example.app.config;
 
+import io.swagger.v3.core.converter.AnnotatedType;
+import io.swagger.v3.core.converter.ModelConverter;
+import io.swagger.v3.core.converter.ModelConverterContext;
+import io.swagger.v3.core.util.Json;
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.info.Info;
 import io.swagger.v3.oas.models.media.Content;
@@ -11,9 +15,14 @@ import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -96,4 +105,50 @@ class OpenApiConfig {
       }
     };
   }
+
+  /**
+   * {@code @NotBlank} next to {@code @Size(max = ...)} comes out as {@code minLength: 0}, which
+   * would let the frontend's generated Zod schemas accept an empty string. Raise it to 1 so the
+   * browser catches an empty field before sending it (the backend still rejects blanks).
+   */
+  @Bean
+  ModelConverter notBlankMeansMinLengthOne() {
+    return new NotBlankMinLength();
+  }
+
+  private static final class NotBlankMinLength implements ModelConverter {
+
+    @Override
+    @SuppressWarnings("rawtypes") // swagger-core's Schema API is raw
+    public @Nullable Schema resolve(
+        AnnotatedType type, ModelConverterContext context, Iterator<ModelConverter> chain) {
+      Schema resolved = chain.hasNext() ? chain.next().resolve(type, context, chain) : null;
+      Class<?> raw = Json.mapper().constructType(type.getType()).getRawClass();
+      if (resolved == null || !raw.isRecord()) {
+        return resolved;
+      }
+      Schema model =
+          resolved.get$ref() == null
+              ? resolved
+              : context.getDefinedModels().get(resolved.get$ref().replace(REF_PREFIX, ""));
+      if (model == null || model.getProperties() == null) {
+        return resolved;
+      }
+      for (RecordComponent component : raw.getRecordComponents()) {
+        Schema property = (Schema) model.getProperties().get(component.getName());
+        Integer minLength = property == null ? null : property.getMinLength();
+        if (property != null && notBlank(component) && (minLength == null || minLength < 1)) {
+          property.setMinLength(1);
+        }
+      }
+      return resolved;
+    }
+
+    private static boolean notBlank(RecordComponent component) {
+      return component.getAccessor().isAnnotationPresent(NotBlank.class)
+          || component.getAccessor().isAnnotationPresent(NotEmpty.class);
+    }
+  }
+
+  private static final String REF_PREFIX = "#/components/schemas/";
 }

@@ -4,6 +4,8 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { api } from "./api/client";
 import { CSRF_HEADER, csrfToken } from "./api/csrf";
 import { unwrap } from "./api/problem";
+import { validate } from "./api/validation";
+import * as v from "./api/zod.gen";
 import type { components } from "./api/schema";
 
 export type User = components["schemas"]["UserResponse"];
@@ -41,8 +43,10 @@ export function useCurrentUser() {
 export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { email: string; password: string }) =>
-      unwrap(await api.POST("/api/auth/login", { body })),
+    mutationFn: async (body: { email: string; password: string }) => {
+      validate(v.zLoginRequest, body);
+      return unwrap(await api.POST("/api/auth/login", { body }));
+    },
     onSuccess: (user) => queryClient.setQueryData(queryKeys.me, user),
   });
 }
@@ -50,8 +54,10 @@ export function useLogin() {
 export function useRegister() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { email: string; password: string; displayName: string }) =>
-      unwrap(await api.POST("/api/auth/register", { body })),
+    mutationFn: async (body: { email: string; password: string; displayName: string }) => {
+      validate(v.zRegisterRequest, body);
+      return unwrap(await api.POST("/api/auth/register", { body }));
+    },
     onSuccess: (user) => queryClient.setQueryData(queryKeys.me, user),
   });
 }
@@ -94,8 +100,10 @@ function useInvalidateNotes() {
 export function useCreateNote() {
   const invalidate = useInvalidateNotes();
   return useMutation({
-    mutationFn: async (body: { title: string; body: string }) =>
-      unwrap(await api.POST("/api/notes", { body })),
+    mutationFn: async (body: { title: string; body: string }) => {
+      validate(v.zCreateNoteRequest, body);
+      return unwrap(await api.POST("/api/notes", { body }));
+    },
     onSuccess: invalidate,
   });
 }
@@ -111,7 +119,10 @@ export function useUpdateNote() {
       title: string;
       body: string;
       version: number;
-    }) => unwrap(await api.PUT("/api/notes/{id}", { params: { path: { id } }, body })),
+    }) => {
+      validate(v.zUpdateNoteRequest, body);
+      return unwrap(await api.PUT("/api/notes/{id}", { params: { path: { id } }, body }));
+    },
     onSettled: invalidate,
   });
 }
@@ -240,8 +251,10 @@ function useInvalidateProducts() {
 export function useCreateProduct() {
   const invalidate = useInvalidateProducts();
   return useMutation({
-    mutationFn: async (body: ProductInput) =>
-      unwrap(await api.POST("/api/admin/products", { body })),
+    mutationFn: async (body: ProductInput) => {
+      validate(v.zProductRequest, body);
+      return unwrap(await api.POST("/api/admin/products", { body }));
+    },
     onSuccess: invalidate,
   });
 }
@@ -250,8 +263,10 @@ export function useCreateProduct() {
 export function useUpdateProduct() {
   const invalidate = useInvalidateProducts();
   return useMutation({
-    mutationFn: async ({ id, ...body }: ProductInput & { id: string; version: number }) =>
-      unwrap(await api.PUT("/api/admin/products/{id}", { params: { path: { id } }, body })),
+    mutationFn: async ({ id, ...body }: ProductInput & { id: string; version: number }) => {
+      validate(v.zProductUpdateRequest, body);
+      return unwrap(await api.PUT("/api/admin/products/{id}", { params: { path: { id } }, body }));
+    },
     onSettled: invalidate,
   });
 }
@@ -306,8 +321,10 @@ export function useClearCart() {
 /** Emails a password reset link. Succeeds whether or not the address has an account. */
 export function useRequestPasswordReset() {
   return useMutation({
-    mutationFn: async (email: string) =>
-      unwrap(await api.POST("/api/auth/password-reset", { body: { email } })),
+    mutationFn: async (email: string) => {
+      validate(v.zPasswordResetRequest, { email });
+      return unwrap(await api.POST("/api/auth/password-reset", { body: { email } }));
+    },
   });
 }
 
@@ -315,8 +332,10 @@ export function useRequestPasswordReset() {
 export function useConfirmPasswordReset() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { token: string; newPassword: string }) =>
-      unwrap(await api.POST("/api/auth/password-reset/confirm", { body })),
+    mutationFn: async (body: { token: string; newPassword: string }) => {
+      validate(v.zPasswordResetConfirmRequest, body);
+      return unwrap(await api.POST("/api/auth/password-reset/confirm", { body }));
+    },
     onSuccess: () => queryClient.clear(),
   });
 }
@@ -340,8 +359,10 @@ export function useResendVerification() {
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { displayName: string }) =>
-      unwrap(await api.PUT("/api/account/profile", { body })),
+    mutationFn: async (body: { displayName: string }) => {
+      validate(v.zUpdateProfileRequest, body);
+      return unwrap(await api.PUT("/api/account/profile", { body }));
+    },
     onSuccess: (user) => queryClient.setQueryData(queryKeys.me, user),
   });
 }
@@ -350,8 +371,10 @@ export function useUpdateProfile() {
 export function useChangePassword() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { currentPassword: string; newPassword: string }) =>
-      unwrap(await api.PUT("/api/account/password", { body })),
+    mutationFn: async (body: { currentPassword: string; newPassword: string }) => {
+      validate(v.zChangePasswordRequest, body);
+      return unwrap(await api.PUT("/api/account/password", { body }));
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.sessions }),
   });
 }
@@ -359,8 +382,10 @@ export function useChangePassword() {
 /** Emails a confirmation link to the new address. Nothing changes until it is opened. */
 export function useRequestEmailChange() {
   return useMutation({
-    mutationFn: async (body: { newEmail: string; currentPassword: string }) =>
-      unwrap(await api.POST("/api/account/email", { body })),
+    mutationFn: async (body: { newEmail: string; currentPassword: string }) => {
+      validate(v.zChangeEmailRequest, body);
+      return unwrap(await api.POST("/api/account/email", { body }));
+    },
   });
 }
 
@@ -378,8 +403,10 @@ export function useConfirmEmailChange() {
 export function useDeleteAccount() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { currentPassword: string }) =>
-      unwrap(await api.POST("/api/account/delete", { body })),
+    mutationFn: async (body: { currentPassword: string }) => {
+      validate(v.zDeleteAccountRequest, body);
+      return unwrap(await api.POST("/api/account/delete", { body }));
+    },
     onSuccess: () => queryClient.clear(),
   });
 }

@@ -26,8 +26,21 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
 
+// The dev server only sends its scripts to localhost. 127.0.0.1 is allowed too: Chrome does not
+// save passwords for http://localhost, but does for http://127.0.0.1. To open it from another
+// device as well (a LAN or Tailscale address), list those hostnames in ../.env:
+// ALLOWED_DEV_ORIGINS=100.64.0.1,my-pc
+const allowedDevOrigins = [
+  "127.0.0.1",
+  ...(process.env.ALLOWED_DEV_ORIGINS ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+];
+
 const nextConfig: NextConfig = {
   output: "standalone", // small Docker image (see Dockerfile)
+  allowedDevOrigins,
   poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,

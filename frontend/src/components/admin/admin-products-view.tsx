@@ -170,7 +170,8 @@ function ProductForm({ product, onDone }: { product?: AdminProduct; onDone: () =
     const body: ProductInput = {
       sku: String(form.get("sku")).trim().toUpperCase(),
       name: String(form.get("name")),
-      price: Number(form.get("price")),
+      // An empty box is not 0: NaN fails the generated schema as "Required."
+      price: form.get("price") === "" ? Number.NaN : Number(form.get("price")),
       active: form.get("active") === "on",
     };
     const onSuccess = (saved: AdminProduct) => {
@@ -193,7 +194,7 @@ function ProductForm({ product, onDone }: { product?: AdminProduct; onDone: () =
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} aria-label={product ? "Edit product" : "New product"}>
+        <form onSubmit={submit} noValidate aria-label={product ? "Edit product" : "New product"}>
           <FieldGroup>
             <TextField
               name="sku"

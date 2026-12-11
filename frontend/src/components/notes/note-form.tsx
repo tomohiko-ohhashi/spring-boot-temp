@@ -5,10 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { fieldErrors } from "@/lib/api/validation";
+import { zCreateNoteRequest } from "@/lib/api/zod.gen";
 
 export type NoteDraft = { title: string; body: string };
 
-/** Shared by "new note" and "edit note". Validates like the backend (title 1–200 chars). */
+/** Shared by "new note" and "edit note". Checks the backend's rules before sending. */
 export function NoteForm({
   initial = { title: "", body: "" },
   submitLabel,
@@ -28,17 +30,11 @@ export function NoteForm({
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
-    const title = String(form.get("title")).trim();
-    if (!title) {
-      setTitleError("Title is required.");
-      return;
-    }
-    if (title.length > 200) {
-      setTitleError("Title must be 200 characters or fewer.");
-      return;
-    }
-    setTitleError(undefined);
-    await onSubmit({ title, body: String(form.get("body")) });
+    const draft = { title: String(form.get("title")).trim(), body: String(form.get("body")) };
+    const errors = fieldErrors(zCreateNoteRequest, draft);
+    setTitleError(errors?.title);
+    if (errors) return;
+    await onSubmit(draft);
     if (!onCancel) formElement.reset();
   }
 

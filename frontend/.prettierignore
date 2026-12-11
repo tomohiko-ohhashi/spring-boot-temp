@@ -4,3 +4,4 @@ src/lib/api/schema.d.ts
 src/components/ui
 playwright-report
 test-results
+src/lib/api/zod.gen.ts

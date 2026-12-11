@@ -22,7 +22,7 @@ public final class ProductAdminDtos {
   public record ProductRequest(
       @NotBlank
           @Size(max = 64)
-          @Pattern(regexp = "[A-Z0-9][A-Z0-9-]*", message = "use A-Z, 0-9 and hyphens")
+          @Pattern(regexp = "^[A-Z0-9][A-Z0-9-]*$", message = "use A-Z, 0-9 and hyphens")
           String sku,
       @NotBlank @Size(max = 200) String name,
       @Min(0) @Max(10_000_000) int price,
@@ -32,7 +32,7 @@ public final class ProductAdminDtos {
   public record ProductUpdateRequest(
       @NotBlank
           @Size(max = 64)
-          @Pattern(regexp = "[A-Z0-9][A-Z0-9-]*", message = "use A-Z, 0-9 and hyphens")
+          @Pattern(regexp = "^[A-Z0-9][A-Z0-9-]*$", message = "use A-Z, 0-9 and hyphens")
           String sku,
       @NotBlank @Size(max = 200) String name,
       @Min(0) @Max(10_000_000) int price,
