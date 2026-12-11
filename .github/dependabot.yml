@@ -16,6 +16,11 @@ updates:
     groups:
       frontend-minor:
         update-types: [minor, patch]
+    ignore:
+      # typescript-eslint and openapi-typescript do not support TypeScript 7 yet.
+      # Remove once they do.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: docker
     directories: [/backend, /frontend]
@@ -26,6 +31,11 @@ updates:
     directory: /
     target-branch: develop
     schedule: { interval: weekly }
+    ignore:
+      # Keep local PostgreSQL on the major version RDS runs (database.tf, family postgres18).
+      # Move both together when RDS supports the next major.
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: terraform
     directories: [/infra/terraform/app, /infra/terraform/bootstrap]
