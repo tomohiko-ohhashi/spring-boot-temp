@@ -21,6 +21,11 @@ spring:
     jdbc:
       initialize-schema: never # created by Flyway (V3)
       cleanup-cron: "0 */10 * * * *"
+  devtools:
+    # spring-boot-devtools restarts bootRun when compiled classes change (development only:
+    # it is never packaged into the jar). The Next.js dev server already reloads the browser.
+    livereload:
+      enabled: false
   docker:
     compose:
       # `./gradlew bootRun` starts PostgreSQL from the repository's compose.yaml.

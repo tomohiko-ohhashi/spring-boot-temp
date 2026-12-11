@@ -85,6 +85,19 @@ cd frontend && npm ci && npm run dev
 No local database at all? `./gradlew bootTestRun` runs the backend against a throwaway
 Testcontainers PostgreSQL.
 
+**Hot reload.** The frontend reloads on save. The backend uses Spring Boot DevTools: it restarts
+in a few seconds whenever compiled classes change, and you stay logged in because sessions live in
+PostgreSQL. DevTools only restarts after a compile, so pick one of these:
+
+- Terminal: keep `./gradlew bootRun` running and run `./gradlew -t classes` in a second terminal.
+  It recompiles on every save.
+- IntelliJ IDEA: run `BackendApplication` and press **Build → Build Project** (Ctrl+F9) after a
+  change. To make it automatic, turn on **Settings → Build, Execution, Deployment → Compiler →
+  Build project automatically** and **Settings → Advanced Settings → Allow auto-make to start even
+  if developed application is currently running**.
+
+DevTools is a `developmentOnly` dependency, so it is never in the jar or the Docker image.
+
 | Task | Command |
 |---|---|
 | Backend tests (real PostgreSQL via Testcontainers) | `cd backend && ./gradlew check` |
@@ -243,6 +256,21 @@ http://localhost:3000 を開き、`user@example.com` / `user-password`（管理�
 PC でほかのアプリがポート（5432・8080・3000）を使っているときは、`.env.example` を `.env` に
 コピーして `DB_PORT` `BACKEND_PORT` `FRONTEND_PORT` を書きかえます（`.env` は git に入りません）。
 Docker Compose・`./gradlew bootRun`・`npm run dev` などがすべてこれを読みます。
+
+### コードを変えたときの自動反映
+
+フロントエンドは保存すればすぐ反映されます。バックエンドは Spring Boot DevTools が入っていて、
+コンパイルし直されたクラスを見つけると数秒で自動で再起動します（セッションは PostgreSQL にあるので
+ログインしたまま）。コンパイルのしかたは2つです。
+
+- ターミナル：`./gradlew bootRun` を動かしたまま、別のターミナルで `./gradlew -t classes`
+  （保存するたびにコンパイル）
+- IntelliJ IDEA：`BackendApplication` を実行し、変えたら **Build → Build Project**（Ctrl+F9）。
+  自動にするなら **Settings → Build, Execution, Deployment → Compiler → Build project
+  automatically** と **Settings → Advanced Settings → Allow auto-make to start even if developed
+  application is currently running** をオン
+
+DevTools は開発のときだけ使う依存（`developmentOnly`）なので、jar や Docker イメージには入りません。
 
 ### マイグレーションの足し方
 

@@ -74,7 +74,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-8">{user ? children : null}</main>
+      <main className="mx-auto max-w-5xl px-6 py-8">
+        {/*
+          Always render children, so Next.js can prerender and validate every page for instant
+          navigation (dropping them breaks that check). The page stays hidden until the user is
+          known, and the effect above sends a logged-out visitor to /login.
+        */}
+        <div hidden={!user}>{children}</div>
+        {!user && <Skeleton className="h-48" />}
+      </main>
     </div>
   );
 }
