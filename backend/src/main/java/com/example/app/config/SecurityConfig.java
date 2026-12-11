@@ -52,7 +52,13 @@ public class SecurityConfig {
     http.authorizeHttpRequests(auth ->
             auth.requestMatchers(HttpMethod.GET, ApiPaths.AUTH_CSRF)
                 .permitAll()
-                .requestMatchers(HttpMethod.POST, ApiPaths.AUTH_LOGIN, ApiPaths.AUTH_REGISTER)
+                .requestMatchers(
+                    HttpMethod.POST,
+                    ApiPaths.AUTH_LOGIN,
+                    ApiPaths.AUTH_REGISTER,
+                    ApiPaths.AUTH_VERIFY_EMAIL,
+                    ApiPaths.AUTH_PASSWORD_RESET,
+                    ApiPaths.AUTH_PASSWORD_RESET_CONFIRM)
                 .permitAll()
                 .requestMatchers(ApiPaths.HEALTH + "/**", ApiPaths.ACTUATOR_INFO)
                 .permitAll()

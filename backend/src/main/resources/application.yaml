@@ -23,6 +23,11 @@ spring:
       host: ${CACHE_HOST:localhost}
       port: ${CACHE_PORT:6379}
       timeout: 2s
+  mail:
+    # Mailpit catches every email locally: open http://localhost:8025 to read them. bootRun
+    # starts it from compose.yaml.
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
   session:
     timeout: 8h
     jdbc:
@@ -64,6 +69,10 @@ server:
         secure: ${app.security.secure-cookies}
 
 app:
+  mail:
+    from: ${MAIL_FROM:no-reply@example.com}
+    # Links in emails point at the frontend.
+    link-base-url: ${APP_BASE_URL:http://localhost:${FRONTEND_PORT:3000}}
   cart:
     ttl: 7d # an untouched cart is dropped after this
     max-lines: 50
@@ -71,6 +80,9 @@ app:
     max-failed-logins: 5
     lock-duration: 15m
     secure-cookies: false
+    email-verification-ttl: 24h
+    password-reset-ttl: 1h
+    email-resend-cooldown: 60s
 
 management:
   endpoints:

@@ -168,3 +168,36 @@ export function useClearCart() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.cart }),
   });
 }
+
+/** Emails a password reset link. Succeeds whether or not the address has an account. */
+export function useRequestPasswordReset() {
+  return useMutation({
+    mutationFn: async (email: string) =>
+      unwrap(await api.POST("/api/auth/password-reset", { body: { email } })),
+  });
+}
+
+/** Sets a new password with the token from the emailed link. The user is logged out everywhere. */
+export function useConfirmPasswordReset() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { token: string; newPassword: string }) =>
+      unwrap(await api.POST("/api/auth/password-reset/confirm", { body })),
+    onSuccess: () => queryClient.clear(),
+  });
+}
+
+export function useVerifyEmail() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (token: string) =>
+      unwrap(await api.POST("/api/auth/verify-email", { body: { token } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.me }),
+  });
+}
+
+export function useResendVerification() {
+  return useMutation({
+    mutationFn: async () => unwrap(await api.POST("/api/auth/verify-email/resend")),
+  });
+}

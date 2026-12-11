@@ -1,11 +1,12 @@
 # Local development stack.
 #
-#   docker compose up -d                  # PostgreSQL + Valkey (for ./gradlew bootRun + npm run dev)
+#   docker compose up -d                  # PostgreSQL + Valkey + Mailpit (for bootRun + npm run dev)
 #   docker compose --profile app up -d --build   # everything: db + backend + frontend
 #
-# Spring Boot's Docker Compose support also starts `db` and `cache` automatically on bootRun.
-# Host ports default to 5432 / 6379 / 8080 / 3000; put DB_PORT, CACHE_PORT, BACKEND_PORT or
-# FRONTEND_PORT in a .env file next to this one to move them (see .env.example).
+# Spring Boot's Docker Compose support also starts `db`, `cache` and `mail` automatically on bootRun.
+# Host ports default to 5432 / 6379 / 1025 + 8025 / 8080 / 3000; put DB_PORT, CACHE_PORT, MAIL_PORT,
+# MAIL_UI_PORT, BACKEND_PORT or FRONTEND_PORT in a .env file next to this one to move them
+# (see .env.example).
 name: app
 
 services:
@@ -41,6 +42,14 @@ services:
       timeout: 3s
       retries: 10
 
+  mail:
+    # Mailpit: a fake SMTP server that keeps every email instead of delivering it. Read them at
+    # http://localhost:8025.
+    image: axllent/mailpit:v1.35
+    ports:
+      - "${MAIL_PORT:-1025}:1025" # SMTP
+      - "${MAIL_UI_PORT:-8025}:8025" # web UI and API
+
   backend:
     profiles: [app]
     build: ./backend
@@ -49,6 +58,8 @@ services:
       DB_USERNAME: app
       DB_PASSWORD: app
       CACHE_HOST: cache
+      MAIL_HOST: mail
+      MAIL_PORT: 1025
       # Local: keep demo users and Swagger UI (the image defaults to the prod profile).
       SPRING_PROFILES_ACTIVE: default
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
@@ -59,6 +70,8 @@ services:
         condition: service_healthy
       cache:
         condition: service_healthy
+      mail:
+        condition: service_started
 
   frontend:
     profiles: [app]

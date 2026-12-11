@@ -33,6 +33,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     return problem(HttpStatus.CONFLICT, "conflict", ex.getMessage());
   }
 
+  @ExceptionHandler(InvalidLinkException.class)
+  ProblemDetail handleInvalidLink(InvalidLinkException ex) {
+    return problem(HttpStatus.BAD_REQUEST, "invalid-link", ex.getMessage());
+  }
+
+  @ExceptionHandler(TooManyRequestsException.class)
+  ProblemDetail handleTooManyRequests(TooManyRequestsException ex) {
+    return problem(HttpStatus.TOO_MANY_REQUESTS, "too-many-requests", ex.getMessage());
+  }
+
   @Override
   protected @Nullable ResponseEntity<Object> handleMethodArgumentNotValid(
       MethodArgumentNotValidException ex,

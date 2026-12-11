@@ -2,6 +2,7 @@ package com.example.app.user;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** A row of the {@code users} table (see V1__create_users.sql). */
 public record User(
@@ -11,6 +12,7 @@ public record User(
     String passwordHash,
     Role role,
     boolean enabled,
+    @Nullable Instant emailVerifiedAt,
     Instant createdAt,
     Instant updatedAt,
     long version) {}

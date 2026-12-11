@@ -21,3 +21,14 @@ output "db_secret_arns" {
   description = "Secrets Manager secrets holding the database passwords (master = schema owner, app = app_runtime)."
   value       = { for key, secret in aws_secretsmanager_secret.db : key => secret.arn }
 }
+
+output "mail_dns_records" {
+  description = "Add these CNAME records to the mail domain's DNS so SES can sign (DKIM) and send its mail."
+  value = local.mail ? [
+    for token in aws_sesv2_email_identity.main[0].dkim_signing_attributes[0].tokens : {
+      name  = "${token}._domainkey.${var.mail_domain}"
+      type  = "CNAME"
+      value = "${token}.dkim.amazonses.com"
+    }
+  ] : []
+}

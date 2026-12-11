@@ -20,5 +20,8 @@ interface LoginAttemptMapper {
 
   void clear(@Param("email") String email, @Param("clientIp") String clientIp);
 
+  /** Forgets failures and locks for this email from every client IP. */
+  void clearEmail(String email);
+
   int deleteOlderThan(Instant cutoff);
 }

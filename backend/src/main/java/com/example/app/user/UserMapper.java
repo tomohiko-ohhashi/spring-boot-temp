@@ -1,5 +1,6 @@
 package com.example.app.user;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,6 +24,16 @@ public interface UserMapper {
       @Param("displayName") String displayName,
       @Param("passwordHash") String passwordHash,
       @Param("role") Role role);
+
+  /** Sets {@code email_verified_at} unless it is already set. */
+  void markEmailVerified(@Param("id") UUID id, @Param("now") Instant now);
+
+  /**
+   * Replaces the password hash. Also marks the email verified: the reset link proved the user can
+   * read it.
+   */
+  void updatePassword(
+      @Param("id") UUID id, @Param("passwordHash") String passwordHash, @Param("now") Instant now);
 
   List<User> findPage(@Param("limit") int limit, @Param("offset") long offset);
 

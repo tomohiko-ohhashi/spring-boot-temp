@@ -45,6 +45,7 @@ public class AuthController {
   private final AuthenticationManager authenticationManager;
   private final SessionAuthenticationStrategy sessionStrategy;
   private final RegistrationService registrationService;
+  private final EmailVerificationService emailVerification;
   private final LoginThrottle loginThrottle;
   private final UserMapper users;
   private final SecurityContextRepository contextRepository =
@@ -56,11 +57,13 @@ public class AuthController {
       AuthenticationManager authenticationManager,
       SessionAuthenticationStrategy sessionStrategy,
       RegistrationService registrationService,
+      EmailVerificationService emailVerification,
       LoginThrottle loginThrottle,
       UserMapper users) {
     this.authenticationManager = authenticationManager;
     this.sessionStrategy = sessionStrategy;
     this.registrationService = registrationService;
+    this.emailVerification = emailVerification;
     this.loginThrottle = loginThrottle;
     this.users = users;
   }
@@ -99,14 +102,14 @@ public class AuthController {
     return currentUser(principal);
   }
 
-  @Operation(summary = "Create an account and log in")
+  @Operation(summary = "Create an account, email a confirmation link and log in")
   @PostMapping(ApiPaths.AUTH_REGISTER)
   @ResponseStatus(HttpStatus.CREATED)
   public UserResponse register(
       @Valid @RequestBody AuthDtos.RegisterRequest body,
       HttpServletRequest request,
       HttpServletResponse response) {
-    registrationService.register(body);
+    emailVerification.sendLink(registrationService.register(body));
     return login(new AuthDtos.LoginRequest(body.email(), body.password()), request, response);
   }
 

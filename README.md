@@ -18,6 +18,7 @@ Terraform for AWS. Clone it and start building features on day one.
 | Database | PostgreSQL | 18 |
 | Migrations | Flyway | managed by Spring Boot |
 | Short-lived data (carts) | Valkey (Redis-compatible) via Spring Data Redis | 9.1 |
+| Email | Spring Mail over SMTP (Amazon SES on AWS, Mailpit locally) | Mailpit 1.35 |
 | API docs | springdoc-openapi (OpenAPI 3.1, Swagger UI) | 3.2.1 |
 | Frontend | Next.js (App Router, Cache Components, React Compiler) / React | 16.5.1 / 19.3 |
 | UI | shadcn/ui (Base UI) + Tailwind CSS | 4.3 |
@@ -34,6 +35,7 @@ flowchart LR
   next -. "/api/* (local dev proxy)" .-> api
   api --> db[(PostgreSQL 18)]
   api --> cache[(Valkey 9.1)]
+  api --> smtp[SMTP: SES / Mailpit]
 ```
 
 The browser only ever talks to one origin. Locally, Next.js forwards `/api/*` to the backend
@@ -57,13 +59,17 @@ Open http://localhost:3000 and log in with a demo account:
 
 Swagger UI: http://localhost:8080/swagger-ui.html
 
+Emails (email confirmation, password reset) never leave your machine: Mailpit catches them at
+http://localhost:8025.
+
 ### Ports already taken on your machine?
 
-The defaults are 5432 (PostgreSQL), 6379 (Valkey), 8080 (backend) and 3000 (frontend). To move them on your
-machine only, copy `.env.example` to `.env` (git-ignored) and set what you need:
+The defaults are 5432 (PostgreSQL), 6379 (Valkey), 1025 + 8025 (Mailpit), 8080 (backend) and 3000
+(frontend). To move them on your machine only, copy `.env.example` to `.env` (git-ignored) and set
+what you need:
 
 ```bash
-cp .env.example .env   # then uncomment / edit DB_PORT, CACHE_PORT, BACKEND_PORT, FRONTEND_PORT
+cp .env.example .env   # then uncomment / edit DB_PORT, CACHE_PORT, MAIL_PORT, BACKEND_PORT, ...
 ```
 
 Docker Compose, `./gradlew bootRun`, `npm run dev`, `npm run gen:api` and `npm run e2e` all read
@@ -154,6 +160,9 @@ compose.yaml             local stack
   is the open-source (BSD) fork of Redis that AWS, Google Cloud and most Linux distributions
   ship; any Redis-compatible server works. Prices are always read from PostgreSQL, never from
   the cache. Sessions stay in PostgreSQL so that a cache restart logs nobody out.
+- **Email over plain SMTP**: Spring Mail talks to any provider (Amazon SES, SendGrid, Postmark,
+  your own server) with four environment variables and no vendor SDK. Mailpit plays the server
+  locally and in tests, so the integration and E2E tests open real emails and click their links.
 - **JSpecify null safety**: every package is `@NullMarked`, like Spring Framework 7 itself, so
   IntelliJ IDEA flags a possible `null` wherever one is not declared `@Nullable`.
 - **Static rendering + client data fetching**: pages prerender into a static shell (fast, cheap);
@@ -169,6 +178,10 @@ compose.yaml             local stack
   stranger who knows your email can lock out only themselves, and unknown emails lock the same
   way, so a 429 reveals nothing. The client IP is the rightmost untrusted `X-Forwarded-For`
   entry (Tomcat trusts only private-network proxies), so it cannot be spoofed from outside.
+- Email links (confirmation, password reset): 256-bit random tokens, stored only as SHA-256
+  hashes, single use, short-lived (24 h / 1 h), at most one per minute per user. "Forgot password"
+  answers the same for unknown addresses; a reset logs the user out on every device and lifts the
+  login lockout. Unverified users can still log in (a banner asks them to confirm).
 - Every query is scoped by the owner (`WHERE owner_id = ...`), so ids cannot be probed (404).
 - RFC 9457 problem details; internal errors never leak.
 - Headers: strict CSP for the API, CSP/`X-Frame-Options`/`Referrer-Policy` etc. for pages.
@@ -195,7 +208,11 @@ compose.yaml             local stack
    each service moves to a new task definition revision pinned to those images. If the new
    tasks fail their health checks, ECS rolls back to the previous revision on its own.
 5. Open the `url` output. Add an ACM certificate (`certificate_arn`) before real users arrive:
-   without HTTPS, cookies are not marked `Secure`.
+   without HTTPS, cookies are not marked `Secure`. With your own DNS name, also set `site_url`
+   so links in emails use it.
+6. Email: set `mail_domain` to send through Amazon SES, add the DKIM records from the
+   `mail_dns_records` output to your DNS, and request SES production access (a new account can
+   only send to verified addresses). Without it, emails are dropped with a log line.
 
 After changing a task definition in Terraform (environment variables, CPU...), run the Deploy
 workflow: Terraform registers the revision, the workflow rolls it out with the current images.
@@ -227,6 +244,8 @@ Kubernetes or a single VM with Docker Compose all work. You need:
   | `DB_MIGRATION_USERNAME` / `DB_MIGRATION_PASSWORD` | the schema owner |
   | `DB_USERNAME` / `DB_PASSWORD` | the app role, e.g. `app_runtime` (password `[A-Za-z0-9]` only) |
   | `APP_SECURITY_SECURE_COOKIES` | `true` behind HTTPS (the default in `prod`) |
+  | `APP_BASE_URL` | the public address of the frontend, e.g. `https://app.example.com` (links in emails) |
+  | `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_FROM` | any SMTP service with STARTTLS (no `MAIL_HOST`: emails are dropped with a log line) |
   | `CACHE_ENDPOINT` | `<host>:<port>` of Valkey/Redis in cluster mode with TLS (`prod` expects that; change `spring.data.redis` in `application-prod.yaml` for a single server) |
 
 - **Frontend container** (port 3000) with `BACKEND_URL` pointing at the backend.
@@ -267,8 +286,8 @@ docker compose --profile app up --build
 http://localhost:3000 を開き、`user@example.com` / `user-password`（管理者は
 `admin@example.com` / `admin-password`）でログインできます。
 
-PC でほかのアプリがポート（5432・6379・8080・3000）を使っているときは、`.env.example` を `.env` に
-コピーして `DB_PORT` `CACHE_PORT` `BACKEND_PORT` `FRONTEND_PORT` を書きかえます（`.env` は git に入りません）。
+PC でほかのアプリがポート（5432・6379・1025・8025・8080・3000）を使っているときは、`.env.example` を
+`.env` にコピーして `DB_PORT` `CACHE_PORT` `MAIL_PORT` `MAIL_UI_PORT` `BACKEND_PORT` `FRONTEND_PORT` を書きかえます（`.env` は git に入りません）。
 Docker Compose・`./gradlew bootRun`・`npm run dev` などがすべてこれを読みます。
 
 ### コードを変えたときの自動反映
@@ -292,6 +311,20 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
 `cart:<ユーザーID>` のハッシュで、さわらないまま7日たつと自動で消えます（`app.cart.ttl`）。値段は
 毎回 PostgreSQL から読むので、キャッシュの値で払わせることはありません。セッションは PostgreSQL の
 ままなので、Valkey を再起動してもログアウトされません。
+
+### メール（メール確認・パスワード再設定）
+
+登録するとメールアドレスの確認リンクが届き、確認するまで画面の上にお知らせが出ます（ログインはできます）。
+ログイン画面の「Forgot your password?」から、パスワード再設定のリンクを送れます。手元ではメールは外に
+出ず、Mailpit が受け取って http://localhost:8025 で読めます。
+
+- リンクの中身は 256 ビットの乱数で、DB には SHA-256 のハッシュだけを保存。1回使うと消え、確認は
+  24時間・再設定は1時間で切れます。同じ人には1分に1通まで
+- 「パスワードを忘れた」は、登録のないアドレスにも同じ答えを返します（だれが登録しているか探れないように）
+- 再設定すると、すべての端末でログアウトし、ログインの締め出しも解けます
+- 本番は SMTP ならどのサービスでも使えます。AWS では `mail_domain` を入れると Amazon SES を用意し、
+  DNS に入れる DKIM のレコードを `mail_dns_records` に出します。新しい SES は送り先が確認済みの
+  アドレスだけ（サンドボックス）なので、公開前に本番利用を申請します
 
 ### マイグレーションの足し方
 
