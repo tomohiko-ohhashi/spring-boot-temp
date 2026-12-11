@@ -2,6 +2,12 @@
 
 import * as z from 'zod';
 
+export const zPushSubscriptionRequest = z.object({
+    endpoint: z.string().min(1).max(1000),
+    p256dh: z.string().min(1).max(100),
+    auth: z.string().min(1).max(50)
+});
+
 export const zUpdateNoteRequest = z.object({
     title: z.string().min(1).max(200),
     body: z.string().min(0).max(20000),
@@ -97,6 +103,14 @@ export const zUpdateProfileRequest = z.object({
 export const zChangePasswordRequest = z.object({
     currentPassword: z.string().min(1),
     newPassword: z.string().min(12).max(128)
+});
+
+export const zPushUnsubscribeRequest = z.object({
+    endpoint: z.string().min(1).max(1000)
+});
+
+export const zPushTestResponse = z.object({
+    devices: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
 
 export const zCreateNoteRequest = z.object({
@@ -205,6 +219,10 @@ export const zConfirmEmailChangeRequest = z.object({
 
 export const zDeleteAccountRequest = z.object({
     currentPassword: z.string().min(1)
+});
+
+export const zPushKeyResponse = z.object({
+    publicKey: z.string()
 });
 
 export const zProductResponse = z.object({
@@ -319,6 +337,13 @@ export const zProblem = z.object({
     errors: z.record(z.string(), z.string()).optional()
 });
 
+export const zSavePushSubscriptionBody = zPushSubscriptionRequest;
+
+/**
+ * No Content
+ */
+export const zSavePushSubscriptionResponse = z.void();
+
 export const zDeletePath = z.object({
     id: z.uuid()
 });
@@ -404,6 +429,18 @@ export const zChangePasswordBody = zChangePasswordRequest;
  * No Content
  */
 export const zChangePasswordResponse = z.void();
+
+export const zDeletePushSubscriptionBody = zPushUnsubscribeRequest;
+
+/**
+ * No Content
+ */
+export const zDeletePushSubscriptionResponse = z.void();
+
+/**
+ * OK
+ */
+export const zSendTestPushResponse = zPushTestResponse;
 
 export const zMarkNotificationReadPath = z.object({
     id: z.uuid()
@@ -613,6 +650,11 @@ export const zDeleteAccountBody = zDeleteAccountRequest;
  * No Content
  */
 export const zDeleteAccountResponse = z.void();
+
+/**
+ * OK
+ */
+export const zPushKeyResponse2 = zPushKeyResponse;
 
 export const zList3Query = z.object({
     q: z.string().min(0).max(100).nullish()

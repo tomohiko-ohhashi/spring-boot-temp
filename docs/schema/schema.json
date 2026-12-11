@@ -3070,6 +3070,221 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.push_subscriptions",
+      "type": "BASE TABLE",
+      "comment": "Browsers that get Web Push notifications for a user",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuidv7()"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "endpoint",
+          "type": "varchar(1000)",
+          "nullable": false,
+          "comment": "URL at the browser's push service to send to (secret: anyone with it can send)"
+        },
+        {
+          "name": "p256dh",
+          "type": "varchar(100)",
+          "nullable": false,
+          "comment": "Browser's public key (P-256, base64url) that messages are encrypted for"
+        },
+        {
+          "name": "auth",
+          "type": "varchar(50)",
+          "nullable": false,
+          "comment": "Browser's authentication secret (base64url)"
+        },
+        {
+          "name": "vapid_public_key",
+          "type": "varchar(100)",
+          "nullable": false,
+          "comment": "The server key it was made for; rows for an older key are not sent to"
+        },
+        {
+          "name": "session_handle",
+          "type": "varchar(32)",
+          "nullable": true,
+          "comment": "Login session it was saved in (hash of the id); ending that session on purpose removes the row"
+        },
+        {
+          "name": "user_agent",
+          "type": "varchar(500)",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()",
+          "comment": "Last time the browser confirmed it (each visit)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "push_subscriptions_pkey",
+          "def": "CREATE UNIQUE INDEX push_subscriptions_pkey ON public.push_subscriptions USING btree (id)",
+          "table": "public.push_subscriptions",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "push_subscriptions_endpoint_key",
+          "def": "CREATE UNIQUE INDEX push_subscriptions_endpoint_key ON public.push_subscriptions USING btree (endpoint)",
+          "table": "public.push_subscriptions",
+          "columns": [
+            "endpoint"
+          ]
+        },
+        {
+          "name": "push_subscriptions_user_id_idx",
+          "def": "CREATE INDEX push_subscriptions_user_id_idx ON public.push_subscriptions USING btree (user_id)",
+          "table": "public.push_subscriptions",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "push_subscriptions_session_handle_idx",
+          "def": "CREATE INDEX push_subscriptions_session_handle_idx ON public.push_subscriptions USING btree (session_handle)",
+          "table": "public.push_subscriptions",
+          "columns": [
+            "session_handle"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "push_subscriptions_auth_not_null",
+          "type": "n",
+          "def": "NOT NULL auth",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "auth"
+          ]
+        },
+        {
+          "name": "push_subscriptions_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "push_subscriptions_endpoint_not_null",
+          "type": "n",
+          "def": "NOT NULL endpoint",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "endpoint"
+          ]
+        },
+        {
+          "name": "push_subscriptions_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "push_subscriptions_last_seen_at_not_null",
+          "type": "n",
+          "def": "NOT NULL last_seen_at",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "last_seen_at"
+          ]
+        },
+        {
+          "name": "push_subscriptions_p256dh_not_null",
+          "type": "n",
+          "def": "NOT NULL p256dh",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "p256dh"
+          ]
+        },
+        {
+          "name": "push_subscriptions_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "push_subscriptions_vapid_public_key_not_null",
+          "type": "n",
+          "def": "NOT NULL vapid_public_key",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "vapid_public_key"
+          ]
+        },
+        {
+          "name": "push_subscriptions_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.push_subscriptions",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "push_subscriptions_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "push_subscriptions_endpoint_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (endpoint)",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "endpoint"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -3306,6 +3521,19 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (job_execution_id) REFERENCES batch_job_execution(job_execution_id)"
+    },
+    {
+      "table": "public.push_subscriptions",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
     }
   ],
   "driver": {

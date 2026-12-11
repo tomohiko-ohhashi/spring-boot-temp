@@ -123,6 +123,13 @@ app:
     max-per-note: 10
   notifications:
     read-retention: 90d # read notifications are deleted after this (unread ones stay)
+  push:
+    # Web Push (com.example.app.push). Without keys, local runs make a pair at startup (browsers
+    # subscribe again after each restart). To keep one, run `npx web-push generate-vapid-keys`
+    # and put VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY in ../.env.
+    public-key: ${VAPID_PUBLIC_KEY:}
+    private-key: ${VAPID_PRIVATE_KEY:}
+    subject: ${VAPID_SUBJECT:mailto:${MAIL_FROM:no-reply@example.com}}
   queue:
     # Background tasks in PostgreSQL (com.example.app.queue): how often each instance looks for
     # work, and how failures are retried (10s, 20s, 40s, ... up to 1h, 8 attempts).

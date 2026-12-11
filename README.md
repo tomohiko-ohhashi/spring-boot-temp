@@ -22,6 +22,7 @@ Terraform for AWS. Clone it and start building features on day one.
 | API docs | springdoc-openapi (OpenAPI 3.1, Swagger UI) | 3.2.1 |
 | File storage | Any S3-compatible store through AWS SDK for Java v2 (Amazon S3 on AWS, SeaweedFS locally) | 2.60 / SeaweedFS 4.57 |
 | Background work | ShedLock (scheduled jobs), a task queue in PostgreSQL, Spring Batch | 7.12 / – / 6.1 |
+| Push notifications | Web Push (RFC 8030 / 8291 / 8292) written with the JDK's own crypto, no library | – |
 | GraphQL (study sample only) | Spring for GraphQL / graphql-java | 2.1.0 / 26.1 |
 | Frontend | Next.js (App Router, Cache Components, React Compiler) / React | 16.5.1 / 19.3 |
 | UI | shadcn/ui (Base UI) + Tailwind CSS | 4.3 |
@@ -40,6 +41,7 @@ flowchart LR
   api --> cache[(Valkey 9.1)]
   api --> smtp[SMTP: SES / Mailpit]
   api --> files[(S3 / SeaweedFS)]
+  api --> push[Browser push services]
 ```
 
 The browser only ever talks to one origin. Locally, Next.js forwards `/api/*` to the backend
@@ -242,6 +244,40 @@ tab gets focus); `/notifications` lists them newest first and opens each one's l
 - Every query is scoped by the user; someone else's notification is a 404.
 - Read notifications are deleted after `app.notifications.read-retention` (90 days) by a daily
   job; unread ones stay.
+- Each notification is also pushed to the user's browsers that turned on push (next section).
+
+### Push notifications (Web Push)
+
+The bell's notifications can also pop up on the user's phone or computer while the app is closed.
+Account → **Push notifications** → **Turn on** in each browser (Chrome, Edge, Firefox, Safari;
+on iPhone and iPad, from the app added to the Home Screen). **Send a test** checks it.
+
+| What | How |
+|---|---|
+| Sending | `NotificationService.notify` / `notifyEveryone` call `PushService`, which adds one `push.send` task per browser to the task queue (in the same transaction). A busy push service (429, 5xx) is retried by the queue; one that says the subscription is gone (404, 410) makes the app forget it. Anything else can call `pushService.sendToUserLater(userId, PushMessage.of(title, body, "/path"))` |
+| Protocol | The app speaks Web Push itself (`push/`): each message is encrypted for that one browser (RFC 8291, AES-128-GCM; the push service in between cannot read it), and every request carries a VAPID token signed with the server's key (RFC 8292). About 300 lines on the JDK's own ECDH, HKDF, AES-GCM and ECDSA, checked against the RFC's example in `PushEncryptionTest` |
+| Browser | `frontend/public/sw.js`, a service worker that shows the notification and opens its link (paths inside the app only). It caches nothing. `src/lib/push.ts` subscribes; each visit re-saves the subscription, so the server knows it is still alive |
+| Keys | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` (base64url as `npx web-push generate-vapid-keys` prints them, or PEM). Locally, without them, the backend makes a pair at startup, so browsers subscribe again after a restart (automatically, on the next visit). On AWS, Terraform generates the pair into Secrets Manager (`push.tf`); in production nothing is generated, and push stays off without keys |
+| Tests | `PushIntegrationTest` runs a fake push service, decrypts what it receives and checks the VAPID signature; the E2E test turns push on and off with a stand-in for the browser's push service |
+
+Rules that keep it safe:
+
+- **Only real push services.** The endpoint comes from the browser, so the server posts only to
+  `app.push.allowed-hosts` (FCM, Mozilla, Apple, Microsoft by default) over https, never follows
+  redirects, and refuses keys that are not points on P-256. Otherwise anyone could make the server
+  send requests to internal addresses.
+- **Logging out stops the pushes.** A subscription remembers the login session it was saved in;
+  logging out, "log out other devices", a password change or an admin's "log out everywhere"
+  deletes it on the server, and logging out in the browser also unsubscribes it there. A browser
+  never carries one user's subscription over to the next person who logs in.
+- **Short and private.** A push holds at most about 4 KB, so titles and bodies are cut
+  (`PushMessage.of`); the text is encrypted end to end, but keep secrets out of it anyway: it shows
+  on the lock screen.
+- Push needs a secure context: https, or `http://localhost` / `http://127.0.0.1`. On a LAN or
+  Tailscale address over plain http the card says the browser cannot do it.
+
+Not needed? Delete the `push` package, `V14__create_push_subscriptions.sql`, `public/sw.js`,
+`src/lib/push.ts`, `push-card.tsx`, `push.tf`, and the two calls in `NotificationService`.
 
 ### File uploads (note attachments)
 
@@ -386,6 +422,7 @@ backend/                 Spring Boot (Gradle Kotlin DSL)
   src/main/java/.../user   users + admin API
   src/main/java/.../attachment, .../storage   note files and the S3 client
   src/main/java/.../scheduling, .../queue, .../batch   ShedLock, the task queue, Spring Batch jobs
+  src/main/java/.../notification, .../push   the bell, and Web Push to browsers
   src/main/java/.../graphql   GraphQL study sample (schema in resources/graphql)
   src/main/resources/db/migration   Flyway SQL (schema)
   src/main/resources/db/seed        demo users and products (local only)
@@ -394,6 +431,7 @@ frontend/                Next.js (App Router)
   src/app                  pages ((app)/ = logged-in area)
   src/components/ui        shadcn/ui components
   src/lib/api              typed API client, CSRF, error handling
+  public/sw.js             service worker for push notifications
   e2e/                     Playwright tests
 infra/terraform/         AWS (bootstrap = state bucket, app = everything else)
 compose.yaml             local stack
@@ -424,6 +462,10 @@ compose.yaml             local stack
 - **Task queue in PostgreSQL**: follow-up work is saved in the same transaction as the change,
   which a separate broker cannot do without a second system to keep in step. `SKIP LOCKED` makes
   the table a proper queue; there is nothing new to run, back up or secure.
+- **Web Push without a library or a cloud service**: the protocol is three short RFCs, and the
+  JDK already has every algorithm they need. The Java libraries for it are years behind and pull
+  in BouncyCastle; Firebase Cloud Messaging or Amazon SNS would tie the app to one vendor for what
+  every browser does over the open standard anyway.
 - **JSpecify null safety**: every package is `@NullMarked`, like Spring Framework 7 itself, so
   IntelliJ IDEA flags a possible `null` wherever one is not declared `@Nullable`.
 - **Static rendering + client data fetching**: pages prerender into a static shell (fast, cheap);
@@ -641,6 +683,7 @@ Kubernetes or a single VM with Docker Compose all work. You need:
   | `CACHE_ENDPOINT` | `<host>:<port>` of Valkey/Redis in cluster mode with TLS (`prod` expects that; change `spring.data.redis` in `application-prod.yaml` for a single server) |
   | `STORAGE_BUCKET` / `STORAGE_ENDPOINT` / `STORAGE_REGION` | a private bucket and the S3 API address, e.g. `https://storage.googleapis.com` (GCS) or `https://<account>.r2.cloudflarestorage.com` (R2). No endpoint means Amazon S3 |
   | `STORAGE_ACCESS_KEY` / `STORAGE_SECRET_KEY` | the bucket's HMAC keys; leave them out to use the platform's credentials (AWS role) |
+  | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | push notifications: a P-256 pair from `npx web-push generate-vapid-keys` (same on every instance; without it push is off). `VAPID_SUBJECT` is a `mailto:` for push services (default `mailto:` + `MAIL_FROM`) |
 
 - **Frontend container** (port 3000) with `BACKEND_URL` pointing at the backend.
 - **One public origin**: route `/api/*` to the backend and everything else to the frontend (a
@@ -767,6 +810,37 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
 - `link` はアプリの中のパス（`/shop` など）だけ。`https://...` や `//...` は断るので、外のサイトへは飛ばせません
 - どの問い合わせも本人のものに絞るので、ほかの人のお知らせは 404 です
 - 読んだお知らせは `app.notifications.read-retention`（90日）たつと毎日のジョブが消します。読んでいないものは残します
+- お知らせは、プッシュ通知をオンにしたブラウザにも届きます（次の節）
+
+### プッシュ通知（Web Push）
+
+ベルのお知らせを、アプリを閉じていてもスマホや PC の通知として出せます。アカウント画面の
+**Push notifications** → **Turn on** をブラウザごとに押します（Chrome・Edge・Firefox・Safari。iPhone・iPad は
+ホーム画面に追加したアプリから）。**Send a test** で届くか確かめられます。
+
+| 項目 | しくみ |
+|---|---|
+| 送り方 | `NotificationService.notify` / `notifyEveryone` が `PushService` を呼び、ブラウザ1つにつき1つ `push.send` のタスクをキューに積みます（同じトランザクションで）。プッシュのサービスが混んでいる（429・5xx）ときはキューがやり直し、「もうない」（404・410）と言われたら購読を消します。ほかの機能からは `pushService.sendToUserLater(userId, PushMessage.of(題, 本文, "/パス"))` |
+| 通信の決まり | `push/` が Web Push を自分で話します。メッセージはそのブラウザだけが読めるように暗号化し（RFC 8291・AES-128-GCM。間のプッシュのサービスにも読めません）、毎回サーバーの鍵で署名した VAPID のトークンをつけます（RFC 8292）。JDK に入っている ECDH・HKDF・AES-GCM・ECDSA で 300 行ほど。RFC の見本の値と同じになることを `PushEncryptionTest` で確かめています |
+| ブラウザ側 | `frontend/public/sw.js`（Service Worker）が通知を出し、押されたらリンク先（アプリの中のパスだけ）を開きます。何もキャッシュしません。購読は `src/lib/push.ts`。開くたびに購読を送り直すので、サーバーは生きている購読を知っています |
+| 鍵 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`（`npx web-push generate-vapid-keys` が出す base64url か PEM）。手元で未設定なら起動のたびに鍵を作るので、再起動のあとはブラウザが購読し直します（次に開いたとき自動で）。AWS では Terraform が鍵を作って Secrets Manager に入れます（`push.tf`）。本番では作らず、鍵がなければプッシュは止まったままです |
+| テスト | `PushIntegrationTest` がにせのプッシュのサービスを立て、届いたものを復号し、VAPID の署名を確かめます。E2E はブラウザのプッシュのサービスの代わりを置いてオン・オフを確かめます |
+
+安全のための決まり：
+
+- **本物のプッシュのサービスにだけ送る**：送り先の URL はブラウザから来るので、`app.push.allowed-hosts`
+  （既定は FCM・Mozilla・Apple・Microsoft）の https にだけ送り、リダイレクトはたどらず、P-256 の点でない鍵は断ります。
+  そうしないと、だれでもサーバーに中のアドレスへ通信させられてしまいます
+- **ログアウトしたら届かない**：購読は保存したときのログインを覚えていて、ログアウト・「ほかの端末をログアウト」・
+  パスワードの変更・管理者の「全端末ログアウト」でサーバーから消えます。ブラウザでのログアウトはブラウザ側の購読も
+  解きます。次にそのブラウザでログインした別の人に、前の人の通知が届くことはありません
+- **短く、秘密は入れない**：1回のプッシュは 4KB ほどまでなので、題と本文は切りつめます（`PushMessage.of`）。
+  中身は端から端まで暗号化されますが、ロック画面に出るので秘密は書かないでください
+- プッシュは安全な接続でしか使えません：https か `http://localhost` / `http://127.0.0.1`。LAN や Tailscale の
+  アドレスを http で開いたときは、カードに「このブラウザでは使えない」と出ます
+
+要らなければ `push` パッケージ・`V14__create_push_subscriptions.sql`・`public/sw.js`・`src/lib/push.ts`・
+`push-card.tsx`・`push.tf` と、`NotificationService` の2か所の呼び出しを消してください。
 
 ### ロールと権限
 
@@ -961,7 +1035,8 @@ DB のパスワードは自動では変わりません（ECS はタスクの起�
 ### ほかのクラウドで動かす
 
 AWS 専用なのは `infra/terraform` だけです。アプリは AWS のサービスを直接は使いません（ファイルの S3 クライアントは
-S3 の通信の決まりで話すだけで、Google Cloud Storage・Cloudflare R2 なども同じ決まりで話せます。`STORAGE_ENDPOINT` とキーを変えるだけ）。
+S3 の通信の決まりで話すだけで、Google Cloud Storage・Cloudflare R2 なども同じ決まりで話せます。`STORAGE_ENDPOINT` とキーを変えるだけ。
+プッシュ通知も Web Push の標準だけで送るので、`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` を渡せばどこでも動きます）。
 backend・frontend とも Docker イメージで、設定は環境変数だけなので、Cloud Run・Azure Container Apps・
 Kubernetes・Docker Compose の VM などに載せられます。渡す環境変数と、要るもの（PostgreSQL・
 Valkey・コンテナ2つ・`/api/*` の振り分け）は上の「Running on another cloud」にまとめています。

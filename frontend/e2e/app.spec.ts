@@ -629,3 +629,82 @@ test("attach files to a note, download one and delete one", async ({ page }) => 
   await expect(page.getByRole("link", { name: "dot.png", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "1 file" })).toBeVisible();
 });
+
+test("turn push notifications on and off; logging out turns them off", async ({ page }) => {
+  // Headless Chromium has no push service, so the browser's side is played by a stand-in kept in
+  // localStorage: it hands out a real P-256 key and an endpoint at FCM (nothing is sent to it).
+  await page.context().grantPermissions(["notifications"]);
+  await page.addInitScript(() => {
+    const STORE = "e2e-push-subscription";
+    const decode = (text: string) =>
+      Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))
+        .buffer;
+    const encode = (buffer: ArrayBuffer) =>
+      btoa(String.fromCharCode(...new Uint8Array(buffer)))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+    type Stored = { endpoint: string; p256dh: string; auth: string; serverKey: string };
+    const asSubscription = (stored: Stored) => ({
+      endpoint: stored.endpoint,
+      options: { applicationServerKey: decode(stored.serverKey), userVisibleOnly: true },
+      getKey: (name: string) =>
+        name === "p256dh" ? decode(stored.p256dh) : name === "auth" ? decode(stored.auth) : null,
+      unsubscribe: async () => {
+        localStorage.removeItem(STORE);
+        return true;
+      },
+    });
+    PushManager.prototype.getSubscription = async function () {
+      const stored = localStorage.getItem(STORE);
+      return stored ? (asSubscription(JSON.parse(stored)) as unknown as PushSubscription) : null;
+    };
+    PushManager.prototype.subscribe = async function (options) {
+      const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
+        "deriveBits",
+      ]);
+      const stored: Stored = {
+        endpoint: `https://fcm.googleapis.com/fcm/send/e2e-${crypto.randomUUID()}`,
+        p256dh: encode(await crypto.subtle.exportKey("raw", pair.publicKey)),
+        auth: encode(crypto.getRandomValues(new Uint8Array(16)).buffer),
+        serverKey: encode(new Uint8Array(options!.applicationServerKey as ArrayBuffer).buffer),
+      };
+      localStorage.setItem(STORE, JSON.stringify(stored));
+      return asSubscription(stored) as unknown as PushSubscription;
+    };
+  });
+
+  const email = `e2e-push-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const password = "correct-horse-battery";
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Push User");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Turn on" }).click();
+  await expect(page.getByText("Push notifications are on for this device.")).toBeVisible();
+  await expect(page.getByText("On for this device", { exact: true })).toBeVisible();
+
+  // Still on after a reload (the visit re-saves the subscription on the server).
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Send a test" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Turn off" }).click();
+  await expect(page.getByText("Push notifications are off for this device.")).toBeVisible();
+  await page.getByRole("button", { name: "Turn on" }).click();
+  await expect(page.getByText("On for this device", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+  await page.goto("/account");
+  await expect(page.getByRole("button", { name: "Turn on" })).toBeVisible();
+});

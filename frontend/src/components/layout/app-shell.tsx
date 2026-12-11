@@ -11,7 +11,7 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCurrentUser, useLogout, useUnreadCount } from "@/lib/queries";
+import { syncPushSubscription, useCurrentUser, useLogout, useUnreadCount } from "@/lib/queries";
 import { adminSections } from "@/lib/permissions";
 import { roleLabel } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -29,6 +29,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const logout = useLogout();
 
   const logOut = () => logout.mutate(undefined, { onSettled: () => router.replace("/login") });
+
+  // Keep this browser's push subscription in step with the server (see syncPushSubscription).
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) syncPushSubscription(userId).catch(() => {});
+  }, [userId]);
 
   const admin = adminSections(user);
   const nav: NavItem[] = [

@@ -54,6 +54,9 @@ locals {
     { name = "DB_PASSWORD", valueFrom = aws_secretsmanager_secret.db["app"].arn },
     { name = "DB_MIGRATION_PASSWORD", valueFrom = aws_secretsmanager_secret.db["master"].arn },
     { name = "MFA_ENCRYPTION_KEY", valueFrom = aws_secretsmanager_secret.mfa_key.arn },
+    # One JSON secret, two keys of it (push.tf).
+    { name = "VAPID_PUBLIC_KEY", valueFrom = "${aws_secretsmanager_secret.vapid.arn}:public_key::" },
+    { name = "VAPID_PRIVATE_KEY", valueFrom = "${aws_secretsmanager_secret.vapid.arn}:private_key::" },
   ], local.mail_secrets)
 }
 

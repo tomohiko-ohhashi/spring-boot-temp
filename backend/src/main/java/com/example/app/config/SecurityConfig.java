@@ -1,6 +1,9 @@
 package com.example.app.config;
 
+import com.example.app.auth.DeviceSessions;
+import com.example.app.auth.SessionsEndedEvent;
 import com.example.app.common.ApiPaths;
+import jakarta.servlet.http.HttpSession;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -56,7 +59,8 @@ public class SecurityConfig {
   SecurityFilterChain securityFilterChain(
       HttpSecurity http,
       CookieCsrfTokenRepository csrfTokenRepository,
-      ProblemResponseWriter problemResponses) {
+      ProblemResponseWriter problemResponses,
+      ApplicationEventPublisher events) {
     http.authorizeHttpRequests(auth ->
             auth.requestMatchers(HttpMethod.GET, ApiPaths.AUTH_CSRF)
                 .permitAll()
@@ -88,6 +92,14 @@ public class SecurityConfig {
         .logout(logout ->
             logout
                 .logoutUrl(ApiPaths.AUTH_LOGOUT)
+                // Runs before the session is invalidated: tells features tied to this device.
+                .addLogoutHandler((request, response, authentication) -> {
+                  HttpSession session = request.getSession(false);
+                  if (session != null) {
+                    events.publishEvent(
+                        new SessionsEndedEvent(List.of(DeviceSessions.handle(session.getId()))));
+                  }
+                })
                 .logoutSuccessHandler(
                     new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
         .exceptionHandling(ex ->

@@ -9,6 +9,15 @@ import * as v from "./api/zod.gen";
 import type { components } from "./api/schema";
 import { type CartProduct, withQuantity } from "./cart";
 import {
+  currentSubscription,
+  madeWithKey,
+  ownedBy,
+  pushSupported,
+  subscribe,
+  toRequest,
+  unsubscribeBrowser,
+} from "./push";
+import {
   startAuthentication,
   startRegistration,
   type PublicKeyCredentialCreationOptionsJSON,
@@ -38,6 +47,9 @@ export const queryKeys = {
   passkeys: ["account", "passkeys"] as const,
   terms: ["account", "terms"] as const,
   notifications: ["notifications"] as const,
+  push: ["push"] as const,
+  pushKey: ["push", "key"] as const,
+  pushState: (userId: string) => ["push", "state", userId] as const,
   unreadCount: ["notifications", "unread-count"] as const,
 };
 
@@ -87,6 +99,9 @@ export function useLogout() {
   return useMutation({
     // Spring Security's logout endpoint (not in the OpenAPI document).
     mutationFn: async () => {
+      // Stop push notifications in this browser: the next person to log in here must not get
+      // them. (The backend also forgets the subscription when the session ends.)
+      await unsubscribeBrowser().catch(() => null);
       const token = await csrfToken();
       await fetch("/api/auth/logout", {
         method: "POST",
@@ -716,4 +731,83 @@ export function useSendNotice() {
     // The sender is a user too.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
   });
+}
+
+/** The server's Web Push key; null when push notifications are not set up on the server. */
+export function usePushKey() {
+  return useQuery({
+    queryKey: queryKeys.pushKey,
+    queryFn: async () => unwrap(await api.GET("/api/push/key")).publicKey ?? null,
+    staleTime: Infinity,
+  });
+}
+
+/** Whether this browser can get push notifications, and whether it does for this user. */
+export function usePushState(userId: string) {
+  return useQuery({
+    queryKey: queryKeys.pushState(userId),
+    queryFn: async () => {
+      if (!pushSupported()) return { supported: false, permission: "denied", on: false } as const;
+      const subscription = await currentSubscription();
+      return {
+        supported: true,
+        permission: Notification.permission,
+        on: !!subscription && Notification.permission === "granted" && ownedBy(userId),
+      } as const;
+    },
+  });
+}
+
+async function savePushSubscription(subscription: PushSubscription) {
+  const body = toRequest(subscription);
+  validate(v.zPushSubscriptionRequest, body);
+  unwrap(await api.PUT("/api/push/subscription", { body }));
+}
+
+/** Turns push notifications on in this browser (asks the browser for permission first). */
+export function useTurnOnPush() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ serverKey, userId }: { serverKey: string; userId: string }) =>
+      savePushSubscription(await subscribe(serverKey, userId)),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.push }),
+  });
+}
+
+/** Turns them off in this browser: at the push service and on the server. */
+export function useTurnOffPush() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const endpoint = await unsubscribeBrowser();
+      if (endpoint) unwrap(await api.POST("/api/push/unsubscribe", { body: { endpoint } }));
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.push }),
+  });
+}
+
+/** Sends a test notification to every browser of the user. Resolves to how many. */
+export function useSendTestPush() {
+  return useMutation({
+    mutationFn: async () => unwrap(await api.POST("/api/push/test")).devices,
+  });
+}
+
+/**
+ * Once per visit: re-saves this browser's subscription (it refreshes the server's copy and ties it
+ * to the current login), subscribes again if the server key changed, and drops a subscription that
+ * another user turned on here.
+ */
+export async function syncPushSubscription(userId: string): Promise<void> {
+  if (!pushSupported() || Notification.permission !== "granted") return;
+  let subscription = await currentSubscription();
+  if (!subscription) return;
+  if (!ownedBy(userId)) {
+    await unsubscribeBrowser();
+    return;
+  }
+  const serverKey = unwrap(await api.GET("/api/push/key")).publicKey;
+  if (!serverKey) return;
+  if (!madeWithKey(subscription, serverKey)) subscription = await subscribe(serverKey, userId);
+  await savePushSubscription(subscription);
 }

@@ -5,6 +5,8 @@ import com.example.app.common.CursorPage;
 import com.example.app.common.CursorQuery;
 import com.example.app.common.NotFoundException;
 import com.example.app.notification.NotificationDtos.NotificationResponse;
+import com.example.app.push.PushMessage;
+import com.example.app.push.PushService;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
@@ -20,22 +22,29 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * In-app notifications. Other features call {@link #notify} to tell a user something; it joins the
- * caller's transaction, so it is saved only when what it talks about is.
+ * caller's transaction, so it is saved only when what it talks about is. Each one is also pushed to
+ * the browsers where the user turned on push notifications (Web Push), after the commit.
  */
 @Service
 public class NotificationService {
 
   private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
 
+  /** Where a pushed notification without a link of its own takes the user. */
+  private static final String DEFAULT_PUSH_LINK = "/notifications";
+
   private final NotificationMapper notifications;
+  private final PushService push;
   private final Clock clock;
   private final Duration readRetention;
 
   NotificationService(
       NotificationMapper notifications,
+      PushService push,
       Clock clock,
       @Value("${app.notifications.read-retention}") Duration readRetention) {
     this.notifications = notifications;
+    this.push = push;
     this.clock = clock;
     this.readRetention = readRetention;
   }
@@ -48,12 +57,19 @@ public class NotificationService {
   @Transactional
   public void notify(UUID userId, String title, String body, @Nullable String link) {
     notifications.insert(userId, title, body, link);
+    push.sendToUserLater(userId, pushMessage(title, body, link));
   }
 
   /** Sends the same notification to every enabled user; returns how many got it. */
   @Transactional
   int notifyEveryone(String title, String body, @Nullable String link) {
-    return notifications.insertForAllUsers(title, body, link);
+    int count = notifications.insertForAllUsers(title, body, link);
+    push.sendToEveryoneLater(pushMessage(title, body, link));
+    return count;
+  }
+
+  private static PushMessage pushMessage(String title, String body, @Nullable String link) {
+    return PushMessage.of(title, body, link == null ? DEFAULT_PUSH_LINK : link);
   }
 
   @Transactional(readOnly = true)

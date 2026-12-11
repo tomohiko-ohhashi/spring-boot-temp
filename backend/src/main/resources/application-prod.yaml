@@ -59,6 +59,10 @@ app:
     access-key: ${STORAGE_ACCESS_KEY:}
     secret-key: ${STORAGE_SECRET_KEY:}
     create-bucket: false
+  push:
+    # Keys from Secrets Manager (infra/terraform/app/push.tf). Never generated here: every
+    # instance must sign with the same key. Without them push notifications are off.
+    generate-keys: false
   security:
     secure-cookies: true
     # Required: no default in production (see infra/terraform/app/mfa.tf).

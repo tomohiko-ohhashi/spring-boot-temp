@@ -28,6 +28,7 @@
 | [public.batch_step_execution](public.batch_step_execution.md)                 | 19      | Spring Batch: each step of a run, with read/write/skip counts           | BASE TABLE |
 | [public.batch_step_execution_context](public.batch_step_execution_context.md) | 3       | Spring Batch: state a step saves to restart where it stopped            | BASE TABLE |
 | [public.batch_job_execution_context](public.batch_job_execution_context.md)   | 3       | Spring Batch: state a run saves to restart where it stopped             | BASE TABLE |
+| [public.push_subscriptions](public.push_subscriptions.md)                     | 10      | Browsers that get Web Push notifications for a user                     | BASE TABLE |
 
 ## Relations
 
@@ -52,6 +53,7 @@ erDiagram
 "public.batch_step_execution" }o--|| "public.batch_job_execution" : "FOREIGN KEY (job_execution_id) REFERENCES batch_job_execution(job_execution_id)"
 "public.batch_step_execution_context" |o--|| "public.batch_step_execution" : "FOREIGN KEY (step_execution_id) REFERENCES batch_step_execution(step_execution_id)"
 "public.batch_job_execution_context" |o--|| "public.batch_job_execution" : "FOREIGN KEY (job_execution_id) REFERENCES batch_job_execution(job_execution_id)"
+"public.push_subscriptions" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 
 "public.roles" {
   varchar_16_ name
@@ -249,6 +251,18 @@ erDiagram
   bigint job_execution_id FK
   varchar_2500_ short_context
   text serialized_context
+}
+"public.push_subscriptions" {
+  uuid id
+  uuid user_id FK
+  varchar_1000_ endpoint
+  varchar_100_ p256dh
+  varchar_50_ auth
+  varchar_100_ vapid_public_key
+  varchar_32_ session_handle
+  varchar_500_ user_agent
+  timestamp_with_time_zone created_at
+  timestamp_with_time_zone last_seen_at
 }
 ```
 
