@@ -42,6 +42,7 @@ export const queryKeys = {
   adminRoles: ["admin", "roles"] as const,
   adminProducts: (q: string, page: number) => ["admin", "products", q, page] as const,
   cart: ["cart"] as const,
+  exchangeRates: ["exchange-rates"] as const,
   sessions: ["account", "sessions"] as const,
   mfa: ["account", "mfa"] as const,
   passkeys: ["account", "passkeys"] as const,
@@ -369,7 +370,18 @@ export function useCart() {
   });
 }
 
-/** Adds a product or changes its quantity. The response is the whole updated cart. */
+/**
+ * Today's rates from yen, for "about US$…" next to prices. The server asks the rate service about
+ * once an hour, so the browser need not ask more often. Empty rates when the service is down.
+ */
+export function useExchangeRates() {
+  return useQuery({
+    queryKey: queryKeys.exchangeRates,
+    queryFn: async () => unwrap(await api.GET("/api/exchange-rates")),
+    staleTime: 60 * 60 * 1000,
+  });
+}
+
 /**
  * Sets a product's quantity. Optimistic: the cart changes at once and goes back if the server
  * refuses. Pass `product` when it is not in the cart yet, so it can be shown right away.

@@ -1,5 +1,6 @@
 package com.example.app;
 
+import com.example.app.support.FakeExchangeRates;
 import com.example.app.support.Mailbox;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -67,6 +68,19 @@ public class TestcontainersConfiguration {
                     + storageContainer.getHost()
                     + ":"
                     + storageContainer.getMappedPort(8333));
+  }
+
+  /** A local stand-in for the exchange rate API (integration.exchangerate). */
+  @Bean(destroyMethod = "close")
+  FakeExchangeRates fakeExchangeRates() {
+    return new FakeExchangeRates();
+  }
+
+  @Bean
+  DynamicPropertyRegistrar exchangeRateProperties(FakeExchangeRates fakeExchangeRates) {
+    return registry ->
+        registry.add(
+            "spring.http.serviceclient.exchange-rates.base-url", fakeExchangeRates::baseUrl);
   }
 
   @Bean

@@ -18,10 +18,11 @@ import {
   type Product,
   useCart,
   useClearCart,
+  useExchangeRates,
   useRemoveFromCart,
   useSetCartQuantity,
 } from "@/lib/queries";
-import { formatPrice } from "@/lib/money";
+import { formatConverted, formatPrice } from "@/lib/money";
 import { useHydrated } from "@/lib/use-hydrated";
 
 const MAX_QUANTITY = 99;
@@ -168,9 +169,31 @@ export function CartPanel() {
                 {formatPrice(cart.total)}
               </span>
             </div>
+            <ConvertedTotal total={cart.total} />
           </>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * The total in other currencies, from rates another service gives (see ExchangeRateService). Shows
+ * nothing while they load or when the service is down: the yen total is what is charged anyway.
+ */
+function ConvertedTotal({ total }: { total: number }) {
+  const { data } = useExchangeRates();
+  // Dollars first, then the rest in a stable order (the API sorts them by code).
+  const rates = Object.entries(data?.rates ?? {}).sort(
+    ([a], [b]) => Number(b === "USD") - Number(a === "USD") || a.localeCompare(b),
+  );
+  if (!data?.date || rates.length === 0) {
+    return null;
+  }
+  return (
+    <p className="text-right text-xs text-muted-foreground" data-testid="cart-converted">
+      ≈ {rates.map(([currency, rate]) => formatConverted(total, currency, rate)).join(" · ")}
+      <span className="block">ECB reference rates of {data.date}</span>
+    </p>
   );
 }

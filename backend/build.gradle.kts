@@ -42,6 +42,9 @@ dependencies {
     implementation("net.javacrumbs.shedlock:shedlock-spring:7.12.0")
     implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.12.0")
     implementation("org.springframework.boot:spring-boot-starter-batch-jdbc")
+    // Calling other services: HTTP interface clients (@HttpExchange) on RestClient, configured
+    // per group under spring.http.serviceclient.* (see the integration package).
+    implementation("org.springframework.boot:spring-boot-starter-restclient")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
     runtimeOnly("org.postgresql:postgresql")

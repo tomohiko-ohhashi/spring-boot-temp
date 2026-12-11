@@ -57,6 +57,7 @@ locals {
     # One JSON secret, two keys of it (push.tf).
     { name = "VAPID_PUBLIC_KEY", valueFrom = "${aws_secretsmanager_secret.vapid.arn}:public_key::" },
     { name = "VAPID_PRIVATE_KEY", valueFrom = "${aws_secretsmanager_secret.vapid.arn}:private_key::" },
+    { name = "INVENTORY_WEBHOOK_SECRET", valueFrom = aws_secretsmanager_secret.inventory_webhook.arn },
   ], local.mail_secrets)
 }
 

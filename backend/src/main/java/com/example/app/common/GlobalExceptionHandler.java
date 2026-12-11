@@ -60,6 +60,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     return Problems.of(HttpStatus.BAD_REQUEST, Problems.INVALID_CURSOR, ex.getMessage());
   }
 
+  @ExceptionHandler(InvalidSignatureException.class)
+  ProblemDetail handleInvalidSignature(InvalidSignatureException ex) {
+    return Problems.of(HttpStatus.UNAUTHORIZED, Problems.INVALID_SIGNATURE, ex.getMessage());
+  }
+
   @ExceptionHandler(TooManyRequestsException.class)
   ProblemDetail handleTooManyRequests(TooManyRequestsException ex) {
     return Problems.of(HttpStatus.TOO_MANY_REQUESTS, Problems.TOO_MANY_REQUESTS, ex.getMessage());

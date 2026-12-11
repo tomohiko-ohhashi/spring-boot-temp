@@ -59,6 +59,9 @@ app:
     access-key: ${STORAGE_ACCESS_KEY:}
     secret-key: ${STORAGE_SECRET_KEY:}
     create-bucket: false
+  webhooks:
+    # From Secrets Manager (infra/terraform/app/webhooks.tf); blank turns the endpoint off.
+    inventory-secret: ${INVENTORY_WEBHOOK_SECRET:}
   push:
     # Keys from Secrets Manager (infra/terraform/app/push.tf). Never generated here: every
     # instance must sign with the same key. Without them push notifications are off.

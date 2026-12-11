@@ -46,4 +46,14 @@ public interface ProductMapper {
       @Param("active") boolean active,
       @Param("version") long version,
       @Param("now") Instant now);
+
+  /**
+   * Sets a price from another system, unless the product changed after {@code changedAt} (an older
+   * message that arrived late must not undo a newer change). Returns 0 when it did not.
+   */
+  int updatePriceIfOlder(
+      @Param("sku") String sku, @Param("price") int price, @Param("changedAt") Instant changedAt);
+
+  /** Takes a product off sale from another system, with the same rule; returns 0 when not. */
+  int deactivateIfOlder(@Param("sku") String sku, @Param("changedAt") Instant changedAt);
 }

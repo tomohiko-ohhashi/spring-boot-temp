@@ -35,6 +35,21 @@ spring:
     # starts it from compose.yaml.
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}
+  http:
+    clients:
+      # Every HTTP client the app makes through Spring (RestClient, HTTP interfaces): never wait
+      # forever for another service.
+      connect-timeout: 2s
+      read-timeout: 5s
+      imperative:
+        # The JDK's own client. Apache HttpClient is on the classpath too (for the S3 client), and
+        # Spring would pick it, but it quietly retries 429 and 503 once after a second, on top of
+        # our @Retryable. Retries should be in one place, where they can be read.
+        factory: jdk
+    serviceclient:
+      exchange-rates:
+        base-url: ${EXCHANGE_RATES_URL:https://api.frankfurter.dev/v1}
+        read-timeout: 3s
   graphql:
     # The GraphQL study sample (com.example.app.graphql). Under /api like the REST API, so the
     # load balancer and the Next.js proxy route it to the backend. Same as ApiPaths.GRAPHQL.
@@ -123,6 +138,18 @@ app:
     max-per-note: 10
   notifications:
     read-retention: 90d # read notifications are deleted after this (unread ones stay)
+  exchange-rates:
+    # Rates for "about US$" next to prices (integration.exchangerate): reused for an hour; when
+    # the service is down, the last ones are shown for up to 3 days, then none.
+    refresh: 1h
+    max-age: 3d
+  webhooks:
+    # The inventory webhook sample (integration.webhook). The default secret is for local
+    # development only (scripts/send-webhook.sh uses it); production reads INVENTORY_WEBHOOK_SECRET
+    # and turns the endpoint off without one.
+    inventory-secret: ${INVENTORY_WEBHOOK_SECRET:local-development-only-webhook-secret}
+    tolerance: 5m
+    retention: 30d
   push:
     # Web Push (com.example.app.push). Without keys, local runs make a pair at startup (browsers
     # subscribe again after each restart). To keep one, run `npx web-push generate-vapid-keys`

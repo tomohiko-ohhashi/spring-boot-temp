@@ -48,6 +48,9 @@ public final class Problems {
   /** A paging cursor is malformed (it is opaque: pass back what the API returned). */
   public static final String INVALID_CURSOR = "invalid-cursor";
 
+  /** A webhook's signature is missing, wrong or too old (Standard Webhooks headers). */
+  public static final String INVALID_SIGNATURE = "invalid-signature";
+
   /** Slow down: too many attempts or requests. */
   public static final String TOO_MANY_REQUESTS = "too-many-requests";
 

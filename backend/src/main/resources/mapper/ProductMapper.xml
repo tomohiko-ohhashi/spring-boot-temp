@@ -67,4 +67,16 @@
     WHERE id = #{id} AND version = #{version}
     RETURNING <include refid="columns"/>
   </select>
+
+  <update id="updatePriceIfOlder" flushCache="true">
+    UPDATE products
+    SET price = #{price}, updated_at = #{changedAt}, version = version + 1
+    WHERE sku = #{sku} AND updated_at &lt; #{changedAt}
+  </update>
+
+  <update id="deactivateIfOlder" flushCache="true">
+    UPDATE products
+    SET active = false, updated_at = #{changedAt}, version = version + 1
+    WHERE sku = #{sku} AND updated_at &lt; #{changedAt}
+  </update>
 </mapper>

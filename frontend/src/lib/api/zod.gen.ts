@@ -262,6 +262,12 @@ export const zAttachmentListResponse = z.object({
     allowedTypes: z.array(z.string())
 });
 
+export const zExchangeRatesResponse = z.object({
+    base: z.string(),
+    date: z.iso.date().nullable(),
+    rates: z.record(z.string(), z.number())
+});
+
 export const zCsrfResponse = z.object({
     headerName: z.string(),
     token: z.string()
@@ -429,6 +435,19 @@ export const zChangePasswordBody = zChangePasswordRequest;
  * No Content
  */
 export const zChangePasswordResponse = z.void();
+
+export const zReceiveInventoryWebhookBody = z.string();
+
+export const zReceiveInventoryWebhookHeaders = z.object({
+    'webhook-id': z.string(),
+    'webhook-timestamp': z.string(),
+    'webhook-signature': z.string()
+});
+
+/**
+ * No Content
+ */
+export const zReceiveInventoryWebhookResponse = z.void();
 
 export const zDeletePushSubscriptionBody = zPushUnsubscribeRequest;
 
@@ -694,6 +713,11 @@ export const zDownloadAttachmentPath = z.object({
  * OK
  */
 export const zDownloadAttachmentResponse = z.string();
+
+/**
+ * OK
+ */
+export const zExchangeRatesResponse2 = zExchangeRatesResponse;
 
 /**
  * OK

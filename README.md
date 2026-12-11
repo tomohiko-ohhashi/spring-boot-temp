@@ -23,6 +23,8 @@ Terraform for AWS. Clone it and start building features on day one.
 | File storage | Any S3-compatible store through AWS SDK for Java v2 (Amazon S3 on AWS, SeaweedFS locally) | 2.60 / SeaweedFS 4.57 |
 | Background work | ShedLock (scheduled jobs), a task queue in PostgreSQL, Spring Batch | 7.12 / – / 6.1 |
 | Push notifications | Web Push (RFC 8030 / 8291 / 8292) written with the JDK's own crypto, no library | – |
+| Calling other services | HTTP interface clients on `RestClient` (JDK HttpClient), Spring Framework's `@Retryable` | – |
+| Webhooks | Standard Webhooks signatures (HMAC-SHA256), checked with the JDK's own crypto | – |
 | GraphQL (study sample only) | Spring for GraphQL / graphql-java | 2.1.0 / 26.1 |
 | Frontend | Next.js (App Router, Cache Components, React Compiler) / React | 16.5.1 / 19.3 |
 | UI | shadcn/ui (Base UI) + Tailwind CSS | 4.3 |
@@ -42,6 +44,8 @@ flowchart LR
   api --> smtp[SMTP: SES / Mailpit]
   api --> files[(S3 / SeaweedFS)]
   api --> push[Browser push services]
+  api --> rates[Exchange rate API]
+  inventory[Inventory system] -->|"webhook"| api
 ```
 
 The browser only ever talks to one origin. Locally, Next.js forwards `/api/*` to the backend
@@ -358,6 +362,46 @@ To run one on AWS now (Console: ECS → the cluster → Tasks → Run new task, 
 `<prefix>-batch-orphan-files`, the private subnets and the tasks' security group) or with
 `aws ecs run-task`. To add a job: a `Job` bean in `batch/`, and a line in `local.batch_jobs`.
 
+### Talking to other systems: calling an API, receiving webhooks
+
+Two samples show both directions, with the parts that are easy to get wrong.
+
+**Calling an API** (`integration/exchangerate/`): the cart shows its total in US dollars and euros
+too, from the ECB reference rates at [Frankfurter](https://frankfurter.dev) (free, no key).
+
+| What | How |
+|---|---|
+| Client | An interface with `@GetExchange` (`ExchangeRateApi`); Spring makes the client (`@ImportHttpServices`). Base URL and timeouts in `application.yaml` (`spring.http.serviceclient.exchange-rates.*`); every client waits at most 2 s to connect and 5 s for an answer (`spring.http.clients.*`) |
+| Retries | `@Retryable` on `RatesFetcher.fetch`: up to 3 tries, 200 ms then 400 ms apart with jitter, only for timeouts, 5xx and 429 (a 400 means our request is wrong; trying again will not help). It goes on a separate bean because it works through a proxy. The HTTP client is the JDK's (`spring.http.clients.imperative.factory: jdk`): Apache HttpClient, which the S3 client brings along, would otherwise be picked and quietly retry 429 and 503 itself |
+| When it is down | `ExchangeRateService` keeps the last good answer, asks again after an hour, and when that fails keeps showing the old answer for up to 3 days; after that the page shows the yen total alone. A page never fails because of another service |
+| Tests | `ExchangeRateIntegrationTest` points the client at a local stand-in (`FakeExchangeRates`) that can answer 503, 400, ... |
+
+Point it elsewhere with `EXCHANGE_RATES_URL`. For your own API: copy the interface, add a group
+to `ExchangeRateConfig`, and keep retries on calls that are safe to repeat (GET, or a POST with an
+idempotency key).
+
+**Receiving webhooks** (`integration/webhook/`): an inventory system tells the shop that a price
+changed or a product is discontinued, at `POST /api/webhooks/inventory`. Messages follow
+[Standard Webhooks](https://www.standardwebhooks.com/), the format Svix, Resend, Clerk and others
+use:
+
+| Step | How |
+|---|---|
+| Who sent it | `webhook-signature: v1,<base64 HMAC-SHA256 of "id.timestamp.body">` with a shared secret (`INVENTORY_WEBHOOK_SECRET`, raw or `whsec_` + base64), checked over the exact bytes received, in constant time. Several signatures are allowed, so the secret can be rotated without a gap. No secret configured: 404 |
+| Replays | `webhook-timestamp` must be within 5 minutes |
+| Repeats | Senders retry until they get a 2xx, so each `webhook-id` is recorded (`webhook_events`) and a repeat answers 204 and does nothing. Ids are forgotten after 30 days |
+| Slow work | The message goes on the task queue in the same transaction, and the answer is 204 at once; the change is made by the queue, with its retries |
+| Order | Messages can arrive out of order; a change older than the product's last update is ignored |
+
+Try it with the backend running (`scripts/send-webhook.sh` signs with the local secret):
+
+```bash
+scripts/send-webhook.sh price-changed MUG-001 1500
+```
+
+On AWS, Terraform generates the secret into Secrets Manager (`webhooks.tf`); give its value to the
+sender. The endpoint needs no login and no CSRF token: the signature is its authentication.
+
 ### Frontend patterns
 
 Each common page shape has one working example to copy:
@@ -423,6 +467,7 @@ backend/                 Spring Boot (Gradle Kotlin DSL)
   src/main/java/.../attachment, .../storage   note files and the S3 client
   src/main/java/.../scheduling, .../queue, .../batch   ShedLock, the task queue, Spring Batch jobs
   src/main/java/.../notification, .../push   the bell, and Web Push to browsers
+  src/main/java/.../integration   calling another API (exchange rates), receiving a webhook
   src/main/java/.../graphql   GraphQL study sample (schema in resources/graphql)
   src/main/resources/db/migration   Flyway SQL (schema)
   src/main/resources/db/seed        demo users and products (local only)
@@ -466,6 +511,10 @@ compose.yaml             local stack
   JDK already has every algorithm they need. The Java libraries for it are years behind and pull
   in BouncyCastle; Firebase Cloud Messaging or Amazon SNS would tie the app to one vendor for what
   every browser does over the open standard anyway.
+- **HTTP interfaces and `@Retryable` from Spring itself**: Spring Framework 7 has retries built in
+  and Spring Boot 4 builds API clients from an annotated interface, so OpenFeign, Resilience4j and
+  Spring Retry are not needed. Webhooks follow Standard Webhooks rather than a made-up scheme, so
+  senders can use its libraries and readers already know the rules.
 - **JSpecify null safety**: every package is `@NullMarked`, like Spring Framework 7 itself, so
   IntelliJ IDEA flags a possible `null` wherever one is not declared `@Nullable`.
 - **Static rendering + client data fetching**: pages prerender into a static shell (fast, cheap);
@@ -684,6 +733,8 @@ Kubernetes or a single VM with Docker Compose all work. You need:
   | `STORAGE_BUCKET` / `STORAGE_ENDPOINT` / `STORAGE_REGION` | a private bucket and the S3 API address, e.g. `https://storage.googleapis.com` (GCS) or `https://<account>.r2.cloudflarestorage.com` (R2). No endpoint means Amazon S3 |
   | `STORAGE_ACCESS_KEY` / `STORAGE_SECRET_KEY` | the bucket's HMAC keys; leave them out to use the platform's credentials (AWS role) |
   | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | push notifications: a P-256 pair from `npx web-push generate-vapid-keys` (same on every instance; without it push is off). `VAPID_SUBJECT` is a `mailto:` for push services (default `mailto:` + `MAIL_FROM`) |
+  | `INVENTORY_WEBHOOK_SECRET` | the sample webhook's shared secret (at least 16 bytes; without it the endpoint answers 404) |
+  | `EXCHANGE_RATES_URL` | optional; default `https://api.frankfurter.dev/v1`. The backend needs outbound HTTPS for it (and for push services) |
 
 - **Frontend container** (port 3000) with `BACKEND_URL` pointing at the backend.
 - **One public origin**: route `/api/*` to the backend and everything else to the frontend (a
@@ -912,6 +963,44 @@ docker compose up -d
 cd backend && ./gradlew bootRun --args='--spring.profiles.active=batch --spring.batch.job.name=orphanFiles'
 ```
 
+### ほかのシステムとのつなぎ（API を呼ぶ・Webhook を受ける）
+
+両方向のサンプルが1つずつあります。まちがえやすいところを押さえた形です。
+
+**API を呼ぶ**（`integration/exchangerate/`）：カートの合計に、米ドルとユーロでのめやすも出します。
+レートは [Frankfurter](https://frankfurter.dev)（無料・キー不要）の ECB の参考レートです。
+
+| こと | どうしているか |
+|---|---|
+| クライアント | `@GetExchange` をつけたインターフェース（`ExchangeRateApi`）を書くと、Spring が中身を作ります（`@ImportHttpServices`）。URL とタイムアウトは `application.yaml` の `spring.http.serviceclient.exchange-rates.*`。どのクライアントも、つなぐのに最大 2 秒・答えを待つのに最大 5 秒（`spring.http.clients.*`） |
+| リトライ | `RatesFetcher.fetch` の `@Retryable`：最大3回、200 ms・400 ms（＋ゆらぎ）あけて。タイムアウト・5xx・429 のときだけ（400 はこちらの頼み方がまちがいなので、やり直しても同じ）。プロキシで動くので別の bean にしています。HTTP クライアントは JDK のもの（`spring.http.clients.imperative.factory: jdk`）。S3 のクライアントについてくる Apache HttpClient が選ばれると、429・503 を裏で勝手に1回やり直すためです |
+| 相手が落ちたとき | `ExchangeRateService` が前の答えを持っておき、1時間たったら聞き直します。失敗したら前の答えを最大3日まで出し続け、それより古ければ円の合計だけを出します。ほかのサービスのせいで画面がエラーにはなりません |
+| テスト | `ExchangeRateIntegrationTest` が、手元に立てた代役（`FakeExchangeRates`。503 や 400 も返せる）に向けて確かめます |
+
+向け先は `EXCHANGE_RATES_URL` で変えられます。自分の API を足すときは、インターフェースを写して
+`ExchangeRateConfig` にグループを足し、リトライは何度やっても同じになる呼び出し（GET、または冪等キーつきの POST）だけにします。
+
+**Webhook を受ける**（`integration/webhook/`）：在庫のシステムが「値段が変わった」「売るのをやめた」を
+`POST /api/webhooks/inventory` に知らせてくる想定です。形は Svix・Resend・Clerk などが使う
+[Standard Webhooks](https://www.standardwebhooks.com/) に合わせています。
+
+| こと | どうしているか |
+|---|---|
+| だれが送ったか | `webhook-signature: v1,<"id.timestamp.本文" の HMAC-SHA256 を base64>`。共有の秘密（`INVENTORY_WEBHOOK_SECRET`。そのままの文字列か `whsec_`＋base64）で、受けたバイト列そのものに対して、かかる時間が変わらない比べ方で確かめます。署名は複数つけられるので、秘密を切れ目なく入れ替えられます。秘密がなければ 404 |
+| 使い回し | `webhook-timestamp` が5分以内でなければ受けません |
+| 二重に届く | 送る側は 2xx が返るまで送り直すので、`webhook-id` を `webhook_events` に残し、2回目は 204 を返して何もしません。id は30日で忘れます |
+| 重い処理 | 同じトランザクションでタスクキューに積み、すぐ 204 を返します。中身の反映はキューが（リトライつきで）やります |
+| 順番 | 届く順番は前後するので、商品の最後の更新より古い変更は捨てます |
+
+backend を動かした状態で試せます（`scripts/send-webhook.sh` が手元の秘密で署名します）：
+
+```bash
+scripts/send-webhook.sh price-changed MUG-001 1500
+```
+
+AWS では Terraform が秘密を作って Secrets Manager に入れます（`webhooks.tf`）。その値を送る側に渡してください。
+この口はログインも CSRF のトークンも要りません。署名がそのかわりです。
+
 ### フロントの形のサンプル
 
 よくある画面の形を、それぞれ1か所ずつ動く見本にしています：
@@ -1036,7 +1125,8 @@ DB のパスワードは自動では変わりません（ECS はタスクの起�
 
 AWS 専用なのは `infra/terraform` だけです。アプリは AWS のサービスを直接は使いません（ファイルの S3 クライアントは
 S3 の通信の決まりで話すだけで、Google Cloud Storage・Cloudflare R2 なども同じ決まりで話せます。`STORAGE_ENDPOINT` とキーを変えるだけ。
-プッシュ通知も Web Push の標準だけで送るので、`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` を渡せばどこでも動きます）。
+プッシュ通知も Web Push の標準だけで送るので、`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` を渡せばどこでも動きます。
+Webhook の秘密は `INVENTORY_WEBHOOK_SECRET`、為替レートの向け先は `EXCHANGE_RATES_URL` です）。
 backend・frontend とも Docker イメージで、設定は環境変数だけなので、Cloud Run・Azure Container Apps・
 Kubernetes・Docker Compose の VM などに載せられます。渡す環境変数と、要るもの（PostgreSQL・
 Valkey・コンテナ2つ・`/api/*` の振り分け）は上の「Running on another cloud」にまとめています。

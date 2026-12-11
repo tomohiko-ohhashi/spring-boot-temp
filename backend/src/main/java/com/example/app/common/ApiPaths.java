@@ -82,6 +82,17 @@ public final class ApiPaths {
 
   public static final String PRODUCTS = API + "/products";
   public static final String CART = API + "/cart";
+
+  /** Rates from the shop's currency, from another service (integration.exchangerate). */
+  public static final String EXCHANGE_RATES = API + "/exchange-rates";
+
+  /**
+   * Webhooks from other systems (integration.webhook). Open to anyone, like the login: each request
+   * proves itself with a signature, not a session, and has no CSRF token.
+   */
+  public static final String WEBHOOKS = API + "/webhooks";
+
+  public static final String WEBHOOK_INVENTORY = WEBHOOKS + "/inventory";
   public static final String ADMIN = API + "/admin";
   public static final String ADMIN_USERS = ADMIN + "/users";
   public static final String ADMIN_USER = ADMIN_USERS + "/{id}";

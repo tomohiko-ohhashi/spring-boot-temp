@@ -24,7 +24,11 @@ data "aws_iam_policy_document" "read_db_secret" {
     actions = ["secretsmanager:GetSecretValue"]
     resources = concat(
       [for secret in aws_secretsmanager_secret.db : secret.arn],
-      [aws_secretsmanager_secret.mfa_key.arn, aws_secretsmanager_secret.vapid.arn],
+      [
+        aws_secretsmanager_secret.mfa_key.arn,
+        aws_secretsmanager_secret.vapid.arn,
+        aws_secretsmanager_secret.inventory_webhook.arn,
+      ],
       aws_secretsmanager_secret.smtp_password[*].arn,
     )
   }

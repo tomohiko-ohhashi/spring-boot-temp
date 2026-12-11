@@ -77,6 +77,9 @@ public class SecurityConfig {
                 .permitAll()
                 .requestMatchers(ApiPaths.HEALTH + "/**", ApiPaths.ACTUATOR_INFO)
                 .permitAll()
+                // Webhooks authenticate with a signature over the body (integration.webhook).
+                .requestMatchers(HttpMethod.POST, ApiPaths.WEBHOOKS + "/**")
+                .permitAll()
                 .requestMatchers(
                     ApiPaths.OPENAPI_DOCS + "/**",
                     ApiPaths.SWAGGER_UI + "/**",
@@ -86,7 +89,12 @@ public class SecurityConfig {
                 .permitAll()
                 .anyRequest()
                 .authenticated())
-        .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
+        .csrf(csrf ->
+            csrf.spa()
+                .csrfTokenRepository(csrfTokenRepository)
+                // Called by servers, not browsers: no cookies to ride on, and the signature
+                // already proves the sender.
+                .ignoringRequestMatchers(ApiPaths.WEBHOOKS + "/**"))
         .formLogin(AbstractHttpConfigurer::disable)
         .httpBasic(AbstractHttpConfigurer::disable)
         .logout(logout ->

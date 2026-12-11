@@ -29,6 +29,7 @@
 | [public.batch_step_execution_context](public.batch_step_execution_context.md) | 3       | Spring Batch: state a step saves to restart where it stopped            | BASE TABLE |
 | [public.batch_job_execution_context](public.batch_job_execution_context.md)   | 3       | Spring Batch: state a run saves to restart where it stopped             | BASE TABLE |
 | [public.push_subscriptions](public.push_subscriptions.md)                     | 10      | Browsers that get Web Push notifications for a user                     | BASE TABLE |
+| [public.webhook_events](public.webhook_events.md)                             | 4       | Webhook events already received (idempotency); kept for 30 days         | BASE TABLE |
 
 ## Relations
 
@@ -263,6 +264,12 @@ erDiagram
   varchar_500_ user_agent
   timestamp_with_time_zone created_at
   timestamp_with_time_zone last_seen_at
+}
+"public.webhook_events" {
+  varchar_50_ source
+  varchar_200_ event_id
+  varchar_100_ type
+  timestamp_with_time_zone received_at
 }
 ```
 

@@ -3285,6 +3285,108 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.webhook_events",
+      "type": "BASE TABLE",
+      "comment": "Webhook events already received (idempotency); kept for 30 days",
+      "columns": [
+        {
+          "name": "source",
+          "type": "varchar(50)",
+          "nullable": false,
+          "comment": "Which sender, e.g. inventory"
+        },
+        {
+          "name": "event_id",
+          "type": "varchar(200)",
+          "nullable": false,
+          "comment": "The sender's webhook-id header"
+        },
+        {
+          "name": "type",
+          "type": "varchar(100)",
+          "nullable": false
+        },
+        {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "webhook_events_pkey",
+          "def": "CREATE UNIQUE INDEX webhook_events_pkey ON public.webhook_events USING btree (source, event_id)",
+          "table": "public.webhook_events",
+          "columns": [
+            "source",
+            "event_id"
+          ]
+        },
+        {
+          "name": "webhook_events_received_at_idx",
+          "def": "CREATE INDEX webhook_events_received_at_idx ON public.webhook_events USING btree (received_at)",
+          "table": "public.webhook_events",
+          "columns": [
+            "received_at"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "webhook_events_event_id_not_null",
+          "type": "n",
+          "def": "NOT NULL event_id",
+          "table": "public.webhook_events",
+          "referenced_table": "",
+          "columns": [
+            "event_id"
+          ]
+        },
+        {
+          "name": "webhook_events_received_at_not_null",
+          "type": "n",
+          "def": "NOT NULL received_at",
+          "table": "public.webhook_events",
+          "referenced_table": "",
+          "columns": [
+            "received_at"
+          ]
+        },
+        {
+          "name": "webhook_events_source_not_null",
+          "type": "n",
+          "def": "NOT NULL source",
+          "table": "public.webhook_events",
+          "referenced_table": "",
+          "columns": [
+            "source"
+          ]
+        },
+        {
+          "name": "webhook_events_type_not_null",
+          "type": "n",
+          "def": "NOT NULL type",
+          "table": "public.webhook_events",
+          "referenced_table": "",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "webhook_events_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (source, event_id)",
+          "table": "public.webhook_events",
+          "referenced_table": "",
+          "columns": [
+            "source",
+            "event_id"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
