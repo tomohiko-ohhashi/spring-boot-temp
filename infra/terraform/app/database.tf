@@ -87,3 +87,29 @@ resource "aws_db_instance" "main" {
 
   enabled_cloudwatch_logs_exports = ["postgresql"]
 }
+
+# Optional read replica. The backend sends readOnly transactions there (ReadReplicaConfig) and
+# everything else to the primary. For more than one replica, or a reader endpoint that balances
+# between them, move to Aurora PostgreSQL.
+resource "aws_db_instance" "replica" {
+  count = var.db_read_replica ? 1 : 0
+
+  identifier          = "${local.prefix}-replica"
+  replicate_source_db = aws_db_instance.main.identifier
+  instance_class      = var.db_instance_class
+
+  storage_type          = "gp3"
+  storage_encrypted     = true
+  max_allocated_storage = var.db_allocated_storage * 5
+
+  vpc_security_group_ids = [aws_security_group.db.id]
+  parameter_group_name   = aws_db_parameter_group.main.name
+  publicly_accessible    = false
+
+  auto_minor_version_upgrade = true
+  backup_retention_period    = 0 # backups come from the primary
+  skip_final_snapshot        = true
+  deletion_protection        = var.deletion_protection
+
+  enabled_cloudwatch_logs_exports = ["postgresql"]
+}

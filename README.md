@@ -231,6 +231,16 @@ compose.yaml             local stack
 After changing a task definition in Terraform (environment variables, CPU...), run the Deploy
 workflow: Terraform registers the revision, the workflow rolls it out with the current images.
 
+**Scaling**: both services autoscale between `min_tasks` (1) and `max_tasks` (4) on CPU
+(`scale_cpu_percent`, 60) and on load balancer requests per task (`scale_requests_per_task`,
+1000/min). Any task can serve any request: sessions are in PostgreSQL, carts in Valkey, and
+ElastiCache Serverless scales on its own. Database storage grows up to 5x by itself. Each backend
+task gets `db_connection_budget / (max_tasks x 2)` connections (x 2 because a deploy runs old and
+new tasks side by side), so raise `db_connection_budget` with a bigger `db_instance_class`. For
+read-heavy apps, `db_read_replica = true` adds a replica, and the backend sends `readOnly`
+transactions to it (`ReadReplicaConfig`); a replica lags by milliseconds, so read your own fresh
+writes inside the writing transaction.
+
 **Rotating the database passwords**: ECS reads secrets only when a task starts, so passwords do
 not rotate on their own. Bump `db_password_version` in `terraform.tfvars`, `terraform apply`, then
 run the Deploy workflow. New tasks migrate with the new master password and set the new
@@ -258,6 +268,8 @@ Kubernetes or a single VM with Docker Compose all work. You need:
   | `DB_MIGRATION_USERNAME` / `DB_MIGRATION_PASSWORD` | the schema owner |
   | `DB_USERNAME` / `DB_PASSWORD` | the app role, e.g. `app_runtime` (password `[A-Za-z0-9]` only) |
   | `APP_SECURITY_SECURE_COOKIES` | `true` behind HTTPS (the default in `prod`) |
+  | `DB_POOL_SIZE` | connections per backend instance (default 10); keep instances x this below `max_connections` |
+  | `DB_READ_URL` | optional JDBC URL of a read replica for `readOnly` transactions |
   | `APP_BASE_URL` | the public address of the frontend, e.g. `https://app.example.com` (links in emails) |
   | `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_FROM` | any SMTP service with STARTTLS (no `MAIL_HOST`: emails are dropped with a log line) |
   | `CACHE_ENDPOINT` | `<host>:<port>` of Valkey/Redis in cluster mode with TLS (`prod` expects that; change `spring.data.redis` in `application-prod.yaml` for a single server) |
@@ -273,7 +285,7 @@ Kubernetes or a single VM with Docker Compose all work. You need:
 
 - Rename the package (`com.example.app`), the `name` in Terraform and the page titles.
 - Remove the demo accounts and products (`db/seed`) and the hint on the login page.
-- Set `certificate_arn`, `db_multi_az = true` and `desired_count = 2` for production.
+- Set `certificate_arn`, `db_multi_az = true` and `min_tasks = 2` for production.
 
 ## 日本語
 
@@ -363,6 +375,12 @@ scripts/schema-docs.sh
 S3 バケットを作り、`infra/terraform/app` で `terraform apply`、GitHub に変数を3つ入れて `main` に
 push すると ECR にイメージが上がり ECS が入れ替わります。イメージはコミットごとのタグで固定するので、
 新しい版が起動に失敗すると ECS が自動で前の版に戻します。
+
+台数は CPU とリクエスト数を見て `min_tasks`〜`max_tasks`（既定 1〜4）の間で自動で増減します。セッションは
+PostgreSQL、カートは Valkey にあるので、どの台が受けても同じです。1台あたりの DB 接続数は
+`db_connection_budget ÷ (max_tasks × 2)` で決まります（デプロイ中は新旧が同時に動くので×2）。読み込みが多いときは
+`db_read_replica = true` で読み取り専用のレプリカを足すと、`readOnly` のトランザクションはそちらへ行きます
+（数ミリ秒遅れるので、書いた直後の値は書いたトランザクションの中で読みます）。
 
 DB のパスワードは自動では変わりません（ECS はタスクの起動時にしか読まないため）。変えるときは
 `db_password_version` を上げて `terraform apply` し、Deploy を流します。アプリは DB を

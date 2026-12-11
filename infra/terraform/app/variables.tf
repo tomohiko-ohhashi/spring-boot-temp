@@ -60,10 +60,33 @@ variable "frontend_memory" {
   default = 512
 }
 
-variable "desired_count" {
-  description = "Tasks per service. Use 2+ in production for zero-downtime deploys across AZs."
+variable "min_tasks" {
+  description = "Fewest tasks per service (backend, frontend). Use 2+ in production so one AZ can fail."
   type        = number
   default     = 1
+}
+
+variable "max_tasks" {
+  description = "Most tasks per service when autoscaling. Also splits db_connection_budget between tasks."
+  type        = number
+  default     = 4
+
+  validation {
+    condition     = var.max_tasks >= var.min_tasks
+    error_message = "max_tasks must be at least min_tasks."
+  }
+}
+
+variable "scale_cpu_percent" {
+  description = "Average CPU per service that autoscaling aims for."
+  type        = number
+  default     = 60
+}
+
+variable "scale_requests_per_task" {
+  description = "Load balancer requests per task per minute that autoscaling aims for."
+  type        = number
+  default     = 1000
 }
 
 variable "db_instance_class" {
@@ -75,6 +98,18 @@ variable "db_allocated_storage" {
   description = "Initial storage in GiB (grows automatically up to 5x)."
   type        = number
   default     = 20
+}
+
+variable "db_connection_budget" {
+  description = "Database connections all backend tasks may use together. Keep it below the instance's max_connections (about 110 on db.t4g.micro, 220 on small, 450 on medium) to leave room for migrations and admin sessions."
+  type        = number
+  default     = 80
+}
+
+variable "db_read_replica" {
+  description = "Add a read replica and send read-only transactions to it. Doubles the database cost."
+  type        = bool
+  default     = false
 }
 
 variable "db_multi_az" {
