@@ -46,6 +46,13 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   reactCompiler: true,
   typedRoutes: true,
+  experimental: {
+    // src/proxy.ts forwards /api/* and Next.js buffers each request body up to this size; a larger
+    // body would be cut off without an error. Keep it above the backend's limits (attachments:
+    // app.attachments.max-size, 10MB by default), so the backend answers 413 with a clear message.
+    // On AWS the load balancer sends /api/* straight to the backend, so this is for local use.
+    proxyClientMaxBodySize: "50mb",
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -14,7 +14,8 @@ export const zNoteResponse = z.object({
     body: z.string(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
-    version: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' })
+    version: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    attachmentCount: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
 
 export const zSetQuantityRequest = z.object({
@@ -101,6 +102,15 @@ export const zChangePasswordRequest = z.object({
 export const zCreateNoteRequest = z.object({
     title: z.string().min(1).max(200),
     body: z.string().min(0).max(20000)
+});
+
+export const zAttachmentResponse = z.object({
+    id: z.uuid(),
+    fileName: z.string(),
+    contentType: z.string(),
+    size: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    image: z.boolean(),
+    createdAt: z.iso.datetime()
 });
 
 export const zVerifyEmailRequest = z.object({
@@ -225,6 +235,13 @@ export const zUnreadCountResponse = z.object({
 export const zCursorPageNoteResponse = z.object({
     items: z.array(zNoteResponse),
     nextCursor: z.string().nullable()
+});
+
+export const zAttachmentListResponse = z.object({
+    items: z.array(zAttachmentResponse),
+    maxSize: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    maxCount: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    allowedTypes: z.array(z.string())
 });
 
 export const zCsrfResponse = z.object({
@@ -419,6 +436,28 @@ export const zCreateBody = zCreateNoteRequest;
  */
 export const zCreateResponse = zNoteResponse;
 
+export const zListAttachmentsPath = z.object({
+    noteId: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zListAttachmentsResponse = zAttachmentListResponse;
+
+export const zUploadAttachmentBody = z.object({
+    file: z.string()
+});
+
+export const zUploadAttachmentPath = z.object({
+    noteId: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zUploadAttachmentResponse = zAttachmentResponse;
+
 export const zVerifyEmailBody = zVerifyEmailRequest;
 
 /**
@@ -598,6 +637,21 @@ export const zListNotificationsResponse = zCursorPageNotificationResponse;
  * OK
  */
 export const zUnreadNotificationCountResponse = zUnreadCountResponse;
+
+export const zDeleteAttachmentPath = z.object({
+    noteId: z.uuid(),
+    id: z.uuid()
+});
+
+export const zDownloadAttachmentPath = z.object({
+    noteId: z.uuid(),
+    id: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zDownloadAttachmentResponse = z.string();
 
 /**
  * OK

@@ -2,8 +2,10 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.example.app.note.NoteMapper">
 
+  <!-- The attachment count is a correlated subquery, so it also works after RETURNING. -->
   <sql id="columns">
-    id, owner_id, title, body, created_at, updated_at, version
+    id, owner_id, title, body, created_at, updated_at, version,
+    (SELECT count(*) FROM note_attachments a WHERE a.note_id = notes.id) AS attachment_count
   </sql>
 
   <!-- Keyset pagination: a row comparison continues after the previous page's last row. -->

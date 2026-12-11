@@ -19,6 +19,7 @@
 | [public.passkeys](public.passkeys.md)                                   | 14      | Passkeys (WebAuthn credentials) users log in with                 | BASE TABLE |
 | [public.terms_acceptances](public.terms_acceptances.md)                 | 3       | Agreements to the terms of service and privacy policy             | BASE TABLE |
 | [public.notifications](public.notifications.md)                         | 7       | In-app notifications, visible only to their user                  | BASE TABLE |
+| [public.note_attachments](public.note_attachments.md)                   | 8       | Files attached to notes; the content is in object storage         | BASE TABLE |
 
 ## Relations
 
@@ -36,6 +37,8 @@ erDiagram
 "public.passkeys" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 "public.terms_acceptances" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 "public.notifications" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+"public.note_attachments" }o--|| "public.users" : "FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE"
+"public.note_attachments" }o--|| "public.notes" : "FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE"
 
 "public.roles" {
   varchar_16_ name
@@ -151,6 +154,16 @@ erDiagram
   varchar_500_ link
   timestamp_with_time_zone created_at
   timestamp_with_time_zone read_at
+}
+"public.note_attachments" {
+  uuid id
+  uuid note_id FK
+  uuid owner_id FK
+  varchar_255_ file_name
+  varchar_100_ content_type
+  bigint size_bytes
+  varchar_500_ object_key
+  timestamp_with_time_zone created_at
 }
 ```
 

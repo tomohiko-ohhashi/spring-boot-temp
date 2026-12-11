@@ -20,6 +20,7 @@ Terraform for AWS. Clone it and start building features on day one.
 | Short-lived data (carts) | Valkey (Redis-compatible) via Spring Data Redis | 9.1 |
 | Email | Spring Mail over SMTP (Amazon SES on AWS, Mailpit locally) | Mailpit 1.35 |
 | API docs | springdoc-openapi (OpenAPI 3.1, Swagger UI) | 3.2.1 |
+| File storage | Any S3-compatible store through AWS SDK for Java v2 (Amazon S3 on AWS, SeaweedFS locally) | 2.60 / SeaweedFS 4.57 |
 | GraphQL (study sample only) | Spring for GraphQL / graphql-java | 2.1.0 / 26.1 |
 | Frontend | Next.js (App Router, Cache Components, React Compiler) / React | 16.5.1 / 19.3 |
 | UI | shadcn/ui (Base UI) + Tailwind CSS | 4.3 |
@@ -37,6 +38,7 @@ flowchart LR
   api --> db[(PostgreSQL 18)]
   api --> cache[(Valkey 9.1)]
   api --> smtp[SMTP: SES / Mailpit]
+  api --> files[(S3 / SeaweedFS)]
 ```
 
 The browser only ever talks to one origin. Locally, Next.js forwards `/api/*` to the backend
@@ -66,12 +68,12 @@ http://localhost:8025.
 
 ### Ports already taken on your machine?
 
-The defaults are 5432 (PostgreSQL), 6379 (Valkey), 1025 + 8025 (Mailpit), 8080 (backend) and 3000
-(frontend). To move them on your machine only, copy `.env.example` to `.env` (git-ignored) and set
+The defaults are 5432 (PostgreSQL), 6379 (Valkey), 1025 + 8025 (Mailpit), 8333 (file storage),
+8080 (backend) and 3000 (frontend). To move them on your machine only, copy `.env.example` to `.env` (git-ignored) and set
 what you need:
 
 ```bash
-cp .env.example .env   # then uncomment / edit DB_PORT, CACHE_PORT, MAIL_PORT, BACKEND_PORT, ...
+cp .env.example .env   # then uncomment / edit DB_PORT, CACHE_PORT, MAIL_PORT, STORAGE_PORT, ...
 ```
 
 Docker Compose, `./gradlew bootRun`, `npm run dev`, `npm run gen:api` and `npm run e2e` all read
@@ -96,6 +98,9 @@ cd backend && ./gradlew bootRun
 # Frontend: dev server on :3000 (or FRONTEND_PORT) with hot reload, /api/* forwarded to the backend
 cd frontend && npm ci && npm run dev
 ```
+
+`bootRun` starts the containers of `compose.yaml` only when none of them is running. After a pull
+that adds a service (file storage was added later), run `docker compose up -d` once.
 
 No local database at all? `./gradlew bootTestRun` runs the backend against a throwaway
 Testcontainers PostgreSQL.
@@ -236,6 +241,27 @@ tab gets focus); `/notifications` lists them newest first and opens each one's l
 - Every query is scoped by the user; someone else's notification is a 404.
 - Old notifications are kept for now; delete read ones after a while once scheduled jobs exist.
 
+### File uploads (note attachments)
+
+Each note can hold files: open "0 files" under a note, then **Attach a file**. Images show as
+thumbnails; other files download.
+
+| What | How |
+|---|---|
+| Storage | Any S3-compatible store (`storage/ObjectStorage.java`). Locally the `storage` container (SeaweedFS, data in the `storage-data` volume); on AWS a private S3 bucket (`infra/terraform/app/storage.tf`). The database keeps the name, type and size (`note_attachments`); the bytes are in the bucket under `users/<user>/notes/<note>/<id>` |
+| Upload | `POST /api/notes/{noteId}/attachments`, multipart, field `file`. The file goes through the backend, so the bucket stays private and no CORS or extra CSP is needed |
+| Download | `GET /api/notes/{noteId}/attachments/{id}` streams it back after the owner check. Images open in the browser, everything else downloads (`Content-Disposition`); `nosniff` and the API's CSP stop a file from running as a page |
+| Types | Only `png jpg jpeg gif webp pdf txt csv md`, by extension, and the first bytes must match (a page renamed to `cat.png` is refused). The content type sent back comes from this list, never from the browser. No SVG or HTML: they can carry scripts |
+| Limits | 10 MB per file (`ATTACHMENT_MAX_SIZE`) and 10 files per note (`app.attachments.max-per-note`); the page checks both before sending, and the API answers 413 / 409 |
+| Cleanup | Deleting a note or an account deletes its files too (`NoteDeletedEvent`, `UserDeletedEvent`, after the commit) |
+| Backups | On AWS the bucket keeps old versions for `storage_noncurrent_days` (30), so a deleted or overwritten file can be brought back; with `backup_copy_region` every file is also replicated to a bucket there |
+
+For files much larger than 10 MB (video), let the browser upload straight to S3 with a presigned
+URL instead: the backend then only signs the URL and records the result. That needs CORS on the
+bucket and the bucket's host in the page's `connect-src`. Not needed? Delete the `attachment` and
+`storage` packages, `V11__create_note_attachments.sql`, `note-attachments.tsx`, the `storage`
+service and `storage.tf`.
+
 ### Frontend patterns
 
 Each common page shape has one working example to copy:
@@ -298,6 +324,7 @@ backend/                 Spring Boot (Gradle Kotlin DSL)
   src/main/java/.../note   sample feature (CRUD, cursor paging, optimistic locking)
   src/main/java/.../product, .../cart   products in PostgreSQL, carts in Valkey with a TTL
   src/main/java/.../user   users + admin API
+  src/main/java/.../attachment, .../storage   note files and the S3 client
   src/main/java/.../graphql   GraphQL study sample (schema in resources/graphql)
   src/main/resources/db/migration   Flyway SQL (schema)
   src/main/resources/db/seed        demo users and products (local only)
@@ -329,6 +356,10 @@ compose.yaml             local stack
 - **Email over plain SMTP**: Spring Mail talks to any provider (Amazon SES, SendGrid, Postmark,
   your own server) with four environment variables and no vendor SDK. Mailpit plays the server
   locally and in tests, so the integration and E2E tests open real emails and click their links.
+- **S3 protocol for files**: the AWS SDK's S3 client is used only as a client of the S3 API,
+  which Google Cloud Storage (interoperability mode), Cloudflare R2, Backblaze B2, MinIO-style
+  servers and SeaweedFS all speak; set `STORAGE_ENDPOINT` and keys and nothing else changes.
+  SeaweedFS (Apache 2.0) plays S3 locally and in the tests, since MinIO stopped publishing images.
 - **JSpecify null safety**: every package is `@NullMarked`, like Spring Framework 7 itself, so
   IntelliJ IDEA flags a possible `null` wherever one is not declared `@Nullable`.
 - **Static rendering + client data fetching**: pages prerender into a static shell (fast, cheap);
@@ -446,8 +477,11 @@ for Valkey at its minimum, two small Fargate tasks, WAF): about USD 110–160/mo
 | Monthly snapshot, the 1st | AWS Backup vault `<prefix>` | `backup_monthly_retention_days` (365) |
 | Copies of both snapshots | vault `<prefix>-copy` in `backup_copy_region` | same as above |
 | Last snapshot when the instance is deleted | RDS (`<prefix>-final`) | until you delete it |
+| Attached files: old and deleted versions | S3 bucket `<prefix>-files-<account>` (versioning) | `storage_noncurrent_days` (30) |
+| Attached files: a copy of every new file | bucket `<prefix>-files-copy-<account>` in `backup_copy_region` | same |
 
-The automated backups also survive a deleted instance (`delete_automated_backups = false`) until
+A deleted file comes back by deleting its "delete marker" (S3 console → the bucket → Show
+versions); the row in `note_attachments` is in the database backups. The automated backups also survive a deleted instance (`delete_automated_backups = false`) until
 their retention runs out. For production, set `backup_copy_region` (e.g. `ap-northeast-3`, Osaka):
 the snapshots and the secrets (database passwords, two-factor key) are then in a second region too.
 `backup_vault_lock = true` stops anyone deleting snapshots early (governance mode: an administrator
@@ -519,7 +553,8 @@ the user) and they set it up again.
 
 ## Running on another cloud
 
-Only `infra/terraform` is AWS-specific; the application has no cloud SDK in it. Both images take
+Only `infra/terraform` is AWS-specific. The application uses no AWS service directly: the S3
+client speaks the S3 protocol, which most providers offer. Both images take
 their settings from environment variables, so Google Cloud Run, Azure Container Apps,
 Kubernetes or a single VM with Docker Compose all work. You need:
 
@@ -540,11 +575,14 @@ Kubernetes or a single VM with Docker Compose all work. You need:
   | `APP_BASE_URL` | the public address of the frontend, e.g. `https://app.example.com` (links in emails) |
   | `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_FROM` | any SMTP service with STARTTLS (no `MAIL_HOST`: emails are dropped with a log line) |
   | `CACHE_ENDPOINT` | `<host>:<port>` of Valkey/Redis in cluster mode with TLS (`prod` expects that; change `spring.data.redis` in `application-prod.yaml` for a single server) |
+  | `STORAGE_BUCKET` / `STORAGE_ENDPOINT` / `STORAGE_REGION` | a private bucket and the S3 API address, e.g. `https://storage.googleapis.com` (GCS) or `https://<account>.r2.cloudflarestorage.com` (R2). No endpoint means Amazon S3 |
+  | `STORAGE_ACCESS_KEY` / `STORAGE_SECRET_KEY` | the bucket's HMAC keys; leave them out to use the platform's credentials (AWS role) |
 
 - **Frontend container** (port 3000) with `BACKEND_URL` pointing at the backend.
 - **One public origin**: route `/api/*` to the backend and everything else to the frontend (a
   load balancer path rule or an ingress). Without that, the frontend forwards `/api/*` to
-  `BACKEND_URL` itself, which also works. Keep cookies first-party; no CORS is configured.
+  `BACKEND_URL` itself, which also works (it buffers request bodies up to 50 MB:
+  `proxyClientMaxBodySize` in `next.config.ts`). Keep cookies first-party; no CORS is configured.
 - If the proxy in front is not on a private network, set `server.tomcat.remoteip.internal-proxies`
   to its addresses so the login lockout sees real client IPs.
 
@@ -582,8 +620,8 @@ docker compose --profile app up --build
 http://localhost:3000 を開き、`user@example.com` / `user-password`（サポートは
 `support@example.com` / `support-password`、管理者は `admin@example.com` / `admin-password`）でログインできます。
 
-PC でほかのアプリがポート（5432・6379・1025・8025・8080・3000）を使っているときは、`.env.example` を
-`.env` にコピーして `DB_PORT` `CACHE_PORT` `MAIL_PORT` `MAIL_UI_PORT` `BACKEND_PORT` `FRONTEND_PORT` を書きかえます（`.env` は git に入りません）。
+PC でほかのアプリがポート（5432・6379・1025・8025・8333・8080・3000）を使っているときは、`.env.example` を
+`.env` にコピーして `DB_PORT` `CACHE_PORT` `MAIL_PORT` `MAIL_UI_PORT` `STORAGE_PORT` `BACKEND_PORT` `FRONTEND_PORT` を書きかえます（`.env` は git に入りません）。
 Docker Compose・`./gradlew bootRun`・`npm run dev` などがすべてこれを読みます。
 開発サーバーの画面が動く（JS が届く）のは `localhost` と `127.0.0.1` だけです（Chrome は `http://localhost` のパスワードを
 保存しないので `http://127.0.0.1:3000` が便利）。ほかの端末から開くときは `ALLOWED_DEV_ORIGINS=100.64.0.1,my-pc` のように足します。
@@ -694,6 +732,28 @@ API は `@RequirePermission(Permission.USER_WRITE)` のように守ります。
 Admin のメニューは権限で見られる画面だけ出します（`frontend/src/lib/permissions.ts` の `adminSections`）。
 画面を足すときはここと `app/(app)/admin/` に足します。
 
+### ファイルのアップロード（メモの添付）
+
+メモごとにファイルをつけられます。メモの下の「0 files」を開いて **Attach a file**。画像は小さく表示し、ほかはダウンロードします。
+
+| 何 | どうしているか |
+|---|---|
+| 置き場所 | S3 互換ならどこでも（`storage/ObjectStorage.java`）。手元は `storage` コンテナ（SeaweedFS。中身は `storage-data` ボリューム）、AWS は非公開の S3 バケット（`infra/terraform/app/storage.tf`）。DB には名前・種類・大きさだけ（`note_attachments`）、中身はバケットの `users/<ユーザー>/notes/<メモ>/<id>` |
+| 上げる | `POST /api/notes/{noteId}/attachments`（multipart、項目名 `file`）。バックエンドを通すので、バケットは非公開のまま、CORS も CSP の追加も要りません |
+| 落とす | `GET /api/notes/{noteId}/attachments/{id}`。持ち主か確かめてから流します。画像はブラウザで開き、ほかはダウンロード（`Content-Disposition`）。`nosniff` と API の CSP で、ファイルがページとして動くのを止めます |
+| 種類 | `png jpg jpeg gif webp pdf txt csv md` だけ。拡張子に加えて先頭のバイトも見ます（`cat.png` に名前を変えた HTML は断る）。返す種類はこの表から決め、ブラウザが言ってきたものは使いません。SVG・HTML は中にスクリプトを入れられるので入れていません |
+| 上限 | 1つ 10MB（`ATTACHMENT_MAX_SIZE`）、メモ1つに10個（`app.attachments.max-per-note`）。画面でも送る前に確かめ、API は 413・409 を返します |
+| 後片づけ | メモやアカウントを消すと、ファイルも消えます（コミットのあとに `NoteDeletedEvent`・`UserDeletedEvent`） |
+| バックアップ | AWS ではバケットが古い版を `storage_noncurrent_days`（30）日残すので、消したり上書きしたりしたファイルも戻せます。`backup_copy_region` を入れると、別リージョンのバケットにも写します |
+
+10MB よりずっと大きいファイル（動画など）は、ブラウザから S3 へ直接上げる（署名つき URL）ほうが向いています。バックエンドは URL に署名して結果を記録するだけになります。そのときはバケットの CORS と、ページの `connect-src` にバケットのホストが要ります。要らなければ、`attachment`・`storage` パッケージ、`V11__create_note_attachments.sql`、`note-attachments.tsx`、`storage` サービス、`storage.tf` を消してください。
+
+バックエンドを `./gradlew bootRun` で動かしているときは、`compose.yaml` のコンテナが1つも動いていないときだけ全部を立ち上げます。前から動かしていた人は、一度だけ次を流してください。
+
+```bash
+docker compose up -d
+```
+
 ### フロントの形のサンプル
 
 よくある画面の形を、それぞれ1か所ずつ動く見本にしています：
@@ -791,6 +851,8 @@ DB のパスワードは自動では変わりません（ECS はタスクの起�
 | 毎月1日のスナップショット | AWS Backup の金庫 `<prefix>` | `backup_monthly_retention_days`（365） |
 | 両方の写し | `backup_copy_region` の金庫 `<prefix>-copy` | 上と同じ |
 | インスタンスを消したときの最後のスナップショット | RDS（`<prefix>-final`） | 消すまで |
+| 添付ファイルの古い版・消した版 | S3 バケット `<prefix>-files-<アカウント>`（バージョニング） | `storage_noncurrent_days`（30） |
+| 添付ファイルの写し（新しいファイルを全部） | `backup_copy_region` のバケット `<prefix>-files-copy-<アカウント>` | 同じ |
 
 インスタンスを消しても自動バックアップは保存日数まで残ります（`delete_automated_backups = false`）。
 本番では `backup_copy_region`（例：大阪 `ap-northeast-3`）を入れると、スナップショットと秘密
@@ -814,7 +876,8 @@ DB のパスワードは自動では変わりません（ECS はタスクの起�
 
 ### ほかのクラウドで動かす
 
-AWS 専用なのは `infra/terraform` だけで、アプリ自体にはクラウドの SDK が入っていません。
+AWS 専用なのは `infra/terraform` だけです。アプリは AWS のサービスを直接は使いません（ファイルの S3 クライアントは
+S3 の通信の決まりで話すだけで、Google Cloud Storage・Cloudflare R2 なども同じ決まりで話せます。`STORAGE_ENDPOINT` とキーを変えるだけ）。
 backend・frontend とも Docker イメージで、設定は環境変数だけなので、Cloud Run・Azure Container Apps・
 Kubernetes・Docker Compose の VM などに載せられます。渡す環境変数と、要るもの（PostgreSQL・
 Valkey・コンテナ2つ・`/api/*` の振り分け）は上の「Running on another cloud」にまとめています。

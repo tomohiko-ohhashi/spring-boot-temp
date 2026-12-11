@@ -4,10 +4,12 @@ import java.net.CookieManager;
 import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpClient;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -64,6 +66,33 @@ public final class ApiClient {
     return send(HttpMethod.DELETE, path, null, true);
   }
 
+  /** Posts one file as the multipart field {@code file}, like a browser form. */
+  public Response upload(String path, String fileName, byte[] content) {
+    MultipartBodyBuilder parts = new MultipartBodyBuilder();
+    parts.part("file", new ByteArrayResource(content)).filename(fileName);
+    if (cookie("XSRF-TOKEN") == null) {
+      get("/api/auth/csrf");
+    }
+    return rest.post()
+        .uri(path)
+        .header("X-XSRF-TOKEN", cookie("XSRF-TOKEN"))
+        .contentType(MediaType.MULTIPART_FORM_DATA)
+        .body(parts.build())
+        .exchange((req, res) -> {
+          String text = new String(res.getBody().readAllBytes());
+          return new Response(res.getStatusCode().value(), res.getHeaders(), text);
+        });
+  }
+
+  /** A GET whose body is kept as bytes (files). */
+  public Download download(String path) {
+    return rest.get()
+        .uri(path)
+        .exchange((req, res) ->
+            new Download(
+                res.getStatusCode().value(), res.getHeaders(), res.getBody().readAllBytes()));
+  }
+
   /** Sends a write without the CSRF header, to prove it is rejected. */
   public Response postWithoutCsrf(String path, Object body) {
     return send(HttpMethod.POST, path, body, false);
@@ -99,6 +128,8 @@ public final class ApiClient {
   }
 
   public record Credentials(String email, String password) {}
+
+  public record Download(int status, HttpHeaders headers, byte[] body) {}
 
   public record Response(int status, HttpHeaders headers, String body) {
     public JsonNode json() {

@@ -14,5 +14,6 @@ region      = "ap-northeast-1"
 # Backups (see backup.tf and "Backups and restore" in the README).
 # db_backup_retention_days      = 14
 # backup_monthly_retention_days = 365
-# backup_copy_region            = "ap-northeast-3" # Osaka
+# backup_copy_region            = "ap-northeast-3" # Osaka (snapshots, secrets and files)
+# storage_noncurrent_days       = 30               # keep overwritten/deleted files this long
 # backup_vault_lock             = true

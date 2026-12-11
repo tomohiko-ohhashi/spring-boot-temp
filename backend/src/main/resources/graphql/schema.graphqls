@@ -19,7 +19,7 @@ type User {
   email: String!
   displayName: String!
   "Most recently updated first. For the next page, pass the previous page's `endCursor` as `after`."
-  notes(first: Int = 20, after: String): NoteConnection!
+  notes(first: Int! = 20, after: String): NoteConnection!
   cart: Cart!
 }
 
@@ -40,6 +40,8 @@ type Note {
   updatedAt: String!
   "Optimistic-locking version, as in the REST API."
   version: Int!
+  "Files attached to the note (REST: /api/notes/{id}/attachments)."
+  attachmentCount: Int!
 }
 
 type Cart {

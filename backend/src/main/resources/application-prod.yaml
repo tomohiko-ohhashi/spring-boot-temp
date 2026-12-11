@@ -50,6 +50,15 @@ spring:
         enabled: false
 
 app:
+  storage:
+    # Amazon S3: Terraform creates the bucket and sets these; credentials come from the task role.
+    # For another S3-compatible store, also set STORAGE_ENDPOINT and the access keys.
+    bucket: ${STORAGE_BUCKET}
+    endpoint: ${STORAGE_ENDPOINT:}
+    region: ${STORAGE_REGION:${AWS_REGION}}
+    access-key: ${STORAGE_ACCESS_KEY:}
+    secret-key: ${STORAGE_SECRET_KEY:}
+    create-bucket: false
   security:
     secure-cookies: true
     # Required: no default in production (see infra/terraform/app/mfa.tf).

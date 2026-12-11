@@ -10,6 +10,7 @@ import com.example.app.note.NoteDtos.NoteResponse;
 import com.example.app.note.NoteDtos.UpdateNoteRequest;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,9 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class NoteService {
 
   private final NoteMapper notes;
+  private final ApplicationEventPublisher events;
 
-  NoteService(NoteMapper notes) {
+  NoteService(NoteMapper notes, ApplicationEventPublisher events) {
     this.notes = notes;
+    this.events = events;
   }
 
   @Transactional(readOnly = true)
@@ -62,6 +65,7 @@ public class NoteService {
     if (notes.delete(id, ownerId) == 0) {
       throw notFound();
     }
+    events.publishEvent(new NoteDeletedEvent(ownerId, id));
   }
 
   private Note find(UUID ownerId, UUID id) {

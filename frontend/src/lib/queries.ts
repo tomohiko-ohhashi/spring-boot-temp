@@ -22,10 +22,12 @@ export type Cart = components["schemas"]["CartResponse"];
 export type AdminProduct = components["schemas"]["ProductAdminResponse"];
 export type ProductInput = components["schemas"]["ProductRequest"];
 export type AppNotification = components["schemas"]["NotificationResponse"];
+export type Attachment = components["schemas"]["AttachmentResponse"];
 
 export const queryKeys = {
   me: ["me"] as const,
   notes: ["notes"] as const,
+  attachments: (noteId: string) => ["notes", noteId, "attachments"] as const,
   adminUsers: (filter: UserFilter, page: number) => ["admin", "users", filter, page] as const,
   adminUser: (id: string) => ["admin", "users", "detail", id] as const,
   adminRoles: ["admin", "roles"] as const,
@@ -151,6 +153,55 @@ export function useDeleteNote() {
     mutationFn: async (id: string) =>
       unwrap(await api.DELETE("/api/notes/{id}", { params: { path: { id } } })),
     onSuccess: invalidate,
+  });
+}
+
+/** A note's attachments, with the limits the backend enforces (size, count, file types). */
+export function useAttachments(noteId: string) {
+  return useQuery({
+    queryKey: queryKeys.attachments(noteId),
+    queryFn: async () =>
+      unwrap(await api.GET("/api/notes/{noteId}/attachments", { params: { path: { noteId } } })),
+  });
+}
+
+/** Where the browser downloads (or, for images, shows) an attachment. */
+export function attachmentUrl(noteId: string, id: string) {
+  return `/api/notes/${encodeURIComponent(noteId)}/attachments/${encodeURIComponent(id)}`;
+}
+
+export function useUploadAttachment(noteId: string) {
+  const invalidate = useInvalidateNotes();
+  return useMutation({
+    mutationFn: async (file: File) =>
+      unwrap(
+        await api.POST("/api/notes/{noteId}/attachments", {
+          params: { path: { noteId } },
+          // The generated type says string (binary); the real body is multipart form data.
+          body: { file: "" },
+          bodySerializer: () => {
+            const form = new FormData();
+            form.append("file", file);
+            return form;
+          },
+        }),
+      ),
+    // The notes key is a prefix of the attachments key: this reloads the list and the count.
+    onSettled: invalidate,
+  });
+}
+
+export function useDeleteAttachment(noteId: string) {
+  const invalidate = useInvalidateNotes();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(
+        await api.DELETE("/api/notes/{noteId}/attachments/{id}", {
+          params: { path: { noteId, id } },
+        }),
+      ),
+    // The notes key is a prefix of the attachments key: this reloads the list and the count.
+    onSettled: invalidate,
   });
 }
 

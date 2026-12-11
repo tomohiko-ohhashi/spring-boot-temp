@@ -531,7 +531,9 @@ test("the shop searches through the URL; themes; unknown pages get the ghost", a
   await page.goto("/shop?q=mug");
   const search = page.getByRole("searchbox", { name: "Search products" });
   await expect(search).toHaveValue("mug");
-  await expect(page.getByRole("listitem").filter({ hasText: "Coffee mug" })).toBeVisible();
+  // Only the product list: the demo user's cart may hold a mug from another test.
+  const products = page.getByRole("region", { name: "Products" });
+  await expect(products.getByRole("listitem").filter({ hasText: "Coffee mug" })).toBeVisible();
   await search.fill("no-such-thing");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL(/\/shop\?q=no-such-thing$/);
@@ -580,4 +582,50 @@ test("the GraphQL sample reads several things in one request and shows errors", 
   await page.getByRole("button", { name: "Run" }).click();
   await expect(response).toContainText('"classification": "BAD_REQUEST"');
   await expect(page.getByText(/1 error \(still 200\)/)).toBeVisible();
+});
+
+test("attach files to a note, download one and delete one", async ({ page }) => {
+  const email = `files-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("File User");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  await page.getByLabel("Title").fill("Receipts");
+  await page.getByRole("button", { name: "Add note" }).click();
+  await page.getByRole("button", { name: "0 files" }).click();
+
+  const picker = page.getByLabel("Attach a file");
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  await picker.setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByRole("link", { name: "dot.png", exact: true })).toBeVisible();
+  await picker.setInputFiles({
+    name: "list.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("milk\neggs\n"),
+  });
+  await expect(page.getByRole("link", { name: "list.txt", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "2 files" })).toBeVisible();
+
+  // Checked in the browser first, and again by the backend.
+  await picker.setInputFiles({
+    name: "page.html",
+    mimeType: "text/html",
+    buffer: Buffer.from("<script>alert(1)</script>"),
+  });
+  await expect(page.getByText(/Only these file types can be attached/)).toBeVisible();
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download list.txt" }).click();
+  expect((await download).suggestedFilename()).toBe("list.txt");
+
+  await page.getByRole("button", { name: "Delete dot.png" }).click();
+  await expect(page.getByRole("link", { name: "dot.png", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "1 file" })).toBeVisible();
 });

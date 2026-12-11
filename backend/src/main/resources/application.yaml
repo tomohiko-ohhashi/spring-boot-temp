@@ -43,6 +43,11 @@ spring:
     schema:
       printer:
         enabled: true # GET /api/graphql/schema shows the schema (off in production)
+  servlet:
+    multipart:
+      # Attachments: one file per request, up to app.attachments.max-size.
+      max-file-size: ${app.attachments.max-size}
+      max-request-size: ${app.attachments.max-size}
   session:
     timeout: 8h
     jdbc:
@@ -73,6 +78,9 @@ server:
   # Tomcat reads the client IP from X-Forwarded-For, trusting only proxies on private networks
   # (the load balancer, Next.js). Used for the per-IP login lockout.
   forward-headers-strategy: native
+  tomcat:
+    # Read a too-large upload to the end, so the client gets the 413 instead of a reset connection.
+    max-swallow-size: 50MB
   error:
     include-message: never
   servlet:
@@ -95,6 +103,18 @@ app:
     # The version of the terms of service and privacy policy. Change it when their text changes:
     # every user is then asked to agree again.
     version: ${TERMS_VERSION:2026-12-01}
+  storage:
+    # Files (note attachments). Locally SeaweedFS from compose.yaml, an S3-compatible store; on
+    # AWS, Amazon S3 with the task role (application-prod.yaml).
+    bucket: ${STORAGE_BUCKET:app-files}
+    endpoint: ${STORAGE_ENDPOINT:http://localhost:${STORAGE_PORT:8333}}
+    region: ${STORAGE_REGION:us-east-1}
+    access-key: ${STORAGE_ACCESS_KEY:local}
+    secret-key: ${STORAGE_SECRET_KEY:local}
+    create-bucket: true
+  attachments:
+    max-size: ${ATTACHMENT_MAX_SIZE:10MB}
+    max-per-note: 10
   cart:
     ttl: 7d # an untouched cart is dropped after this
     max-lines: 50

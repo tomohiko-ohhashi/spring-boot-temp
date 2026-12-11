@@ -151,6 +151,17 @@ variable "backup_copy_region" {
   }
 }
 
+variable "storage_noncurrent_days" {
+  description = "How many days an overwritten or deleted file is kept as an older version in the files bucket (and its copy), so it can be restored."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = var.storage_noncurrent_days >= 1
+    error_message = "storage_noncurrent_days must be at least 1."
+  }
+}
+
 variable "backup_vault_lock" {
   description = "Lock the backup vaults so snapshots cannot be deleted before db_backup_retention_days (governance mode: an administrator can still lift the lock)."
   type        = bool

@@ -54,6 +54,11 @@ public final class ApiPaths {
 
   public static final String NOTES = API + "/notes";
 
+  /** Files attached to a note. */
+  public static final String NOTE_ATTACHMENTS = NOTES + "/{noteId}/attachments";
+
+  public static final String NOTE_ATTACHMENT = NOTE_ATTACHMENTS + "/{id}";
+
   /** The logged-in user's in-app notifications (the bell). */
   public static final String NOTIFICATIONS = API + "/notifications";
 

@@ -31,6 +31,12 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
     implementation("org.springframework.boot:spring-boot-starter-mail")
     implementation("org.springframework.boot:spring-boot-starter-graphql") // study sample (graphql/)
+    // File storage over the S3 protocol: Amazon S3, or any S3-compatible store (SeaweedFS locally,
+    // Cloudflare R2, Google Cloud Storage's XML API, ...). Blocking client only, no Netty.
+    implementation(platform("software.amazon.awssdk:bom:2.60.4"))
+    implementation("software.amazon.awssdk:s3") {
+        exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
+    }
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
     runtimeOnly("org.postgresql:postgresql")

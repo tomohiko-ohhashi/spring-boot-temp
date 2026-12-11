@@ -6,15 +6,15 @@ Sample feature: notes, visible only to their owner
 
 ## Columns
 
-| Name       | Type                     | Default  | Nullable | Children | Parents                         | Comment                                            |
-| ---------- | ------------------------ | -------- | -------- | -------- | ------------------------------- | -------------------------------------------------- |
-| id         | uuid                     | uuidv7() | false    |          |                                 |                                                    |
-| owner_id   | uuid                     |          | false    |          | [public.users](public.users.md) |                                                    |
-| title      | varchar(200)             |          | false    |          |                                 |                                                    |
-| body       | text                     | ''::text | false    |          |                                 |                                                    |
-| created_at | timestamp with time zone | now()    | false    |          |                                 |                                                    |
-| updated_at | timestamp with time zone | now()    | false    |          |                                 |                                                    |
-| version    | bigint                   | 0        | false    |          |                                 | Optimistic locking counter (409 on a stale update) |
+| Name       | Type                     | Default  | Nullable | Children                                              | Parents                         | Comment                                            |
+| ---------- | ------------------------ | -------- | -------- | ----------------------------------------------------- | ------------------------------- | -------------------------------------------------- |
+| id         | uuid                     | uuidv7() | false    | [public.note_attachments](public.note_attachments.md) |                                 |                                                    |
+| owner_id   | uuid                     |          | false    |                                                       | [public.users](public.users.md) |                                                    |
+| title      | varchar(200)             |          | false    |                                                       |                                 |                                                    |
+| body       | text                     | ''::text | false    |                                                       |                                 |                                                    |
+| created_at | timestamp with time zone | now()    | false    |                                                       |                                 |                                                    |
+| updated_at | timestamp with time zone | now()    | false    |                                                       |                                 |                                                    |
+| version    | bigint                   | 0        | false    |                                                       |                                 | Optimistic locking counter (409 on a stale update) |
 
 ## Constraints
 
@@ -42,6 +42,7 @@ Sample feature: notes, visible only to their owner
 ```mermaid
 erDiagram
 
+"public.note_attachments" }o--|| "public.notes" : "FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE"
 "public.notes" }o--|| "public.users" : "FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE"
 
 "public.notes" {
@@ -52,6 +53,16 @@ erDiagram
   timestamp_with_time_zone created_at
   timestamp_with_time_zone updated_at
   bigint version
+}
+"public.note_attachments" {
+  uuid id
+  uuid note_id FK
+  uuid owner_id FK
+  varchar_255_ file_name
+  varchar_100_ content_type
+  bigint size_bytes
+  varchar_500_ object_key
+  timestamp_with_time_zone created_at
 }
 "public.users" {
   uuid id

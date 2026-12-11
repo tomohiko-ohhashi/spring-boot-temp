@@ -59,6 +59,8 @@ resource "aws_ecs_task_definition" "backend" {
       { name = "DB_POOL_SIZE", value = tostring(local.db_pool_size) },
       { name = "DB_READ_URL", value = var.db_read_replica ? "jdbc:postgresql://${aws_db_instance.replica[0].address}:${aws_db_instance.replica[0].port}/${aws_db_instance.main.db_name}?sslmode=require" : "" },
       { name = "CACHE_ENDPOINT", value = local.cache_endpoint },
+      { name = "STORAGE_BUCKET", value = aws_s3_bucket.files.bucket },
+      { name = "STORAGE_REGION", value = var.region },
       # Secure cookies need HTTPS; without a certificate they would never be sent back.
       { name = "APP_SECURITY_SECURE_COOKIES", value = tostring(local.https) },
       # Links in emails (password reset, email confirmation) point here.

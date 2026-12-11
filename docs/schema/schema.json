@@ -1956,6 +1956,233 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.note_attachments",
+      "type": "BASE TABLE",
+      "comment": "Files attached to notes; the content is in object storage",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuidv7()"
+        },
+        {
+          "name": "note_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "comment": "The note's owner, so every query can be scoped by user"
+        },
+        {
+          "name": "file_name",
+          "type": "varchar(255)",
+          "nullable": false,
+          "comment": "The name the user uploaded it with (shown, never used as a path)"
+        },
+        {
+          "name": "content_type",
+          "type": "varchar(100)",
+          "nullable": false,
+          "comment": "Checked against the file's first bytes on upload"
+        },
+        {
+          "name": "size_bytes",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "object_key",
+          "type": "varchar(500)",
+          "nullable": false,
+          "comment": "users/\u003cowner\u003e/notes/\u003cnote\u003e/\u003cattachment id\u003e: no user input in the key"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "note_attachments_pkey",
+          "def": "CREATE UNIQUE INDEX note_attachments_pkey ON public.note_attachments USING btree (id)",
+          "table": "public.note_attachments",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "note_attachments_object_key_key",
+          "def": "CREATE UNIQUE INDEX note_attachments_object_key_key ON public.note_attachments USING btree (object_key)",
+          "table": "public.note_attachments",
+          "columns": [
+            "object_key"
+          ]
+        },
+        {
+          "name": "note_attachments_note_id_idx",
+          "def": "CREATE INDEX note_attachments_note_id_idx ON public.note_attachments USING btree (note_id, created_at, id)",
+          "table": "public.note_attachments",
+          "columns": [
+            "note_id",
+            "created_at",
+            "id"
+          ]
+        },
+        {
+          "name": "note_attachments_owner_id_idx",
+          "def": "CREATE INDEX note_attachments_owner_id_idx ON public.note_attachments USING btree (owner_id)",
+          "table": "public.note_attachments",
+          "columns": [
+            "owner_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "note_attachments_content_type_not_null",
+          "type": "n",
+          "def": "NOT NULL content_type",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "content_type"
+          ]
+        },
+        {
+          "name": "note_attachments_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "note_attachments_file_name_not_null",
+          "type": "n",
+          "def": "NOT NULL file_name",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "file_name"
+          ]
+        },
+        {
+          "name": "note_attachments_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "note_attachments_note_id_not_null",
+          "type": "n",
+          "def": "NOT NULL note_id",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "note_id"
+          ]
+        },
+        {
+          "name": "note_attachments_object_key_not_null",
+          "type": "n",
+          "def": "NOT NULL object_key",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "object_key"
+          ]
+        },
+        {
+          "name": "note_attachments_owner_id_not_null",
+          "type": "n",
+          "def": "NOT NULL owner_id",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "owner_id"
+          ]
+        },
+        {
+          "name": "note_attachments_size_bytes_check",
+          "type": "CHECK",
+          "def": "CHECK ((size_bytes \u003e= 0))",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "size_bytes"
+          ]
+        },
+        {
+          "name": "note_attachments_size_bytes_not_null",
+          "type": "n",
+          "def": "NOT NULL size_bytes",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "size_bytes"
+          ]
+        },
+        {
+          "name": "note_attachments_owner_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.note_attachments",
+          "referenced_table": "public.users",
+          "columns": [
+            "owner_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "note_attachments_note_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE",
+          "table": "public.note_attachments",
+          "referenced_table": "public.notes",
+          "columns": [
+            "note_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "note_attachments_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "note_attachments_object_key_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (object_key)",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "object_key"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -2101,6 +2328,32 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.note_attachments",
+      "columns": [
+        "owner_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.note_attachments",
+      "columns": [
+        "note_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.notes",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE"
     }
   ],
   "driver": {
