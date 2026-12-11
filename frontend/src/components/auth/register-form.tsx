@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/forms/password-input";
 import { ApiError } from "@/lib/api/problem";
 import { useRegister } from "@/lib/queries";
+import { offerToSavePassword } from "@/lib/save-password";
 import { useHydrated } from "@/lib/use-hydrated";
 
 export function RegisterForm() {
@@ -21,12 +22,12 @@ export function RegisterForm() {
     event.preventDefault();
     setError(undefined);
     const form = new FormData(event.currentTarget);
+    const displayName = String(form.get("displayName"));
+    const email = String(form.get("email"));
+    const password = String(form.get("password"));
     try {
-      await register.mutateAsync({
-        displayName: String(form.get("displayName")),
-        email: String(form.get("email")),
-        password: String(form.get("password")),
-      });
+      await register.mutateAsync({ displayName, email, password });
+      offerToSavePassword(email, password, displayName);
       router.replace("/notes");
     } catch (e) {
       setError(e instanceof Error ? e : new Error("Registration failed."));
@@ -52,7 +53,7 @@ export function RegisterForm() {
         </Field>
         <Field data-invalid={!!fieldError("email")}>
           <FieldLabel htmlFor="email">Email</FieldLabel>
-          <Input id="email" name="email" type="email" autoComplete="email" required />
+          <Input id="email" name="email" type="email" autoComplete="username" required />
           <FieldError>{fieldError("email")}</FieldError>
         </Field>
         <Field data-invalid={!!fieldError("password")}>

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/forms/password-input";
 import { ApiError } from "@/lib/api/problem";
 import { useLogin } from "@/lib/queries";
+import { offerToSavePassword } from "@/lib/save-password";
 import { safeNextPath } from "@/lib/redirect";
 import { useHydrated } from "@/lib/use-hydrated";
 
@@ -23,11 +24,11 @@ export function LoginForm() {
     event.preventDefault();
     setError(undefined);
     const form = new FormData(event.currentTarget);
+    const email = String(form.get("email"));
+    const password = String(form.get("password"));
     try {
-      await login.mutateAsync({
-        email: String(form.get("email")),
-        password: String(form.get("password")),
-      });
+      await login.mutateAsync({ email, password });
+      offerToSavePassword(email, password);
       const next = new URLSearchParams(window.location.search).get("next");
       router.replace(safeNextPath(next) as Route);
     } catch (e) {
