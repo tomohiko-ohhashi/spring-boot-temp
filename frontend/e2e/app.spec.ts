@@ -36,6 +36,8 @@ test("sign up, write a note, edit it, delete it, log out", async ({ page }) => {
 test("protected pages redirect to login", async ({ page }) => {
   await page.goto("/notes");
   await expect(page).toHaveURL(/\/login\?next=%2Fnotes/);
+  await page.goto("/notifications");
+  await expect(page).toHaveURL(/\/login\?next=%2Fnotifications/);
 });
 
 test("admin sees the user list; regular users do not see the Admin link", async ({ page }) => {
