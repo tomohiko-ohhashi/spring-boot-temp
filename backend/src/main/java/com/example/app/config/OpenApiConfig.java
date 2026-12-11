@@ -2,8 +2,17 @@ package com.example.app.config;
 
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.info.Info;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.IntegerSchema;
+import io.swagger.v3.oas.models.media.MapSchema;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.ObjectSchema;
 import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.responses.ApiResponses;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -21,6 +30,54 @@ import org.springframework.context.annotation.Configuration;
             version = "v1",
             description = "Session-cookie authenticated JSON API. Send X-XSRF-TOKEN on writes."))
 class OpenApiConfig {
+
+  /**
+   * Declares the error format on every operation: any 4xx or 5xx response is a {@code Problem}
+   * ({@code application/problem+json}, see {@code Problems}). The generated TypeScript types then
+   * know the shape of {@code error} in every openapi-fetch result.
+   */
+  @Bean
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  OpenApiCustomizer problemResponses() {
+    return openApi -> {
+      Schema problem =
+          new ObjectSchema()
+              .description("RFC 9457 problem details. Switch on `type`, show `detail`.")
+              .addProperty(
+                  "type",
+                  new StringSchema()
+                      .format("uri")
+                      .description("urn:problem-type:<name>, e.g. urn:problem-type:not-found"))
+              .addProperty("title", new StringSchema())
+              .addProperty("status", new IntegerSchema())
+              .addProperty("detail", new StringSchema())
+              .addProperty("instance", new StringSchema().format("uri"))
+              .addProperty(
+                  "errors",
+                  new MapSchema()
+                      .additionalProperties(new StringSchema())
+                      .description("validation-failed only: field name -> reason"));
+      problem.setRequired(List.of("type", "title", "status"));
+      openApi.getComponents().addSchemas("Problem", problem);
+      Content content =
+          new Content()
+              .addMediaType(
+                  "application/problem+json",
+                  new MediaType().schema(new Schema<>().$ref("#/components/schemas/Problem")));
+      openApi
+          .getPaths()
+          .values()
+          .forEach(path ->
+              path.readOperations()
+                  .forEach(operation -> {
+                    ApiResponses responses = operation.getResponses();
+                    responses.addApiResponse(
+                        "4XX", new ApiResponse().description("Client error").content(content));
+                    responses.addApiResponse(
+                        "5XX", new ApiResponse().description("Server error").content(content));
+                  }));
+    };
+  }
 
   /**
    * Response records contain no nulls (unless a property's schema allows "null"), so mark every

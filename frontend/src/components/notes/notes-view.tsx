@@ -30,8 +30,7 @@ import { type Note, useCreateNote, useDeleteNote, useNotes, useUpdateNote } from
 import { NoteForm } from "./note-form";
 
 export function NotesView() {
-  const [page, setPage] = useState(0);
-  const notes = useNotes(page);
+  const notes = useNotes();
   const create = useCreateNote();
 
   return (
@@ -65,36 +64,31 @@ export function NotesView() {
         <Alert variant="destructive">
           <AlertDescription>Could not load notes: {notes.error.message}</AlertDescription>
         </Alert>
-      ) : notes.data.content.length === 0 ? (
+      ) : notes.data.pages[0].items.length === 0 ? (
         <p className="py-8 text-center text-muted-foreground">
           No notes yet. Write your first one.
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {notes.data.content.map((note) => (
-            <li key={note.id}>
-              <NoteCard note={note} />
-            </li>
-          ))}
+          {notes.data.pages.flatMap((page) =>
+            page.items.map((note) => (
+              <li key={note.id}>
+                <NoteCard note={note} />
+              </li>
+            )),
+          )}
         </ul>
       )}
 
-      {notes.data && notes.data.totalPages > 1 && (
-        <div className="flex items-center justify-between text-sm">
-          <Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>
-            Previous
-          </Button>
-          <span className="text-muted-foreground">
-            Page {page + 1} of {notes.data.totalPages}
-          </span>
-          <Button
-            variant="outline"
-            disabled={page + 1 >= notes.data.totalPages}
-            onClick={() => setPage(page + 1)}
-          >
-            Next
-          </Button>
-        </div>
+      {notes.hasNextPage && (
+        <Button
+          variant="outline"
+          className="self-center"
+          disabled={notes.isFetchingNextPage}
+          onClick={() => notes.fetchNextPage()}
+        >
+          {notes.isFetchingNextPage ? "Loading..." : "Load more"}
+        </Button>
       )}
     </div>
   );
@@ -123,7 +117,7 @@ function NoteCard({ note }: { note: Note }) {
                 },
                 (e: Error) =>
                   toast.error(
-                    e instanceof ApiError && e.status === 409
+                    e instanceof ApiError && e.type === "conflict"
                       ? "Someone else changed this note. It has been reloaded."
                       : e.message,
                   ),

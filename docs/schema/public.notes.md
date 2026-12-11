@@ -32,10 +32,10 @@ Sample feature: notes, visible only to their owner
 
 ## Indexes
 
-| Name                          | Definition                                                                                         |
-| ----------------------------- | -------------------------------------------------------------------------------------------------- |
-| notes_pkey                    | CREATE UNIQUE INDEX notes_pkey ON public.notes USING btree (id)                                    |
-| notes_owner_id_updated_at_idx | CREATE INDEX notes_owner_id_updated_at_idx ON public.notes USING btree (owner_id, updated_at DESC) |
+| Name                          | Definition                                                                                                  |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| notes_pkey                    | CREATE UNIQUE INDEX notes_pkey ON public.notes USING btree (id)                                             |
+| notes_owner_id_updated_at_idx | CREATE INDEX notes_owner_id_updated_at_idx ON public.notes USING btree (owner_id, updated_at DESC, id DESC) |
 
 ## Relations
 

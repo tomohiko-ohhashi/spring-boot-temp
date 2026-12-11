@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.example.app.TestcontainersConfiguration;
 import com.example.app.user.Role;
 import com.example.app.user.UserMapper;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,7 +64,7 @@ class NoteMapperTest {
     assertThat(notes.findByIdAndOwner(note.id(), stranger)).isEmpty();
     assertThat(notes.update(note.id(), stranger, "x", "x", 0)).isEmpty();
     assertThat(notes.delete(note.id(), stranger)).isZero();
-    assertThat(notes.countByOwner(stranger)).isZero();
+    assertThat(notes.findPageByOwner(stranger, null, null, 10)).isEmpty();
   }
 
   @Test
@@ -72,10 +73,11 @@ class NoteMapperTest {
     Note second = notes.insert(ownerId, "second", "");
     notes.update(second.id(), ownerId, "second (edited)", "", 0);
 
-    assertThat(notes.findPageByOwner(ownerId, 1, 0))
-        .extracting(Note::title)
-        .containsExactly("second (edited)");
-    assertThat(notes.findPageByOwner(ownerId, 10, 1))
+    List<Note> firstPage = notes.findPageByOwner(ownerId, null, null, 1);
+    assertThat(firstPage).extracting(Note::title).containsExactly("second (edited)");
+
+    Note last = firstPage.getLast();
+    assertThat(notes.findPageByOwner(ownerId, last.updatedAt(), last.id(), 10))
         .extracting(Note::title)
         .containsExactly("first");
   }

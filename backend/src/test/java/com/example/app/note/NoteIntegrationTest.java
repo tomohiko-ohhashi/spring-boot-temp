@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.app.support.ApiClient;
 import com.example.app.support.IntegrationTest;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,8 +37,8 @@ class NoteIntegrationTest {
     assertThat(created.json().get("version").asLong()).isZero();
 
     var list = alice.get("/api/notes");
-    assertThat(list.json().get("content").size()).isEqualTo(1);
-    assertThat(list.json().get("totalElements").asInt()).isEqualTo(1);
+    assertThat(list.json().get("items").size()).isEqualTo(1);
+    assertThat(list.json().get("nextCursor").isNull()).isTrue();
 
     var updated =
         alice.put("/api/notes/" + id, Map.of("title", "Renamed", "body", "edited", "version", 0));
@@ -58,6 +60,30 @@ class NoteIntegrationTest {
   }
 
   @Test
+  void theCursorWalksThroughEveryNoteOnce() {
+    for (int i = 1; i <= 5; i++) {
+      alice.post("/api/notes", Map.of("title", "n" + i, "body", ""));
+    }
+    List<String> titles = new ArrayList<>();
+    String cursor = null;
+    do {
+      var page = alice.get("/api/notes?size=2" + (cursor == null ? "" : "&cursor=" + cursor));
+      assertThat(page.status()).isEqualTo(200);
+      page.json().get("items").forEach(note -> titles.add(note.get("title").asString()));
+      cursor =
+          page.json().get("nextCursor").isNull() ? null : page.json().get("nextCursor").asString();
+    } while (cursor != null);
+    assertThat(titles).containsExactly("n5", "n4", "n3", "n2", "n1");
+  }
+
+  @Test
+  void aBrokenCursorIsABadRequest() {
+    var response = alice.get("/api/notes?cursor=not-a-cursor");
+    assertThat(response.status()).isEqualTo(400);
+    assertThat(response.json().get("type").asString()).isEqualTo("urn:problem-type:invalid-cursor");
+  }
+
+  @Test
   void pageSizeIsLimited() {
     assertThat(alice.get("/api/notes?size=1000").status()).isEqualTo(400);
   }
@@ -75,7 +101,7 @@ class NoteIntegrationTest {
     assertThat(bob.put("/api/notes/" + id, Map.of("title", "x", "body", "", "version", 0)).status())
         .isEqualTo(404);
     assertThat(bob.delete("/api/notes/" + id).status()).isEqualTo(404);
-    assertThat(bob.get("/api/notes").json().get("content").size()).isZero();
+    assertThat(bob.get("/api/notes").json().get("items").size()).isZero();
   }
 
   @Test

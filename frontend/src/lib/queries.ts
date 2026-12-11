@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api/client";
 import { CSRF_HEADER, csrfToken } from "./api/csrf";
 import { unwrap } from "./api/problem";
@@ -13,7 +13,7 @@ export type Cart = components["schemas"]["CartResponse"];
 
 export const queryKeys = {
   me: ["me"] as const,
-  notes: (page: number) => ["notes", page] as const,
+  notes: ["notes"] as const,
   adminUsers: (page: number) => ["admin", "users", page] as const,
   products: ["products"] as const,
   cart: ["cart"] as const,
@@ -65,18 +65,24 @@ export function useLogout() {
   });
 }
 
-export function useNotes(page: number) {
-  return useQuery({
-    queryKey: queryKeys.notes(page),
-    queryFn: async () =>
-      unwrap(await api.GET("/api/notes", { params: { query: { page, size: 10 } } })),
-    placeholderData: (previous) => previous,
+/** Notes, newest first, one cursor page at a time ("Load more"). */
+export function useNotes() {
+  return useInfiniteQuery({
+    queryKey: queryKeys.notes,
+    queryFn: async ({ pageParam }) =>
+      unwrap(
+        await api.GET("/api/notes", {
+          params: { query: { size: 10, ...(pageParam ? { cursor: pageParam } : {}) } },
+        }),
+      ),
+    initialPageParam: "",
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 }
 
 function useInvalidateNotes() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: ["notes"] });
+  return () => queryClient.invalidateQueries({ queryKey: queryKeys.notes });
 }
 
 export function useCreateNote() {

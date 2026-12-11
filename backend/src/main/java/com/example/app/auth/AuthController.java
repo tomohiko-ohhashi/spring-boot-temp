@@ -1,6 +1,7 @@
 package com.example.app.auth;
 
 import com.example.app.common.ApiPaths;
+import com.example.app.common.Problems;
 import com.example.app.user.User;
 import com.example.app.user.UserMapper;
 import com.example.app.user.UserResponse;
@@ -124,8 +125,10 @@ public class AuthController {
   ResponseEntity<ProblemDetail> handleLocked() {
     return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
         .body(
-            ProblemDetail.forStatusAndDetail(
-                HttpStatus.TOO_MANY_REQUESTS, "Too many failed attempts. Try again later."));
+            Problems.of(
+                HttpStatus.TOO_MANY_REQUESTS,
+                Problems.TOO_MANY_REQUESTS,
+                "Too many failed attempts. Try again later."));
   }
 
   @ExceptionHandler({BadCredentialsException.class, AuthenticationException.class})
@@ -133,8 +136,10 @@ public class AuthController {
     // Same message for unknown email and wrong password, so accounts cannot be probed.
     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
         .body(
-            ProblemDetail.forStatusAndDetail(
-                HttpStatus.UNAUTHORIZED, "Invalid email or password."));
+            Problems.of(
+                HttpStatus.UNAUTHORIZED,
+                Problems.INVALID_CREDENTIALS,
+                "Invalid email or password."));
   }
 
   private void startSession(

@@ -1,10 +1,16 @@
+import type { components } from "./schema";
+
 /** RFC 9457 problem details, as returned by the backend for every error. */
-export type Problem = {
-  title?: string;
-  status?: number;
-  detail?: string;
-  errors?: Record<string, string>;
-};
+export type Problem = Partial<components["schemas"]["Problem"]>;
+
+/** The part after urn:problem-type:, e.g. "not-found". */
+export function problemType(problem: Problem): string | undefined {
+  return problem.type?.startsWith(PROBLEM_TYPE_PREFIX)
+    ? problem.type.slice(PROBLEM_TYPE_PREFIX.length)
+    : undefined;
+}
+
+export const PROBLEM_TYPE_PREFIX = "urn:problem-type:";
 
 export class ApiError extends Error {
   constructor(
@@ -13,6 +19,11 @@ export class ApiError extends Error {
   ) {
     super(problem.detail ?? problem.title ?? `Request failed (${status})`);
     this.name = "ApiError";
+  }
+
+  /** The problem type without its prefix, e.g. "validation-failed". */
+  get type(): string | undefined {
+    return problemType(this.problem);
   }
 
   fieldError(field: string): string | undefined {

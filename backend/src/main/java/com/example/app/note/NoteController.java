@@ -2,8 +2,8 @@ package com.example.app.note;
 
 import com.example.app.auth.AppUserPrincipal;
 import com.example.app.common.ApiPaths;
-import com.example.app.common.PageQuery;
-import com.example.app.common.PageResponse;
+import com.example.app.common.CursorPage;
+import com.example.app.common.CursorQuery;
 import com.example.app.note.NoteDtos.CreateNoteRequest;
 import com.example.app.note.NoteDtos.NoteResponse;
 import com.example.app.note.NoteDtos.UpdateNoteRequest;
@@ -34,10 +34,10 @@ public class NoteController {
     this.service = service;
   }
 
-  /** The current user's notes, most recently updated first. */
+  /** The current user's notes, most recently updated first, one cursor page at a time. */
   @GetMapping
-  public PageResponse<NoteResponse> list(
-      @AuthenticationPrincipal AppUserPrincipal user, @ParameterObject @Valid PageQuery page) {
+  public CursorPage<NoteResponse> list(
+      @AuthenticationPrincipal AppUserPrincipal user, @ParameterObject @Valid CursorQuery page) {
     return service.list(user.id(), page);
   }
 

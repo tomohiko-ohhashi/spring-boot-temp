@@ -127,6 +127,36 @@ scripts/schema-docs.sh   # needs only Docker; your local database is not touched
 
 CI fails when `docs/schema` is out of date.
 
+### API conventions
+
+**Errors** are always `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)),
+including 401/403 from Spring Security and Spring MVC's own 405/415. Branch on `type`, never on
+`title` or `detail` (those are for people):
+
+| `type` (after `urn:problem-type:`) | Status | When |
+|---|---|---|
+| `validation-failed` | 400 | request body is invalid; `errors` maps field → reason |
+| `invalid-cursor` / `invalid-link` | 400 | broken paging cursor / expired or used email link |
+| `unauthenticated` / `invalid-credentials` | 401 | not logged in / wrong email or password |
+| `forbidden` / `csrf-token-invalid` | 403 | missing role / missing or stale CSRF token |
+| `not-found` / `conflict` | 404 / 409 | no such row (or not yours) / someone else saved first |
+| `too-many-requests` | 429 | login lockout, email resend cooldown |
+| `internal-error` | 500 | anything unexpected (logged, details never sent) |
+| status name, e.g. `method-not-allowed` | any | other errors Spring raises itself |
+
+Add a new type as a constant in `common/Problems.java`. The OpenAPI document declares the
+`Problem` schema as the `4XX`/`5XX` response of every operation, so the frontend gets it as a
+type; `ApiError.type` gives the name without the prefix.
+
+**Lists** come in two shapes:
+
+- **Cursor** (`CursorPage`: `items`, `nextCursor`) for feeds and "load more" / infinite scroll,
+  like `GET /api/notes?size=10&cursor=...`. Stable when rows are added meanwhile and fast at any
+  depth (keyset `WHERE (updated_at, id) < (...)` on an index). Pass `nextCursor` back until it is
+  `null`.
+- **Page numbers** (`PageResponse`: `content`, `totalPages`, ...) only where people need "page 3 of
+  10", like the admin user table. It costs a `count(*)` and gets slower with deep `OFFSET`s.
+
 ### Adding a feature (the sample `notes` feature is the pattern)
 
 1. **Migration**: add `backend/src/main/resources/db/migration/V7__create_xxx.sql` with
@@ -144,7 +174,7 @@ CI fails when `docs/schema` is out of date.
 ```
 backend/                 Spring Boot (Gradle Kotlin DSL)
   src/main/java/.../auth   login, registration, lockout, CSRF
-  src/main/java/.../note   sample feature (CRUD, paging, optimistic locking)
+  src/main/java/.../note   sample feature (CRUD, cursor paging, optimistic locking)
   src/main/java/.../product, .../cart   products in PostgreSQL, carts in Valkey with a TTL
   src/main/java/.../user   users + admin API
   src/main/resources/db/migration   Flyway SQL (schema)
@@ -362,6 +392,21 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
 ```bash
 scripts/schema-docs.sh
 ```
+
+### API の返し方
+
+**エラー**はいつも `application/problem+json`（RFC 9457）です。Spring Security の 401/403 や
+Spring MVC の 405/415 も同じ形です。画面での分け方は `type` で決め、`title` `detail`（人が読む文）では
+決めません。種類は上の英語の表のとおりで、新しく足すときは `common/Problems.java` に定数を足します。
+OpenAPI にはすべての操作の `4XX`/`5XX` として `Problem` の形が書かれ、フロントでは `ApiError.type` で
+`urn:problem-type:` を除いた名前が取れます。
+
+**一覧**は2つの形があります。
+
+- **カーソル**（`items` と `nextCursor`）：「もっと見る」や無限スクロール向け。例 `GET /api/notes?size=10&cursor=...`。
+  途中で行が増えてもずれず、何ページ目でも速い。`nextCursor` が `null` になるまで渡し返します
+- **ページ番号**（`content` と `totalPages` など）：管理画面の表のように「3/10ページ」が要るときだけ。
+  件数を数えるぶん重く、奥のページほど遅くなります
 
 ### マイグレーションの足し方
 
