@@ -56,6 +56,7 @@ resource "aws_ecs_task_definition" "backend" {
       { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.main.address}:${aws_db_instance.main.port}/${aws_db_instance.main.db_name}?sslmode=require" },
       { name = "DB_USERNAME", value = "app_runtime" },
       { name = "DB_MIGRATION_USERNAME", value = aws_db_instance.main.username },
+      { name = "CACHE_ENDPOINT", value = local.cache_endpoint },
       # Secure cookies need HTTPS; without a certificate they would never be sent back.
       { name = "APP_SECURITY_SECURE_COOKIES", value = tostring(local.https) },
     ]

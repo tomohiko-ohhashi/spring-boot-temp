@@ -26,6 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const nav = [
     { href: "/notes" as const, label: "Notes", show: true },
+    { href: "/shop" as const, label: "Shop", show: true },
     { href: "/admin" as const, label: "Admin", show: user?.role === "ADMIN" },
   ];
 

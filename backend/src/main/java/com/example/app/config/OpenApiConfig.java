@@ -23,8 +23,9 @@ import org.springframework.context.annotation.Configuration;
 class OpenApiConfig {
 
   /**
-   * Response records never contain nulls, so mark every property of a {@code *Response} schema as
-   * required. The generated TypeScript types then need no optional chaining everywhere.
+   * Response records contain no nulls (unless a property's schema allows "null"), so mark every
+   * property of a {@code *Response} schema as required. The generated TypeScript types then need no
+   * optional chaining everywhere.
    */
   @Bean
   @SuppressWarnings({"rawtypes", "unchecked"}) // swagger-core's Schema API is raw

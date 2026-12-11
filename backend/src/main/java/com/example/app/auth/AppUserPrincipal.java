@@ -6,6 +6,7 @@ import java.io.Serial;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -24,7 +25,7 @@ public final class AppUserPrincipal implements UserDetails, CredentialsContainer
   private final String displayName;
   private final Role role;
   private final boolean enabled;
-  private String passwordHash;
+  private @Nullable String passwordHash; // erased after login
 
   private AppUserPrincipal(User user) {
     this.id = user.id();
@@ -61,7 +62,7 @@ public final class AppUserPrincipal implements UserDetails, CredentialsContainer
   }
 
   @Override
-  public String getPassword() {
+  public @Nullable String getPassword() {
     return passwordHash;
   }
 

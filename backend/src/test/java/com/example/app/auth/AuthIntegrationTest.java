@@ -162,7 +162,8 @@ class AuthIntegrationTest {
 
   @Test
   void spoofedForwardedForDoesNotDodgeTheLockout() {
-    // A client may send its own X-Forwarded-For; the load balancer appends the real address, and
+    // A client may send its own X-Forwarded-For; the load balancer appends the real address,
+    // and
     // the backend takes the rightmost untrusted entry.
     String email = "spoof-" + UUID.randomUUID() + "@example.com";
     for (int i = 0; i < 5; i++) {

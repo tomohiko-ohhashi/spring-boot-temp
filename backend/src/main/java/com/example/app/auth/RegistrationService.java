@@ -2,7 +2,6 @@ package com.example.app.auth;
 
 import com.example.app.common.ConflictException;
 import com.example.app.user.Role;
-import com.example.app.user.User;
 import com.example.app.user.UserMapper;
 import java.util.Locale;
 import org.springframework.dao.DuplicateKeyException;
@@ -22,13 +21,13 @@ class RegistrationService {
   }
 
   @Transactional
-  User register(AuthDtos.RegisterRequest request) {
+  void register(AuthDtos.RegisterRequest request) {
     String email = request.email().trim().toLowerCase(Locale.ROOT);
     if (users.existsByEmail(email)) {
       throw alreadyRegistered();
     }
     try {
-      return users.insert(
+      users.insert(
           email,
           request.displayName().trim(),
           passwordEncoder.encode(request.password()),

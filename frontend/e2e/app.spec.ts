@@ -45,3 +45,26 @@ test("admin sees the user list; regular users do not see the Admin link", async 
   await page.getByRole("link", { name: "Admin" }).click();
   await expect(page.getByRole("cell", { name: "user@example.com" })).toBeVisible();
 });
+
+test("the cart keeps what you add across reloads", async ({ page }) => {
+  const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Shopper");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  await page.getByRole("link", { name: "Shop" }).click();
+  const mug = page.getByRole("listitem").filter({ hasText: "Coffee mug" });
+  await mug.getByRole("button", { name: "Add to cart" }).click();
+  await expect(page.getByTestId("cart-total")).toHaveText(/1,200/);
+  await mug.getByRole("button", { name: "Add to cart" }).click();
+  await expect(page.getByTestId("cart-total")).toHaveText(/2,400/);
+
+  await page.reload();
+  await expect(page.getByTestId("cart-total")).toHaveText(/2,400/);
+
+  await page.getByRole("button", { name: "Remove Coffee mug" }).click();
+  await expect(page.getByText("Your cart is empty.")).toBeVisible();
+});

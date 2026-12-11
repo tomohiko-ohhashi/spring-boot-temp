@@ -13,6 +13,19 @@ spring:
     placeholders:
       app_user: ${DB_USERNAME}
       app_password: ${DB_PASSWORD}
+  data:
+    redis:
+      # ElastiCache Serverless for Valkey: TLS only, and it speaks the cluster protocol, so the
+      # endpoint is given as a cluster seed node. Terraform sets CACHE_ENDPOINT (host:port).
+      cluster:
+        nodes: ${CACHE_ENDPOINT}
+      ssl:
+        enabled: true
+      lettuce:
+        cluster:
+          refresh:
+            adaptive: true
+            period: 60s
   docker:
     compose:
       enabled: false

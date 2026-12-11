@@ -23,7 +23,7 @@ public class NoteService {
   @Transactional(readOnly = true)
   public PageResponse<NoteResponse> list(UUID ownerId, PageQuery page) {
     return PageResponse.of(
-            notes.findPageByOwner(ownerId, page.size(), page.offset()),
+            notes.findPageByOwner(ownerId, page.pageSize(), page.offset()),
             page,
             notes.countByOwner(ownerId))
         .map(NoteResponse::from);

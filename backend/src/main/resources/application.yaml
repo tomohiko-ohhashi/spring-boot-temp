@@ -16,6 +16,13 @@ spring:
     password: ${DB_PASSWORD:app}
   flyway:
     locations: classpath:db/migration,classpath:db/seed
+  data:
+    redis:
+      # Valkey (Redis-compatible) for short-lived data such as carts. bootRun starts it from
+      # compose.yaml; these are only used when it runs elsewhere.
+      host: ${CACHE_HOST:localhost}
+      port: ${CACHE_PORT:6379}
+      timeout: 2s
   session:
     timeout: 8h
     jdbc:
@@ -28,7 +35,7 @@ spring:
       enabled: false
   docker:
     compose:
-      # `./gradlew bootRun` starts PostgreSQL from the repository's compose.yaml.
+      # `./gradlew bootRun` starts PostgreSQL and Valkey from the repository's compose.yaml.
       file: ../compose.yaml
       lifecycle-management: start-only
 
@@ -57,6 +64,9 @@ server:
         secure: ${app.security.secure-cookies}
 
 app:
+  cart:
+    ttl: 7d # an untouched cart is dropped after this
+    max-lines: 50
   security:
     max-failed-logins: 5
     lock-duration: 15m

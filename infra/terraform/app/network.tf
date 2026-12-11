@@ -133,7 +133,7 @@ resource "aws_vpc_security_group_ingress_rule" "tasks_from_alb" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "tasks_all" {
-  # Pull images from ECR, write logs, read secrets, reach the database.
+  # Pull images from ECR, write logs, read secrets, reach the database and the cache.
   security_group_id = aws_security_group.tasks.id
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "-1"

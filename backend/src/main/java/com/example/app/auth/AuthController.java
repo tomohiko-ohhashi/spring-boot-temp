@@ -1,5 +1,6 @@
 package com.example.app.auth;
 
+import com.example.app.common.ApiPaths;
 import com.example.app.user.User;
 import com.example.app.user.UserMapper;
 import com.example.app.user.UserResponse;
@@ -31,7 +32,6 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -39,7 +39,6 @@ import org.springframework.web.bind.annotation.RestController;
  * JSON login for the SPA. Logout is handled by Spring Security at {@code POST /api/auth/logout}.
  */
 @RestController
-@RequestMapping("/api/auth")
 @Tag(name = "auth")
 public class AuthController {
 
@@ -67,13 +66,13 @@ public class AuthController {
   }
 
   @Operation(summary = "Issue a CSRF token (also set as the XSRF-TOKEN cookie)")
-  @GetMapping("/csrf")
+  @GetMapping(ApiPaths.AUTH_CSRF)
   public AuthDtos.CsrfResponse csrf(@Parameter(hidden = true) CsrfToken token) {
     return new AuthDtos.CsrfResponse(token.getHeaderName(), token.getToken());
   }
 
   @Operation(summary = "Log in with email and password")
-  @PostMapping("/login")
+  @PostMapping(ApiPaths.AUTH_LOGIN)
   public UserResponse login(
       @Valid @RequestBody AuthDtos.LoginRequest body,
       HttpServletRequest request,
@@ -94,12 +93,14 @@ public class AuthController {
     }
     loginThrottle.recordSuccess(email, clientIp);
     startSession(authentication, request, response);
-    AppUserPrincipal principal = (AppUserPrincipal) authentication.getPrincipal();
+    if (!(authentication.getPrincipal() instanceof AppUserPrincipal principal)) {
+      throw new IllegalStateException("Unexpected principal after login");
+    }
     return currentUser(principal);
   }
 
   @Operation(summary = "Create an account and log in")
-  @PostMapping("/register")
+  @PostMapping(ApiPaths.AUTH_REGISTER)
   @ResponseStatus(HttpStatus.CREATED)
   public UserResponse register(
       @Valid @RequestBody AuthDtos.RegisterRequest body,
@@ -110,7 +111,7 @@ public class AuthController {
   }
 
   @Operation(summary = "The logged-in user")
-  @GetMapping("/me")
+  @GetMapping(ApiPaths.AUTH_ME)
   @Transactional(readOnly = true)
   public UserResponse me(@AuthenticationPrincipal AppUserPrincipal principal) {
     return currentUser(principal);

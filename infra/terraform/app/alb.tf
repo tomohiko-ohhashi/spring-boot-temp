@@ -21,7 +21,7 @@ resource "aws_lb_target_group" "backend" {
   deregistration_delay = 30
 
   health_check {
-    path                = "/actuator/health/readiness"
+    path                = "/actuator/health/readiness" # ApiPaths.HEALTH
     healthy_threshold   = 2
     unhealthy_threshold = 3
     interval            = 15
@@ -86,7 +86,7 @@ resource "aws_lb_listener_rule" "api" {
 
   condition {
     path_pattern {
-      values = ["/api/*"]
+      values = ["/api/*"] # ApiPaths.API in the backend
     }
   }
 

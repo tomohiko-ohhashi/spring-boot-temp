@@ -1,6 +1,7 @@
 package com.example.app.note;
 
 import com.example.app.auth.AppUserPrincipal;
+import com.example.app.common.ApiPaths;
 import com.example.app.common.PageQuery;
 import com.example.app.common.PageResponse;
 import com.example.app.note.NoteDtos.CreateNoteRequest;
@@ -23,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/notes")
+@RequestMapping(ApiPaths.NOTES)
 @Tag(name = "notes")
 public class NoteController {
 
@@ -50,7 +51,7 @@ public class NoteController {
       @AuthenticationPrincipal AppUserPrincipal user,
       @Valid @RequestBody CreateNoteRequest request) {
     NoteResponse created = service.create(user.id(), request);
-    return ResponseEntity.created(URI.create("/api/notes/" + created.id())).body(created);
+    return ResponseEntity.created(URI.create(ApiPaths.NOTES + "/" + created.id())).body(created);
   }
 
   @PutMapping("/{id}")

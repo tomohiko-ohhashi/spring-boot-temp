@@ -1,5 +1,6 @@
 package com.example.app.config;
 
+import com.example.app.common.ApiPaths;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -47,17 +48,20 @@ public class SecurityConfig {
 
   @Bean
   SecurityFilterChain securityFilterChain(
-      HttpSecurity http, CookieCsrfTokenRepository csrfTokenRepository) throws Exception {
+      HttpSecurity http, CookieCsrfTokenRepository csrfTokenRepository) {
     http.authorizeHttpRequests(auth ->
-            auth.requestMatchers(HttpMethod.GET, "/api/auth/csrf")
+            auth.requestMatchers(HttpMethod.GET, ApiPaths.AUTH_CSRF)
                 .permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register")
+                .requestMatchers(HttpMethod.POST, ApiPaths.AUTH_LOGIN, ApiPaths.AUTH_REGISTER)
                 .permitAll()
-                .requestMatchers("/actuator/health/**", "/actuator/info")
+                .requestMatchers(ApiPaths.HEALTH + "/**", ApiPaths.ACTUATOR_INFO)
                 .permitAll()
-                .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
+                .requestMatchers(
+                    ApiPaths.OPENAPI_DOCS + "/**",
+                    ApiPaths.SWAGGER_UI + "/**",
+                    ApiPaths.SWAGGER_UI_HTML)
                 .permitAll()
-                .requestMatchers("/error")
+                .requestMatchers(ApiPaths.ERROR)
                 .permitAll()
                 .anyRequest()
                 .authenticated())
@@ -66,7 +70,7 @@ public class SecurityConfig {
         .httpBasic(AbstractHttpConfigurer::disable)
         .logout(logout ->
             logout
-                .logoutUrl("/api/auth/logout")
+                .logoutUrl(ApiPaths.AUTH_LOGOUT)
                 .logoutSuccessHandler(
                     new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
         .exceptionHandling(
@@ -74,7 +78,7 @@ public class SecurityConfig {
         .headers(headers ->
             headers.addHeaderWriter(
                 new DelegatingRequestMatcherHeaderWriter(
-                    PathPatternRequestMatcher.withDefaults().matcher("/api/**"),
+                    PathPatternRequestMatcher.withDefaults().matcher(ApiPaths.API + "/**"),
                     new StaticHeadersWriter(
                         "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"))));
     return http.build();
