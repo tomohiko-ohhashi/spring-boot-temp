@@ -75,6 +75,7 @@ erDiagram
   bytea token_hash
   uuid user_id FK
   varchar_32_ purpose
+  varchar_254_ new_email
   timestamp_with_time_zone expires_at
   timestamp_with_time_zone created_at
 }

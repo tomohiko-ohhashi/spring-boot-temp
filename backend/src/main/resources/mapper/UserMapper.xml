@@ -42,6 +42,35 @@
     WHERE id = #{id}
   </update>
 
+  <select id="updateDisplayName" resultType="com.example.app.user.User" flushCache="true"
+      useCache="false">
+    UPDATE users
+    SET display_name = #{displayName}, updated_at = #{now}, version = version + 1
+    WHERE id = #{id}
+    RETURNING <include refid="columns"/>
+  </select>
+
+  <update id="changePassword">
+    UPDATE users
+    SET password_hash = #{passwordHash}, updated_at = #{now}, version = version + 1
+    WHERE id = #{id}
+  </update>
+
+  <!-- The link was opened, so the new address is verified. -->
+  <update id="changeEmail">
+    UPDATE users
+    SET email = #{email}, email_verified_at = #{now}, updated_at = #{now}, version = version + 1
+    WHERE id = #{id}
+  </update>
+
+  <delete id="delete">
+    DELETE FROM users WHERE id = #{id}
+  </delete>
+
+  <select id="countByRole" resultType="long">
+    SELECT count(*) FROM users WHERE role = #{role}
+  </select>
+
   <select id="findPage" resultType="com.example.app.user.User">
     SELECT <include refid="columns"/>
     FROM users

@@ -226,6 +226,13 @@ compose.yaml             local stack
   hashes, single use, short-lived (24 h / 1 h), at most one per minute per user. "Forgot password"
   answers the same for unknown addresses; a reset logs the user out on every device and lifts the
   login lockout. Unverified users can still log in (a banner asks them to confirm).
+- Account page (`/account`): changing the password, changing the email address and deleting the
+  account all ask for the current password, and wrong guesses count towards the login lockout.
+  A password change logs out every other device and emails the user. A new email address is used
+  only after the link sent to it is opened (a typo cannot lock anyone out); then the old address
+  is told and every device is logged out. Deleting removes the user's rows (`ON DELETE CASCADE`)
+  and publishes `UserDeletedEvent` so other stores (the Valkey cart) clean up too; the last
+  admin cannot delete themselves.
 - Every query is scoped by the owner (`WHERE owner_id = ...`), so ids cannot be probed (404).
 - RFC 9457 problem details; internal errors never leak.
 - Headers: strict CSP for the API, CSP/`X-Frame-Options`/`Referrer-Policy` etc. for pages.
@@ -368,7 +375,7 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
 毎回 PostgreSQL から読むので、キャッシュの値で払わせることはありません。セッションは PostgreSQL の
 ままなので、Valkey を再起動してもログアウトされません。
 
-### メール（メール確認・パスワード再設定）
+### メールとアカウント（メール確認・パスワード再設定・アカウント画面）
 
 登録するとメールアドレスの確認リンクが届き、確認するまで画面の上にお知らせが出ます（ログインはできます）。
 ログイン画面の「Forgot your password?」から、パスワード再設定のリンクを送れます。手元ではメールは外に
@@ -378,6 +385,13 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
   24時間・再設定は1時間で切れます。同じ人には1分に1通まで
 - 「パスワードを忘れた」は、登録のないアドレスにも同じ答えを返します（だれが登録しているか探れないように）
 - 再設定すると、すべての端末でログアウトし、ログインの締め出しも解けます
+- 「Account」画面（右上の名前から）で、表示名・パスワード・メールアドレスを変えたり、退会したりできます。
+  パスワード・メール・退会は今のパスワードを聞き、まちがいはログインの締め出しにも数えます
+- パスワードを変えると、ほかの端末はログアウトし、本人にお知らせのメールが届きます
+- 新しいメールアドレスは、そこへ送ったリンクを開くまで使われません（打ちまちがいで入れなくならないように）。
+  切りかわると古いアドレスにお知らせが届き、すべての端末でログアウトします
+- 退会すると、その人の行は `ON DELETE CASCADE` で消え、`UserDeletedEvent` を受けて Valkey のカートも消えます。
+  最後の管理者は退会できません
 - 本番は SMTP ならどのサービスでも使えます。AWS では `mail_domain` を入れると Amazon SES を用意し、
   DNS に入れる DKIM のレコードを `mail_dns_records` に出します。新しい SES は送り先が確認済みの
   アドレスだけ（サンドボックス）なので、公開前に本番利用を申請します

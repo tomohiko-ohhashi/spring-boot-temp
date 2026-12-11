@@ -35,6 +35,22 @@ public interface UserMapper {
   void updatePassword(
       @Param("id") UUID id, @Param("passwordHash") String passwordHash, @Param("now") Instant now);
 
+  /** Sets the display name and returns the updated row (empty if the user is gone). */
+  Optional<User> updateDisplayName(
+      @Param("id") UUID id, @Param("displayName") String displayName, @Param("now") Instant now);
+
+  /** Replaces the password hash of a logged-in user (no email proof involved). */
+  void changePassword(
+      @Param("id") UUID id, @Param("passwordHash") String passwordHash, @Param("now") Instant now);
+
+  /** Switches to an address the user just confirmed through a link sent to it. */
+  void changeEmail(@Param("id") UUID id, @Param("email") String email, @Param("now") Instant now);
+
+  /** Deletes the user; notes and email tokens go with it ({@code ON DELETE CASCADE}). */
+  void delete(UUID id);
+
+  long countByRole(Role role);
+
   List<User> findPage(@Param("limit") int limit, @Param("offset") long offset);
 
   long count();

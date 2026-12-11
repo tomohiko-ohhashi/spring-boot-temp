@@ -6,27 +6,29 @@ One-time links sent by email
 
 ## Columns
 
-| Name       | Type                     | Default | Nullable | Children | Parents                         | Comment                          |
-| ---------- | ------------------------ | ------- | -------- | -------- | ------------------------------- | -------------------------------- |
-| token_hash | bytea                    |         | false    |          |                                 | SHA-256 of the token in the link |
-| user_id    | uuid                     |         | false    |          | [public.users](public.users.md) |                                  |
-| purpose    | varchar(32)              |         | false    |          |                                 | VERIFY_EMAIL or RESET_PASSWORD   |
-| expires_at | timestamp with time zone |         | false    |          |                                 |                                  |
-| created_at | timestamp with time zone |         | false    |          |                                 |                                  |
+| Name       | Type                     | Default | Nullable | Children | Parents                         | Comment                                             |
+| ---------- | ------------------------ | ------- | -------- | -------- | ------------------------------- | --------------------------------------------------- |
+| token_hash | bytea                    |         | false    |          |                                 | SHA-256 of the token in the link                    |
+| user_id    | uuid                     |         | false    |          | [public.users](public.users.md) |                                                     |
+| purpose    | varchar(32)              |         | false    |          |                                 | VERIFY_EMAIL, RESET_PASSWORD or CHANGE_EMAIL        |
+| new_email  | varchar(254)             |         | true     |          |                                 | CHANGE_EMAIL only: the address the link was sent to |
+| expires_at | timestamp with time zone |         | false    |          |                                 |                                                     |
+| created_at | timestamp with time zone |         | false    |          |                                 |                                                     |
 
 ## Constraints
 
-| Name                             | Type        | Definition                                                                                                                |
-| -------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------- |
-| email_tokens_created_at_not_null | n           | NOT NULL created_at                                                                                                       |
-| email_tokens_expires_at_not_null | n           | NOT NULL expires_at                                                                                                       |
-| email_tokens_purpose_check       | CHECK       | CHECK (((purpose)::text = ANY ((ARRAY['VERIFY_EMAIL'::character varying, 'RESET_PASSWORD'::character varying])::text[]))) |
-| email_tokens_purpose_not_null    | n           | NOT NULL purpose                                                                                                          |
-| email_tokens_token_hash_not_null | n           | NOT NULL token_hash                                                                                                       |
-| email_tokens_user_id_not_null    | n           | NOT NULL user_id                                                                                                          |
-| email_tokens_user_id_fkey        | FOREIGN KEY | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE                                                              |
-| email_tokens_pkey                | PRIMARY KEY | PRIMARY KEY (token_hash)                                                                                                  |
-| email_tokens_user_purpose_key    | UNIQUE      | UNIQUE (user_id, purpose)                                                                                                 |
+| Name                             | Type        | Definition                                                                                                                                                   |
+| -------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| email_tokens_created_at_not_null | n           | NOT NULL created_at                                                                                                                                          |
+| email_tokens_expires_at_not_null | n           | NOT NULL expires_at                                                                                                                                          |
+| email_tokens_new_email_check     | CHECK       | CHECK ((((purpose)::text = 'CHANGE_EMAIL'::text) = (new_email IS NOT NULL)))                                                                                 |
+| email_tokens_purpose_check       | CHECK       | CHECK (((purpose)::text = ANY ((ARRAY['VERIFY_EMAIL'::character varying, 'RESET_PASSWORD'::character varying, 'CHANGE_EMAIL'::character varying])::text[]))) |
+| email_tokens_purpose_not_null    | n           | NOT NULL purpose                                                                                                                                             |
+| email_tokens_token_hash_not_null | n           | NOT NULL token_hash                                                                                                                                          |
+| email_tokens_user_id_not_null    | n           | NOT NULL user_id                                                                                                                                             |
+| email_tokens_user_id_fkey        | FOREIGN KEY | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE                                                                                                 |
+| email_tokens_pkey                | PRIMARY KEY | PRIMARY KEY (token_hash)                                                                                                                                     |
+| email_tokens_user_purpose_key    | UNIQUE      | UNIQUE (user_id, purpose)                                                                                                                                    |
 
 ## Indexes
 
@@ -47,6 +49,7 @@ erDiagram
   bytea token_hash
   uuid user_id FK
   varchar_32_ purpose
+  varchar_254_ new_email
   timestamp_with_time_zone expires_at
   timestamp_with_time_zone created_at
 }

@@ -57,7 +57,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="ml-auto flex items-center gap-3 text-sm">
             {user ? (
               <>
-                <span className="text-muted-foreground">{user.displayName}</span>
+                <Link
+                  href="/account"
+                  className={cn(
+                    "text-muted-foreground transition-colors hover:text-foreground",
+                    pathname.startsWith("/account") && "text-foreground",
+                  )}
+                >
+                  {user.displayName}
+                </Link>
                 {user.role === "ADMIN" && <Badge variant="secondary">Admin</Badge>}
                 <Button
                   variant="ghost"

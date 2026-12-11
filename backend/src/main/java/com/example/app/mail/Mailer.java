@@ -42,6 +42,14 @@ public class Mailer {
         .toUriString();
   }
 
+  /** A page of the frontend, such as {@code https://app.example.com/forgot-password}. */
+  public String page(String path) {
+    return UriComponentsBuilder.fromUriString(settings.linkBaseUrl())
+        .path(path)
+        .build()
+        .toUriString();
+  }
+
   public void send(String to, String subject, String text) {
     JavaMailSender mailSender = sender;
     if (mailSender == null

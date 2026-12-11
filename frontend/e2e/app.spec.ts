@@ -43,7 +43,7 @@ test("admin sees the user list; regular users do not see the Admin link", async 
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
-  await page.getByRole("link", { name: "Admin" }).click();
+  await page.getByRole("link", { name: "Admin", exact: true }).click();
   await expect(page.getByRole("cell", { name: "user@example.com" })).toBeVisible();
 });
 
@@ -56,7 +56,7 @@ test("the cart keeps what you add across reloads", async ({ page }) => {
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
-  await page.getByRole("link", { name: "Shop" }).click();
+  await page.getByRole("link", { name: "Shop", exact: true }).click();
   const mug = page.getByRole("listitem").filter({ hasText: "Coffee mug" });
   await mug.getByRole("button", { name: "Add to cart" }).click();
   await expect(page.getByTestId("cart-total")).toHaveText(/1,200/);
@@ -107,4 +107,58 @@ test("confirm the email address, then reset a forgotten password", async ({ page
   await page.getByLabel("Password").fill("a-brand-new-password");
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/notes$/);
+});
+
+test("change the name, password and email address, then delete the account", async ({
+  page,
+  request,
+}) => {
+  const unique = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const email = `e2e-account-${unique}@example.com`;
+  const newEmail = `e2e-account-new-${unique}@example.com`;
+
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Before");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  await page.getByRole("link", { name: "Before" }).click();
+  await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
+  await page.getByLabel("Display name").fill("After");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("link", { name: "After" })).toBeVisible();
+
+  const password = page.getByRole("form", { name: "Password" });
+  await password.getByLabel("Current password").fill("wrong-password");
+  await password.getByLabel("New password").fill("a-brand-new-password");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("The password is not correct.")).toBeVisible();
+  await password.getByLabel("Current password").fill("correct-horse-battery");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("Password changed.")).toBeVisible();
+
+  const emailForm = page.getByRole("form", { name: "Email address" });
+  await emailForm.getByLabel("New email address").fill(newEmail);
+  await emailForm.getByLabel("Current password").fill("a-brand-new-password");
+  await page.getByRole("button", { name: "Send confirmation link" }).click();
+  await expect(page.getByText(`We sent a link to ${newEmail}`)).toBeVisible();
+
+  await page.goto(await linkInLatestEmail(request, newEmail));
+  await expect(page.getByText("Your email address was changed")).toBeVisible();
+  await page.getByRole("alert").getByRole("link", { name: "Log in" }).click();
+  await page.getByLabel("Email").fill(newEmail);
+  await page.getByLabel("Password").fill("a-brand-new-password");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Delete account" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByLabel("Password").fill("a-brand-new-password");
+  await dialog.getByRole("button", { name: "Delete for good" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/notes");
+  await expect(page).toHaveURL(/\/login/);
 });
