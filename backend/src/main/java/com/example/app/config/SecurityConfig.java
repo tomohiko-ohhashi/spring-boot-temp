@@ -37,7 +37,8 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
  *       SameSite=Lax cookie. No tokens are ever exposed to JavaScript.
  *   <li>CSRF: double-submit cookie ({@code XSRF-TOKEN} cookie → {@code X-XSRF-TOKEN} header).
  *   <li>Session fixation: the session id changes and the CSRF token rotates on login.
- *   <li>Brute force: accounts lock after repeated failures ({@code app.security.*}).
+ *   <li>Brute force: repeated failures lock out that email from that client IP ({@code
+ *       app.security.*}, {@code LoginThrottle}).
  * </ul>
  */
 @Configuration(proxyBeanMethods = false)

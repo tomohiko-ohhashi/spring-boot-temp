@@ -46,6 +46,7 @@ public class AuthController {
   private final AuthenticationManager authenticationManager;
   private final SessionAuthenticationStrategy sessionStrategy;
   private final RegistrationService registrationService;
+  private final LoginThrottle loginThrottle;
   private final UserMapper users;
   private final SecurityContextRepository contextRepository =
       new HttpSessionSecurityContextRepository();
@@ -56,10 +57,12 @@ public class AuthController {
       AuthenticationManager authenticationManager,
       SessionAuthenticationStrategy sessionStrategy,
       RegistrationService registrationService,
+      LoginThrottle loginThrottle,
       UserMapper users) {
     this.authenticationManager = authenticationManager;
     this.sessionStrategy = sessionStrategy;
     this.registrationService = registrationService;
+    this.loginThrottle = loginThrottle;
     this.users = users;
   }
 
@@ -75,10 +78,21 @@ public class AuthController {
       @Valid @RequestBody AuthDtos.LoginRequest body,
       HttpServletRequest request,
       HttpServletResponse response) {
-    Authentication authentication =
-        authenticationManager.authenticate(
-            UsernamePasswordAuthenticationToken.unauthenticated(
-                body.email().trim(), body.password()));
+    String email = body.email().trim();
+    String clientIp = request.getRemoteAddr();
+    if (loginThrottle.isLocked(email, clientIp)) {
+      throw new LockedException("Too many failed attempts");
+    }
+    Authentication authentication;
+    try {
+      authentication =
+          authenticationManager.authenticate(
+              UsernamePasswordAuthenticationToken.unauthenticated(email, body.password()));
+    } catch (AuthenticationException e) {
+      loginThrottle.recordFailure(email, clientIp);
+      throw e;
+    }
+    loginThrottle.recordSuccess(email, clientIp);
     startSession(authentication, request, response);
     AppUserPrincipal principal = (AppUserPrincipal) authentication.getPrincipal();
     return currentUser(principal);
@@ -107,8 +121,7 @@ public class AuthController {
     return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
         .body(
             ProblemDetail.forStatusAndDetail(
-                HttpStatus.TOO_MANY_REQUESTS,
-                "Too many failed attempts. The account is locked for a while."));
+                HttpStatus.TOO_MANY_REQUESTS, "Too many failed attempts. Try again later."));
   }
 
   @ExceptionHandler({BadCredentialsException.class, AuthenticationException.class})

@@ -5,7 +5,14 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
   flyway:
-    locations: classpath:db/migration # no demo users in production
+    # Migrations run as the schema owner; the app itself connects as DB_USERNAME (app_runtime),
+    # which db/roles/afterMigrate.sql creates with read/write on tables and no DDL.
+    user: ${DB_MIGRATION_USERNAME}
+    password: ${DB_MIGRATION_PASSWORD}
+    locations: classpath:db/migration,classpath:db/roles # no demo users in production
+    placeholders:
+      app_user: ${DB_USERNAME}
+      app_password: ${DB_PASSWORD}
   docker:
     compose:
       enabled: false

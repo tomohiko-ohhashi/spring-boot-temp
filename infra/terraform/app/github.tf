@@ -1,5 +1,6 @@
 # Lets GitHub Actions deploy without long-lived AWS keys (OIDC). Only the main branch of
-# var.github_repository may assume the role, and it can only push images and roll the services.
+# var.github_repository may assume the role, and it can only push images, register task
+# definition revisions and roll the services.
 
 locals {
   github_deploy = var.github_repository != null
@@ -78,6 +79,22 @@ data "aws_iam_policy_document" "github_deploy" {
   statement {
     actions   = ["ecs:UpdateService", "ecs:DescribeServices"]
     resources = [for service in aws_ecs_service.app : service.id]
+  }
+
+  # Each deploy registers a task definition revision pinned to the commit's images.
+  statement {
+    actions   = ["ecs:DescribeTaskDefinition", "ecs:RegisterTaskDefinition", "ecs:TagResource"]
+    resources = ["*"] # these actions do not support resource-level permissions
+  }
+
+  statement {
+    actions   = ["iam:PassRole"]
+    resources = [aws_iam_role.execution.arn, aws_iam_role.task.arn]
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["ecs-tasks.amazonaws.com"]
+    }
   }
 }
 

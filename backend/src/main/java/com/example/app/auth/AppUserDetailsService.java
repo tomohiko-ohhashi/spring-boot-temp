@@ -1,7 +1,6 @@
 package com.example.app.auth;
 
 import com.example.app.user.UserMapper;
-import java.time.Clock;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -12,11 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 class AppUserDetailsService implements UserDetailsService {
 
   private final UserMapper users;
-  private final Clock clock;
 
-  AppUserDetailsService(UserMapper users, Clock clock) {
+  AppUserDetailsService(UserMapper users) {
     this.users = users;
-    this.clock = clock;
   }
 
   @Override
@@ -24,7 +21,7 @@ class AppUserDetailsService implements UserDetailsService {
   public UserDetails loadUserByUsername(String email) {
     return users
         .findByEmail(email)
-        .map(user -> AppUserPrincipal.of(user, clock.instant()))
+        .map(AppUserPrincipal::of)
         .orElseThrow(() -> new UsernameNotFoundException("User not found"));
   }
 }

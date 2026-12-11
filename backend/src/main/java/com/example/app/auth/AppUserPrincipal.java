@@ -3,7 +3,6 @@ package com.example.app.auth;
 import com.example.app.user.Role;
 import com.example.app.user.User;
 import java.io.Serial;
-import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -25,21 +24,19 @@ public final class AppUserPrincipal implements UserDetails, CredentialsContainer
   private final String displayName;
   private final Role role;
   private final boolean enabled;
-  private final boolean locked;
   private String passwordHash;
 
-  private AppUserPrincipal(User user, boolean locked) {
+  private AppUserPrincipal(User user) {
     this.id = user.id();
     this.email = user.email();
     this.displayName = user.displayName();
     this.role = user.role();
     this.enabled = user.enabled();
-    this.locked = locked;
     this.passwordHash = user.passwordHash();
   }
 
-  public static AppUserPrincipal of(User user, Instant now) {
-    return new AppUserPrincipal(user, user.isLocked(now));
+  public static AppUserPrincipal of(User user) {
+    return new AppUserPrincipal(user);
   }
 
   public UUID id() {
@@ -71,11 +68,6 @@ public final class AppUserPrincipal implements UserDetails, CredentialsContainer
   @Override
   public String getUsername() {
     return email;
-  }
-
-  @Override
-  public boolean isAccountNonLocked() {
-    return !locked;
   }
 
   @Override

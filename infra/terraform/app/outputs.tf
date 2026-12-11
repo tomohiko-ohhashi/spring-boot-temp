@@ -17,7 +17,7 @@ output "github_deploy_role_arn" {
   value       = local.github_deploy ? aws_iam_role.github_deploy[0].arn : null
 }
 
-output "db_secret_arn" {
-  description = "Secrets Manager secret holding the database password (managed by RDS)."
-  value       = aws_db_instance.main.master_user_secret[0].secret_arn
+output "db_secret_arns" {
+  description = "Secrets Manager secrets holding the database passwords (master = schema owner, app = app_runtime)."
+  value       = { for key, secret in aws_secretsmanager_secret.db : key => secret.arn }
 }
