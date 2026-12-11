@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { linkInLatestEmail } from "./mailbox";
+import { totp } from "./totp";
 
 test("sign up, write a note, edit it, delete it, log out", async ({ page }) => {
   const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
@@ -336,4 +337,58 @@ test("a failed login keeps what was typed", async ({ page }) => {
   await expect(page.getByText("Invalid email or password.")).toBeVisible();
   await expect(page.getByLabel("Email", { exact: true })).toHaveValue("user@example.com");
   await expect(page.getByLabel("Password", { exact: true })).toHaveValue("wrong-password");
+});
+
+test("turn on two-factor authentication, log in with a code and a backup code", async ({
+  page,
+}) => {
+  const email = `e2e-mfa-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const password = "correct-horse-battery";
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Two Factor");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  await page.goto("/account");
+  const start = page.getByRole("form", { name: "Set up two-factor authentication" });
+  await start.getByLabel("Current password").fill(password);
+  await start.getByRole("button", { name: "Set up" }).click();
+  await expect(page.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
+  const secret = (await page.getByTestId("mfa-secret").textContent()) ?? "";
+  const finish = page.getByRole("form", { name: "Finish two-factor setup" });
+  await finish.getByLabel("Code from the app").fill("000000");
+  await finish.getByRole("button", { name: "Turn on" }).click();
+  await expect(page.getByText("The code is not correct.")).toBeVisible();
+  await finish.getByLabel("Code from the app").fill(totp(secret));
+  await finish.getByRole("button", { name: "Turn on" }).click();
+  const codes = page.getByRole("list", { name: "Backup codes" }).getByRole("listitem");
+  await expect(codes).toHaveCount(10);
+  const backupCode = (await codes.first().textContent()) ?? "";
+  await page.getByRole("button", { name: "I saved them" }).click();
+  await expect(page.getByText("10 backup codes left.")).toBeVisible();
+
+  async function logIn(code: string) {
+    await page.context().clearCookies();
+    await page.goto("/login");
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Log in" }).click();
+    await page.getByLabel("Authentication code").fill(code);
+    await page.getByRole("button", { name: "Verify" }).click();
+    await expect(page).toHaveURL(/\/notes$/);
+  }
+  // The code that turned it on was used; the app's next one works.
+  await logIn(totp(secret, 1));
+  await logIn(backupCode);
+
+  await page.goto("/account");
+  await expect(page.getByText("9 backup codes left.")).toBeVisible();
+  await page.getByRole("button", { name: "Turn off" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByLabel("Password", { exact: true }).fill(password);
+  await dialog.getByRole("button", { name: "Turn off" }).click();
+  await expect(page.getByText("Two-factor authentication is off.")).toBeVisible();
+  await expect(page.getByRole("form", { name: "Set up two-factor authentication" })).toBeVisible();
 });

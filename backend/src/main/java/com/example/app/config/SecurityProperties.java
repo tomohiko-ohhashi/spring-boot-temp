@@ -15,6 +15,10 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param passwordResetTtl how long a password reset link works
  * @param emailResendCooldown the shortest gap between two links of one kind to one user, so the
  *     endpoints cannot be used to flood someone's inbox
+ * @param mfaEncryptionKey encrypts the two-factor (TOTP) secrets in the database; at least 32
+ *     characters. Never change it once users have turned two-factor authentication on: their
+ *     secrets could no longer be read
+ * @param mfaIssuer the name authenticator apps show next to the codes
  */
 @ConfigurationProperties("app.security")
 public record SecurityProperties(
@@ -23,4 +27,6 @@ public record SecurityProperties(
     @DefaultValue("false") boolean secureCookies,
     @DefaultValue("24h") Duration emailVerificationTtl,
     @DefaultValue("1h") Duration passwordResetTtl,
-    @DefaultValue("60s") Duration emailResendCooldown) {}
+    @DefaultValue("60s") Duration emailResendCooldown,
+    String mfaEncryptionKey,
+    @DefaultValue("App") String mfaIssuer) {}

@@ -16,6 +16,7 @@ import {
   useCurrentUser,
   useEndUserSessions,
   useSendPasswordReset,
+  useTurnOffUserMfa,
 } from "@/lib/queries";
 import { roleLabel } from "@/lib/roles";
 import { describeUserAgent } from "@/lib/user-agent";
@@ -30,6 +31,7 @@ export function AdminUserDetail() {
   const { data: me } = useCurrentUser();
   const endSessions = useEndUserSessions();
   const sendReset = useSendPasswordReset();
+  const turnOffMfa = useTurnOffUserMfa();
   const actionable = can(me, "USER_WRITE") && me?.id !== id;
 
   if (detail.isPending) return <Skeleton className="h-64" />;
@@ -48,12 +50,13 @@ export function AdminUserDetail() {
     );
   }
 
-  const { user, sessions } = detail.data;
+  const { user, mfaEnabled, sessions } = detail.data;
   const rows: [string, string][] = [
     ["Email", user.email],
     ["Email confirmed", user.emailVerified ? "Yes" : "Not yet"],
     ["Role", roleLabel(user.role)],
     ["Status", user.enabled ? "Active" : "Disabled"],
+    ["Two-factor", mfaEnabled ? "On" : "Off"],
     ["Joined", new Date(user.createdAt).toLocaleString()],
     ["Last login", user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : "Never"],
   ];
@@ -147,6 +150,33 @@ export function AdminUserDetail() {
               }
             >
               Email a password reset link
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {actionable && mfaEnabled && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Two-factor authentication</CardTitle>
+            <CardDescription>
+              For a user who lost both their authenticator app and their backup codes. They are
+              logged out and log in again with only their password.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button
+              variant="outline"
+              disabled={turnOffMfa.isPending}
+              onClick={() =>
+                turnOffMfa.mutate(id, {
+                  onSuccess: () =>
+                    toast.success(`Two-factor authentication is off for ${user.email}.`),
+                  onError: (e) => toast.error(e.message),
+                })
+              }
+            >
+              Turn off two-factor authentication
             </Button>
           </CardContent>
         </Card>

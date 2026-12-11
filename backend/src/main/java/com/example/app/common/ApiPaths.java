@@ -35,6 +35,14 @@ public final class ApiPaths {
   public static final String ACCOUNT_SESSIONS = ACCOUNT + "/sessions";
   public static final String ACCOUNT_SESSION = ACCOUNT_SESSIONS + "/{id}";
 
+  /** Two-factor authentication with an authenticator app. */
+  public static final String ACCOUNT_MFA = ACCOUNT + "/mfa";
+
+  public static final String ACCOUNT_MFA_SETUP = ACCOUNT_MFA + "/setup";
+  public static final String ACCOUNT_MFA_ENABLE = ACCOUNT_MFA + "/enable";
+  public static final String ACCOUNT_MFA_DISABLE = ACCOUNT_MFA + "/disable";
+  public static final String ACCOUNT_MFA_BACKUP_CODES = ACCOUNT_MFA + "/backup-codes";
+
   public static final String NOTES = API + "/notes";
   public static final String PRODUCTS = API + "/products";
   public static final String CART = API + "/cart";
@@ -45,6 +53,7 @@ public final class ApiPaths {
   public static final String ADMIN_USER_ENABLED = ADMIN_USER + "/enabled";
   public static final String ADMIN_USER_SESSIONS = ADMIN_USER + "/sessions";
   public static final String ADMIN_USER_PASSWORD_RESET = ADMIN_USER + "/password-reset";
+  public static final String ADMIN_USER_MFA = ADMIN_USER + "/mfa";
   public static final String ADMIN_ROLES = ADMIN + "/roles";
   public static final String ADMIN_PRODUCTS = ADMIN + "/products";
   public static final String ADMIN_PRODUCT = ADMIN_PRODUCTS + "/{id}";

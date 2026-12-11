@@ -58,7 +58,9 @@ public class AdminUserController {
   public UserDetailResponse get(@PathVariable UUID id) {
     User user = adminUsers.get(id);
     return new UserDetailResponse(
-        UserResponse.from(user, rolePermissions.of(user.role())), adminUsers.sessions(user));
+        UserResponse.from(user, rolePermissions.of(user.role())),
+        adminUsers.mfaEnabled(user),
+        adminUsers.sessions(user));
   }
 
   @Operation(
@@ -83,6 +85,19 @@ public class AdminUserController {
   public void sendPasswordReset(
       @AuthenticationPrincipal AppUserPrincipal principal, @PathVariable UUID id) {
     adminUsers.sendPasswordReset(principal.id(), id);
+  }
+
+  @Operation(
+      summary = "Turn off a user's two-factor authentication",
+      description =
+          "For a user who lost their authenticator app and backup codes. Also logs them out"
+              + " everywhere. 409 when it is already off, or for yourself.")
+  @DeleteMapping(ApiPaths.ADMIN_USER_MFA)
+  @RequirePermission(Permission.USER_WRITE)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void turnOffMfa(
+      @AuthenticationPrincipal AppUserPrincipal principal, @PathVariable UUID id) {
+    adminUsers.turnOffMfa(principal.id(), id);
   }
 
   @Operation(summary = "Every role and what it may do")
@@ -129,7 +144,9 @@ public class AdminUserController {
   /**
    * A user as admins see them.
    *
+   * @param mfaEnabled whether the user logs in with two-factor authentication
    * @param sessions logged-in devices, most recently active first
    */
-  public record UserDetailResponse(UserResponse user, List<SessionResponse> sessions) {}
+  public record UserDetailResponse(
+      UserResponse user, boolean mfaEnabled, List<SessionResponse> sessions) {}
 }

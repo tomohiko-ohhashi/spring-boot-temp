@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/forms/password-input";
 import { ApiError } from "@/lib/api/problem";
@@ -19,6 +19,8 @@ export function LoginForm() {
   const router = useRouter();
   const login = useLogin();
   const [error, setError] = useState<Error>();
+  // Set once the backend answers mfa-required: the password was right, now the code.
+  const [needsCode, setNeedsCode] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -26,12 +28,17 @@ export function LoginForm() {
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email"));
     const password = String(form.get("password"));
+    const code = needsCode ? String(form.get("code")) : undefined;
     try {
-      await login.mutateAsync({ email, password });
+      await login.mutateAsync({ email, password, code });
       offerToSavePassword(email, password);
       const next = new URLSearchParams(window.location.search).get("next");
       router.replace(safeNextPath(next) as Route);
     } catch (e) {
+      if (e instanceof ApiError && e.type === "mfa-required") {
+        setNeedsCode(true);
+        return;
+      }
       setError(e instanceof Error ? e : new Error("Login failed."));
     }
   }
@@ -71,8 +78,28 @@ export function LoginForm() {
           />
           <FieldError>{fieldError("password")}</FieldError>
         </Field>
+        {needsCode && (
+          <Field data-invalid={!!fieldError("code")}>
+            <FieldLabel htmlFor="code">Authentication code</FieldLabel>
+            <Input
+              id="code"
+              name="code"
+              autoComplete="one-time-code"
+              autoFocus
+              required
+              aria-invalid={!!fieldError("code")}
+            />
+            {fieldError("code") ? (
+              <FieldError>{fieldError("code")}</FieldError>
+            ) : (
+              <FieldDescription>
+                The 6-digit code from your authenticator app, or one of your backup codes.
+              </FieldDescription>
+            )}
+          </Field>
+        )}
         <Button type="submit" disabled={!hydrated || login.isPending}>
-          {login.isPending ? "Logging in…" : "Log in"}
+          {login.isPending ? "Logging in…" : needsCode ? "Verify" : "Log in"}
         </Button>
       </FieldGroup>
     </form>

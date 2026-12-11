@@ -295,6 +295,16 @@ compose.yaml             local stack
   is told and every device is logged out. Deleting removes the user's rows (`ON DELETE CASCADE`)
   and publishes `UserDeletedEvent` so other stores (the Valkey cart) clean up too; the last
   admin cannot delete themselves.
+- Two-factor authentication (TOTP, RFC 6238, implemented in `auth/Totp.java`): turned on from
+  the account page with any authenticator app (QR code or a typed key). It is switched on only
+  after the app shows a working code, so a half-finished setup cannot lock anyone out. Login then
+  answers `401 mfa-required` after a correct password, and no session starts until the code is
+  sent too; wrong codes count towards the login lockout, and each code works once (the last used
+  30-second step is stored). Ten backup codes (about 59 bits each, stored as SHA-256) are shown
+  once and can be replaced. The secrets are encrypted with AES-256-GCM under
+  `MFA_ENCRYPTION_KEY` (Terraform keeps it in Secrets Manager; **never change it**, or users with
+  two-factor on cannot log in). Turning it off needs the password; an admin can turn it off for a
+  user who lost their phone, which also logs them out everywhere.
 - Devices: the account page lists every session of the user (browser, IP, last activity, taken
   from Spring Session) and logs out one device or all others. The API names a session by a hash
   of its id, so the session cookie value never appears in a response.
@@ -459,6 +469,14 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
   切りかわると古いアドレスにお知らせが届き、すべての端末でログアウトします
 - 退会すると、その人の行は `ON DELETE CASCADE` で消え、`UserDeletedEvent` を受けて Valkey のカートも消えます。
   最後の管理者は退会できません
+- 2段階認証（TOTP）：Account 画面から、Google Authenticator や 1Password などのアプリで設定します
+  （QR コードか、手で打つキー）。アプリが出したコードが通ってから有効になるので、設定の途中で
+  入れなくなることはありません。有効にすると、パスワードが合っていても `401 mfa-required` が返り、
+  コードを送るまでセッションは始まりません。まちがったコードはログインの締め出しに数え、同じコードは
+  2回使えません。予備コード10個（SHA-256 で保存）は1回だけ表示し、作り直せます。秘密の値は
+  `MFA_ENCRYPTION_KEY` で AES-256-GCM の暗号にして保存します（本番は Terraform が Secrets Manager に
+  置きます。**あとから変えないこと**。変えると2段階認証の人が全員ログインできなくなります）。
+  解除は今のパスワードが要ります。スマホをなくした人は、管理者が解除できます（その人は全端末でログアウト）
 - 「Devices」には、ログインしている端末（ブラウザ・IP・最後に使った時刻）が並び、1台ずつ、またはほかの全部を
   ログアウトできます。API では端末をセッション ID のハッシュで呼ぶので、Cookie の値は外に出ません
 - 本番は SMTP ならどのサービスでも使えます。AWS では `mail_domain` を入れると Amazon SES を用意し、

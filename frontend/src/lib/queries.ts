@@ -25,6 +25,7 @@ export const queryKeys = {
   products: ["products"] as const,
   cart: ["cart"] as const,
   sessions: ["account", "sessions"] as const,
+  mfa: ["account", "mfa"] as const,
 };
 
 /** The logged-in user. Resolves to null (not an error) when nobody is logged in. */
@@ -43,7 +44,8 @@ export function useCurrentUser() {
 export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { email: string; password: string }) => {
+    /** `code` is only for accounts with two-factor authentication (after mfa-required). */
+    mutationFn: async (body: { email: string; password: string; code?: string }) => {
       validate(v.zLoginRequest, body);
       return unwrap(await api.POST("/api/auth/login", { body }));
     },
@@ -175,6 +177,16 @@ export function useEndUserSessions() {
   return useMutation({
     mutationFn: async (id: string) =>
       unwrap(await api.DELETE("/api/admin/users/{id}/sessions", { params: { path: { id } } })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin", "users"] }),
+  });
+}
+
+/** Turns off two-factor authentication for a user who lost their app and backup codes. */
+export function useTurnOffUserMfa() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.DELETE("/api/admin/users/{id}/mfa", { params: { path: { id } } })),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin", "users"] }),
   });
 }
@@ -435,5 +447,58 @@ export function useEndOtherSessions() {
   return useMutation({
     mutationFn: async () => unwrap(await api.DELETE("/api/account/sessions")),
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.sessions }),
+  });
+}
+
+/** Whether two-factor authentication is on, and how many backup codes are left. */
+export function useMfaStatus() {
+  return useQuery({
+    queryKey: queryKeys.mfa,
+    queryFn: async () => unwrap(await api.GET("/api/account/mfa")),
+  });
+}
+
+/** Creates a secret for the authenticator app. Login does not change until it is enabled. */
+export function useStartMfaSetup() {
+  return useMutation({
+    mutationFn: async (body: { currentPassword: string }) => {
+      validate(v.zPasswordConfirmRequest, body);
+      return unwrap(await api.POST("/api/account/mfa/setup", { body }));
+    },
+  });
+}
+
+/** Turns two-factor authentication on with a code from the app; returns the backup codes. */
+export function useEnableMfa() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { code: string }) => {
+      validate(v.zMfaEnableRequest, body);
+      return unwrap(await api.POST("/api/account/mfa/enable", { body }));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.mfa }),
+  });
+}
+
+export function useDisableMfa() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { currentPassword: string }) => {
+      validate(v.zPasswordConfirmRequest, body);
+      return unwrap(await api.POST("/api/account/mfa/disable", { body }));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.mfa }),
+  });
+}
+
+/** Replaces every backup code; the old ones stop working. */
+export function useRegenerateBackupCodes() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { currentPassword: string }) => {
+      validate(v.zPasswordConfirmRequest, body);
+      return unwrap(await api.POST("/api/account/mfa/backup-codes", { body }));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.mfa }),
   });
 }

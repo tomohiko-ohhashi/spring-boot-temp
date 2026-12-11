@@ -90,6 +90,10 @@ app:
     email-verification-ttl: 24h
     password-reset-ttl: 1h
     email-resend-cooldown: 60s
+    # Encrypts the two-factor (TOTP) secrets. The default is for local development only;
+    # production must set MFA_ENCRYPTION_KEY (Terraform keeps one in Secrets Manager).
+    mfa-encryption-key: ${MFA_ENCRYPTION_KEY:local-development-only-mfa-key-do-not-use}
+    mfa-issuer: ${APP_NAME:App}
 
 management:
   endpoints:

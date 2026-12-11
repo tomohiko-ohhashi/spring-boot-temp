@@ -123,7 +123,8 @@ export const zPasswordResetConfirmRequest = z.object({
 
 export const zLoginRequest = z.object({
     email: z.email().min(1),
-    password: z.string().min(1)
+    password: z.string().min(1),
+    code: z.string().min(0).max(20).optional()
 });
 
 export const zProductRequest = z.object({
@@ -131,6 +132,23 @@ export const zProductRequest = z.object({
     name: z.string().min(1).max(200),
     price: z.int().gte(0).lte(10000000).optional(),
     active: z.boolean().optional()
+});
+
+export const zPasswordConfirmRequest = z.object({
+    currentPassword: z.string().min(1)
+});
+
+export const zMfaSetupResponse = z.object({
+    secret: z.string(),
+    otpauthUri: z.string()
+});
+
+export const zMfaEnableRequest = z.object({
+    code: z.string().min(1).max(20)
+});
+
+export const zBackupCodesResponse = z.object({
+    codes: z.array(z.string())
 });
 
 export const zChangeEmailRequest = z.object({
@@ -182,6 +200,7 @@ export const zSessionResponse = z.object({
 
 export const zUserDetailResponse = z.object({
     user: zUserResponse,
+    mfaEnabled: z.boolean(),
     sessions: z.array(zSessionResponse)
 });
 
@@ -205,6 +224,12 @@ export const zPageResponseProductAdminResponse = z.object({
     size: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     totalElements: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
     totalPages: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zMfaStatusResponse = z.object({
+    enabled: z.boolean(),
+    enabledAt: z.iso.datetime(),
+    backupCodesLeft: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
 
 /**
@@ -384,6 +409,34 @@ export const zCreate1Body = zProductRequest;
  */
 export const zCreate1Response = zProductAdminResponse;
 
+export const zSetupBody = zPasswordConfirmRequest;
+
+/**
+ * OK
+ */
+export const zSetupResponse = zMfaSetupResponse;
+
+export const zEnableBody = zMfaEnableRequest;
+
+/**
+ * OK
+ */
+export const zEnableResponse = zBackupCodesResponse;
+
+export const zDisableBody = zPasswordConfirmRequest;
+
+/**
+ * No Content
+ */
+export const zDisableResponse = z.void();
+
+export const zRegenerateBackupCodesBody = zPasswordConfirmRequest;
+
+/**
+ * OK
+ */
+export const zRegenerateBackupCodesResponse = zBackupCodesResponse;
+
 export const zRequestEmailChangeBody = zChangeEmailRequest;
 
 export const zConfirmEmailChangeBody = zConfirmEmailChangeRequest;
@@ -461,6 +514,11 @@ export const zEndOtherSessionsResponse = z.void();
  */
 export const zSessionsResponse = z.array(zSessionResponse);
 
+/**
+ * OK
+ */
+export const zStatusResponse = zMfaStatusResponse;
+
 export const zEndSessionsPath = z.object({
     id: z.uuid()
 });
@@ -469,6 +527,15 @@ export const zEndSessionsPath = z.object({
  * No Content
  */
 export const zEndSessionsResponse = z.void();
+
+export const zTurnOffMfaPath = z.object({
+    id: z.uuid()
+});
+
+/**
+ * No Content
+ */
+export const zTurnOffMfaResponse = z.void();
 
 export const zEndSessionPath = z.object({
     id: z.string()

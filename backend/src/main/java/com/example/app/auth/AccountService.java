@@ -26,9 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * What a logged-in user can change about their own account.
  *
- * <p>Every sensitive change asks for the current password, so a session left open on a shared
- * computer is not enough to take the account over. Wrong guesses count towards the same lockout as
- * failed logins.
+ * <p>Every sensitive change asks for the current password (see {@link CurrentPasswordCheck}).
  */
 @Service
 class AccountService {
@@ -39,12 +37,11 @@ class AccountService {
   /** Frontend page where a user asks for a password reset link. */
   private static final String FORGOT_PASSWORD_PATH = "/forgot-password";
 
-  private static final String CURRENT_PASSWORD = "currentPassword";
-
   private final UserMapper users;
   private final EmailTokens tokens;
   private final Mailer mailer;
   private final PasswordEncoder passwordEncoder;
+  private final CurrentPasswordCheck passwordCheck;
   private final LoginThrottle loginThrottle;
   private final DeviceSessions deviceSessions;
   private final ApplicationEventPublisher events;
@@ -56,6 +53,7 @@ class AccountService {
       EmailTokens tokens,
       Mailer mailer,
       PasswordEncoder passwordEncoder,
+      CurrentPasswordCheck passwordCheck,
       LoginThrottle loginThrottle,
       DeviceSessions deviceSessions,
       ApplicationEventPublisher events,
@@ -65,6 +63,7 @@ class AccountService {
     this.tokens = tokens;
     this.mailer = mailer;
     this.passwordEncoder = passwordEncoder;
+    this.passwordCheck = passwordCheck;
     this.loginThrottle = loginThrottle;
     this.deviceSessions = deviceSessions;
     this.events = events;
@@ -90,7 +89,7 @@ class AccountService {
       AccountDtos.ChangePasswordRequest request,
       String clientIp,
       @Nullable String currentSessionId) {
-    User user = checkPassword(userId, request.currentPassword(), clientIp);
+    User user = passwordCheck.check(userId, request.currentPassword(), clientIp);
     users.changePassword(userId, passwordEncoder.encode(request.newPassword()), clock.instant());
     deviceSessions.endAllExcept(user.email(), currentSessionId);
     mailer.send(
@@ -112,7 +111,7 @@ class AccountService {
    */
   @Transactional
   void requestEmailChange(UUID userId, AccountDtos.ChangeEmailRequest request, String clientIp) {
-    User user = checkPassword(userId, request.currentPassword(), clientIp);
+    User user = passwordCheck.check(userId, request.currentPassword(), clientIp);
     String newEmail = normalize(request.newEmail());
     if (newEmail.equals(user.email())) {
       throw new InvalidFieldException("newEmail", "This is already your email address.");
@@ -186,7 +185,7 @@ class AccountService {
    */
   @Transactional
   void deleteAccount(UUID userId, AccountDtos.DeleteAccountRequest request, String clientIp) {
-    User user = checkPassword(userId, request.currentPassword(), clientIp);
+    User user = passwordCheck.check(userId, request.currentPassword(), clientIp);
     if (user.role() == Role.ADMIN && users.countEnabledByRole(Role.ADMIN) <= 1) {
       throw new ConflictException(
           "You are the only admin. Make someone else an admin before deleting your account.");
@@ -196,19 +195,6 @@ class AccountService {
     deviceSessions.endAllExcept(user.email(), null);
     // Listeners (the cart, ...) clean up after the transaction commits.
     events.publishEvent(new UserDeletedEvent(userId));
-  }
-
-  private User checkPassword(UUID userId, String password, String clientIp) {
-    User user =
-        users.findById(userId).orElseThrow(() -> new NotFoundException("Account not found."));
-    if (loginThrottle.isLocked(user.email(), clientIp)) {
-      throw new TooManyRequestsException("Too many failed attempts. Try again later.");
-    }
-    if (!passwordEncoder.matches(password, user.passwordHash())) {
-      loginThrottle.recordFailure(user.email(), clientIp);
-      throw new InvalidFieldException(CURRENT_PASSWORD, "The password is not correct.");
-    }
-    return user;
   }
 
   private static String normalize(String email) {

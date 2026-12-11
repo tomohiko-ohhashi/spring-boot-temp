@@ -2,6 +2,7 @@ package com.example.app.user;
 
 import com.example.app.auth.AccountDtos.SessionResponse;
 import com.example.app.auth.DeviceSessions;
+import com.example.app.auth.MfaService;
 import com.example.app.auth.PasswordResetService;
 import com.example.app.common.ConflictException;
 import com.example.app.common.LikePatterns;
@@ -23,16 +24,19 @@ class AdminUserService {
   private final UserMapper users;
   private final DeviceSessions deviceSessions;
   private final PasswordResetService passwordReset;
+  private final MfaService mfa;
   private final Clock clock;
 
   AdminUserService(
       UserMapper users,
       DeviceSessions deviceSessions,
       PasswordResetService passwordReset,
+      MfaService mfa,
       Clock clock) {
     this.users = users;
     this.deviceSessions = deviceSessions;
     this.passwordReset = passwordReset;
+    this.mfa = mfa;
     this.clock = clock;
   }
 
@@ -75,6 +79,22 @@ class AdminUserService {
     if (!passwordReset.sendLink(user)) {
       throw new TooManyRequestsException("A link was sent a moment ago. Try again later.");
     }
+  }
+
+  /** Whether the user logs in with a second factor. */
+  boolean mfaEnabled(User user) {
+    return mfa.isEnabled(user.id());
+  }
+
+  /**
+   * Turns off two-factor authentication for a user who lost their app and backup codes. Logs them
+   * out everywhere, so whoever might hold the lost phone's session has to log in again.
+   */
+  @Transactional
+  void turnOffMfa(UUID actorId, UUID userId) {
+    User user = find(actorId, userId, "Use the account page for your own two-factor settings.");
+    mfa.turnOffForUser(user);
+    deviceSessions.endAllExcept(user.email(), null);
   }
 
   @Transactional

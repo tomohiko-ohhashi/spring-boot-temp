@@ -1209,6 +1209,187 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.user_totp",
+      "type": "BASE TABLE",
+      "comment": "Authenticator app (TOTP) of a user",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "secret",
+          "type": "bytea",
+          "nullable": false,
+          "comment": "AES-256-GCM encrypted shared secret: 12-byte nonce, then ciphertext and tag"
+        },
+        {
+          "name": "enabled_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "When two-factor authentication was turned on; NULL during setup"
+        },
+        {
+          "name": "last_used_step",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "Unix time / 30 of the last accepted code (replay protection)"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "user_totp_pkey",
+          "def": "CREATE UNIQUE INDEX user_totp_pkey ON public.user_totp USING btree (user_id)",
+          "table": "public.user_totp",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "user_totp_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.user_totp",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "user_totp_secret_not_null",
+          "type": "n",
+          "def": "NOT NULL secret",
+          "table": "public.user_totp",
+          "referenced_table": "",
+          "columns": [
+            "secret"
+          ]
+        },
+        {
+          "name": "user_totp_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.user_totp",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "user_totp_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.user_totp",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "user_totp_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "public.user_totp",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.user_backup_codes",
+      "type": "BASE TABLE",
+      "comment": "Backup codes for two-factor authentication",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "code_hash",
+          "type": "bytea",
+          "nullable": false,
+          "comment": "SHA-256 of the code (lowercase, without dashes)"
+        },
+        {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "When the code was used; each works once"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "user_backup_codes_pkey",
+          "def": "CREATE UNIQUE INDEX user_backup_codes_pkey ON public.user_backup_codes USING btree (user_id, code_hash)",
+          "table": "public.user_backup_codes",
+          "columns": [
+            "user_id",
+            "code_hash"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "user_backup_codes_code_hash_not_null",
+          "type": "n",
+          "def": "NOT NULL code_hash",
+          "table": "public.user_backup_codes",
+          "referenced_table": "",
+          "columns": [
+            "code_hash"
+          ]
+        },
+        {
+          "name": "user_backup_codes_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.user_backup_codes",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "user_backup_codes_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.user_backup_codes",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "user_backup_codes_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id, code_hash)",
+          "table": "public.user_backup_codes",
+          "referenced_table": "",
+          "columns": [
+            "user_id",
+            "code_hash"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -1266,6 +1447,32 @@
     },
     {
       "table": "public.email_tokens",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.user_totp",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.user_backup_codes",
       "columns": [
         "user_id"
       ],
