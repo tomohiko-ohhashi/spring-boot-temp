@@ -1,6 +1,7 @@
 package com.example.app.auth;
 
 import com.example.app.common.ApiPaths;
+import com.example.app.ratelimit.RateLimit;
 import com.example.app.user.RolePermissions;
 import com.example.app.user.User;
 import com.example.app.user.UserResponse;
@@ -68,6 +69,7 @@ public class AccountController {
       description =
           "Needs the current password. Emails a confirmation link to the new address; the old"
               + " one stays in use until the link is opened.")
+  @RateLimit("email")
   @PostMapping(ApiPaths.ACCOUNT_EMAIL)
   @ResponseStatus(HttpStatus.ACCEPTED)
   public void requestEmailChange(

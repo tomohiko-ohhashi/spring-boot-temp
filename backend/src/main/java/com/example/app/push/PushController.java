@@ -7,6 +7,7 @@ import com.example.app.push.PushDtos.PushKeyResponse;
 import com.example.app.push.PushDtos.PushSubscriptionRequest;
 import com.example.app.push.PushDtos.PushTestResponse;
 import com.example.app.push.PushDtos.PushUnsubscribeRequest;
+import com.example.app.ratelimit.RateLimit;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -73,6 +74,7 @@ public class PushController {
   }
 
   @Operation(summary = "Send a test notification to every browser of the user")
+  @RateLimit("push-test")
   @PostMapping(ApiPaths.PUSH_TEST)
   public PushTestResponse sendTestPush(@AuthenticationPrincipal AppUserPrincipal user) {
     return new PushTestResponse(

@@ -159,7 +159,7 @@ including 401/403 from Spring Security and Spring MVC's own 405/415. Branch on `
 | `unauthenticated` / `invalid-credentials` | 401 | not logged in / wrong email or password |
 | `forbidden` / `csrf-token-invalid` | 403 | missing role / missing or stale CSRF token |
 | `not-found` / `conflict` | 404 / 409 | no such row (or not yours) / someone else saved first |
-| `too-many-requests` | 429 | login lockout, email resend cooldown |
+| `too-many-requests` | 429 | rate limits (with `Retry-After` and `retryAfter`), login lockout, email resend cooldown |
 | `internal-error` | 500 | anything unexpected (logged, details never sent) |
 | status name, e.g. `method-not-allowed` | any | other errors Spring raises itself |
 
@@ -362,6 +362,42 @@ To run one on AWS now (Console: ECS → the cluster → Tasks → Run new task, 
 `<prefix>-batch-orphan-files`, the private subnets and the tasks' security group) or with
 `aws ecs run-task`. To add a job: a `Job` bean in `batch/`, and a line in `local.batch_jobs`.
 
+### Rate limits
+
+Every API call counts against a limit, per user (or per client IP before login), so one script or
+one stuck browser cannot take the API for itself. Calls that are expensive or cost money, such as
+sending email, get stricter limits of their own:
+
+| Policy | Limit | Per | Where |
+|---|---|---|---|
+| `api` | 600 / minute | user (IP before login) | every API call |
+| `sign-in` | 30 / 5 minutes | client IP | log in, passkey login (on top of the per-email lockout) |
+| `sign-up` | 20 / hour | client IP | register |
+| `email` | 10 / hour | user (IP before login) | resend confirmation, forgot password, change email, admin "send reset link" |
+| `upload` | 100 / hour | user | note attachments |
+| `push-test` | 10 / hour | user | Account → Push notifications → Send a test |
+| `broadcast` | 10 / hour | user | admin notices to everyone |
+
+Over a limit, the answer is 429 (`too-many-requests`) with `Retry-After` in seconds and a
+message such as "Try again in 3 minutes.", which the page shows. Limits allow bursts: all
+`limit` calls may come at once, after which one more is allowed every period / limit.
+
+To limit a method, name a policy on it and add the policy to `app.rate-limits.policies` in
+`application.yaml` (a name with no policy stops the app at startup):
+
+```java
+@RateLimit("sign-up")
+@PostMapping(ApiPaths.AUTH_REGISTER)
+public UserResponse register(...)
+```
+
+The counts live in Valkey, so they hold across all backend instances, with one small key per
+caller that expires on its own (`ratelimit/gcra.lua`: the generic cell rate algorithm, one
+atomic script using Valkey's clock). If Valkey is down, calls are let through rather than refused.
+`RATE_LIMITS_ENABLED=false` turns them all off. The integration tests run with them off, except
+`RateLimitIntegrationTest`. On AWS, the WAF's per-IP limits stop floods before they reach the
+app; these limits work on any cloud and know who is logged in.
+
 ### Talking to other systems: calling an API, receiving webhooks
 
 Two samples show both directions, with the parts that are easy to get wrong.
@@ -468,6 +504,7 @@ backend/                 Spring Boot (Gradle Kotlin DSL)
   src/main/java/.../scheduling, .../queue, .../batch   ShedLock, the task queue, Spring Batch jobs
   src/main/java/.../notification, .../push   the bell, and Web Push to browsers
   src/main/java/.../integration   calling another API (exchange rates), receiving a webhook
+  src/main/java/.../ratelimit   per-user and per-IP rate limits in Valkey
   src/main/java/.../graphql   GraphQL study sample (schema in resources/graphql)
   src/main/resources/db/migration   Flyway SQL (schema)
   src/main/resources/db/seed        demo users and products (local only)
@@ -515,6 +552,10 @@ compose.yaml             local stack
   and Spring Boot 4 builds API clients from an annotated interface, so OpenFeign, Resilience4j and
   Spring Retry are not needed. Webhooks follow Standard Webhooks rather than a made-up scheme, so
   senders can use its libraries and readers already know the rules.
+- **Rate limits in the app as well as the WAF**: the WAF sees only IP addresses and exists only on
+  AWS; the app knows the user, so it can be fair to an office behind one address and strict on
+  the few calls that send email. A dozen lines of Lua in Valkey, which is already there, replace a
+  rate limiting library.
 - **JSpecify null safety**: every package is `@NullMarked`, like Spring Framework 7 itself, so
   IntelliJ IDEA flags a possible `null` wherever one is not declared `@Nullable`.
 - **Static rendering + client data fetching**: pages prerender into a static shell (fast, cheap);
@@ -735,6 +776,7 @@ Kubernetes or a single VM with Docker Compose all work. You need:
   | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | push notifications: a P-256 pair from `npx web-push generate-vapid-keys` (same on every instance; without it push is off). `VAPID_SUBJECT` is a `mailto:` for push services (default `mailto:` + `MAIL_FROM`) |
   | `INVENTORY_WEBHOOK_SECRET` | the sample webhook's shared secret (at least 16 bytes; without it the endpoint answers 404) |
   | `EXCHANGE_RATES_URL` | optional; default `https://api.frankfurter.dev/v1`. The backend needs outbound HTTPS for it (and for push services) |
+  | `RATE_LIMITS_ENABLED` | optional; `false` turns the app's rate limits off (default on; limits are in `application.yaml`) |
 
 - **Frontend container** (port 3000) with `BACKEND_URL` pointing at the backend.
 - **One public origin**: route `/api/*` to the backend and everything else to the frontend (a
@@ -742,7 +784,7 @@ Kubernetes or a single VM with Docker Compose all work. You need:
   `BACKEND_URL` itself, which also works (it buffers request bodies up to 50 MB:
   `proxyClientMaxBodySize` in `next.config.ts`). Keep cookies first-party; no CORS is configured.
 - If the proxy in front is not on a private network, set `server.tomcat.remoteip.internal-proxies`
-  to its addresses so the login lockout sees real client IPs.
+  to its addresses so the login lockout and the rate limits see real client IPs.
 
 ## Before you build a real product
 
@@ -963,6 +1005,40 @@ docker compose up -d
 cd backend && ./gradlew bootRun --args='--spring.profiles.active=batch --spring.batch.job.name=orphanFiles'
 ```
 
+### 回数制限
+
+API の呼び出しは、すべてユーザーごと（ログイン前はアクセス元の IP ごと）に回数を数えます。1つのスクリプトや
+止まらなくなったブラウザが API をひとりじめできないようにするためです。メールを送るなど、重いもの・お金のかかるものは、
+さらにきびしい制限を別につけています。
+
+| 名前 | 回数 | 数える単位 | どこ |
+|---|---|---|---|
+| `api` | 1分に 600 回 | ユーザー（ログイン前は IP） | すべての API |
+| `sign-in` | 5分に 30 回 | IP | ログイン・パスキーでのログイン（メールごとの締め出しとは別に） |
+| `sign-up` | 1時間に 20 回 | IP | 新規登録 |
+| `email` | 1時間に 10 回 | ユーザー（ログイン前は IP） | 確認メールの再送・パスワードを忘れた・メールの変更・管理者の「再設定メールを送る」 |
+| `upload` | 1時間に 100 回 | ユーザー | メモの添付 |
+| `push-test` | 1時間に 10 回 | ユーザー | Account → プッシュ通知 → テスト送信 |
+| `broadcast` | 1時間に 10 回 | ユーザー | 管理者からの一斉通知 |
+
+こえると 429（`too-many-requests`）で、`Retry-After`（秒）と「Try again in 3 minutes.」のような文が返り、画面にはその文が出ます。
+決めた回数まではまとめて呼べて、そのあとは「期間 ÷ 回数」ごとに1回ずつ増えていきます。
+
+メソッドに制限をつけるときは、名前を書いて、`application.yaml` の `app.rate-limits.policies` にその名前を足します
+（足し忘れると起動しません）：
+
+```java
+@RateLimit("sign-up")
+@PostMapping(ApiPaths.AUTH_REGISTER)
+public UserResponse register(...)
+```
+
+数は Valkey に置くので、backend が何台あっても同じ数え方になります。呼ぶ人ごとに小さなキーが1つで、勝手に消えます
+（`ratelimit/gcra.lua`。GCRA という方式を、Valkey の時計で1回の操作でやる短いスクリプト）。Valkey が止まったときは、
+断らずに通します。`RATE_LIMITS_ENABLED=false` で全部切れます。結合テストは切った状態で動かし、`RateLimitIntegrationTest`
+だけがつけて確かめます。AWS では WAF の IP ごとの制限が、大量のアクセスをアプリの手前で止めます。こちらはどのクラウドでも
+動き、だれがログインしているかも分かる制限です。
+
 ### ほかのシステムとのつなぎ（API を呼ぶ・Webhook を受ける）
 
 両方向のサンプルが1つずつあります。まちがえやすいところを押さえた形です。
@@ -1126,7 +1202,7 @@ DB のパスワードは自動では変わりません（ECS はタスクの起�
 AWS 専用なのは `infra/terraform` だけです。アプリは AWS のサービスを直接は使いません（ファイルの S3 クライアントは
 S3 の通信の決まりで話すだけで、Google Cloud Storage・Cloudflare R2 なども同じ決まりで話せます。`STORAGE_ENDPOINT` とキーを変えるだけ。
 プッシュ通知も Web Push の標準だけで送るので、`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` を渡せばどこでも動きます。
-Webhook の秘密は `INVENTORY_WEBHOOK_SECRET`、為替レートの向け先は `EXCHANGE_RATES_URL` です）。
+Webhook の秘密は `INVENTORY_WEBHOOK_SECRET`、為替レートの向け先は `EXCHANGE_RATES_URL`、回数制限を切るのは `RATE_LIMITS_ENABLED=false` です）。
 backend・frontend とも Docker イメージで、設定は環境変数だけなので、Cloud Run・Azure Container Apps・
 Kubernetes・Docker Compose の VM などに載せられます。渡す環境変数と、要るもの（PostgreSQL・
 Valkey・コンテナ2つ・`/api/*` の振り分け）は上の「Running on another cloud」にまとめています。

@@ -1,6 +1,7 @@
 package com.example.app.common;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -66,8 +67,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   }
 
   @ExceptionHandler(TooManyRequestsException.class)
-  ProblemDetail handleTooManyRequests(TooManyRequestsException ex) {
-    return Problems.of(HttpStatus.TOO_MANY_REQUESTS, Problems.TOO_MANY_REQUESTS, ex.getMessage());
+  ResponseEntity<ProblemDetail> handleTooManyRequests(TooManyRequestsException ex) {
+    ProblemDetail body =
+        Problems.of(HttpStatus.TOO_MANY_REQUESTS, Problems.TOO_MANY_REQUESTS, ex.getMessage());
+    ResponseEntity.BodyBuilder response = ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS);
+    Duration retryAfter = ex.retryAfter();
+    if (retryAfter != null) {
+      // RFC 9110: whole seconds. Rounded up, so a client that waits exactly this long gets in.
+      long seconds = Math.max(1, (retryAfter.toMillis() + 999) / 1000);
+      response.header(HttpHeaders.RETRY_AFTER, Long.toString(seconds));
+      body.setProperty("retryAfter", seconds);
+    }
+    return response.body(body);
   }
 
   /** {@code @PreAuthorize} and friends, thrown inside a controller. */

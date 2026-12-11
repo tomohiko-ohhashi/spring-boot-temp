@@ -4,6 +4,7 @@ import com.example.app.auth.RequirePermission;
 import com.example.app.common.ApiPaths;
 import com.example.app.notification.NotificationDtos.NoticeRequest;
 import com.example.app.notification.NotificationDtos.NoticeResponse;
+import com.example.app.ratelimit.RateLimit;
 import com.example.app.user.Permission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,6 +28,7 @@ public class NoticeAdminController {
   @Operation(
       summary = "Send a notice to every enabled user",
       description = "It appears under each user's bell. The link, if any, is a path in the app.")
+  @RateLimit("broadcast")
   @PostMapping(ApiPaths.ADMIN_NOTICES)
   public NoticeResponse sendNotice(@Valid @RequestBody NoticeRequest body) {
     return new NoticeResponse(

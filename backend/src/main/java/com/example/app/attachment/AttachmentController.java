@@ -5,6 +5,7 @@ import com.example.app.attachment.AttachmentDtos.AttachmentResponse;
 import com.example.app.attachment.AttachmentService.Download;
 import com.example.app.auth.AppUserPrincipal;
 import com.example.app.common.ApiPaths;
+import com.example.app.ratelimit.RateLimit;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -47,6 +48,7 @@ public class AttachmentController {
    * Adds a file (multipart field {@code file}). 400 for a type that is not allowed or content that
    * does not match its extension, 409 when the note is full, 413 when the file is too large.
    */
+  @RateLimit("upload")
   @PostMapping(path = ApiPaths.NOTE_ATTACHMENTS, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<AttachmentResponse> uploadAttachment(
       @AuthenticationPrincipal AppUserPrincipal user,

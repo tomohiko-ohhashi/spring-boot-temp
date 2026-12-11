@@ -2,6 +2,7 @@ package com.example.app.auth;
 
 import com.example.app.common.ApiPaths;
 import com.example.app.common.TooManyRequestsException;
+import com.example.app.ratelimit.RateLimit;
 import com.example.app.user.User;
 import com.example.app.user.UserMapper;
 import io.swagger.v3.oas.annotations.Operation;
@@ -41,6 +42,7 @@ public class AccountEmailController {
   }
 
   @Operation(summary = "Send the confirmation link again to the logged-in user")
+  @RateLimit("email")
   @PostMapping(ApiPaths.AUTH_VERIFY_EMAIL_RESEND)
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void resendVerification(@AuthenticationPrincipal AppUserPrincipal principal) {
@@ -58,6 +60,7 @@ public class AccountEmailController {
       description =
           "Always answers 204, whether or not the address has an account, so it cannot be used"
               + " to find out who is registered.")
+  @RateLimit("email")
   @PostMapping(ApiPaths.AUTH_PASSWORD_RESET)
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void requestPasswordReset(@Valid @RequestBody AuthDtos.PasswordResetRequest body) {
