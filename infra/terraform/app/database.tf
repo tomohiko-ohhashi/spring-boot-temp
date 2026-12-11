@@ -1,5 +1,40 @@
-# PostgreSQL 18 on RDS. The master password is generated and rotated by RDS and kept in
-# Secrets Manager; it never appears in Terraform state or variables.
+# PostgreSQL 18 on RDS with two database users:
+#
+# - "app" (master): owns the schema. Only Flyway uses it, once at startup.
+# - "app_runtime": what the application runs as. Read/write on tables, no DDL. Flyway creates it
+#   and sets its password on every startup (backend/src/main/resources/db/roles).
+#
+# Both passwords are generated here, kept in Secrets Manager and never written to Terraform state
+# (ephemeral + write-only arguments). They do not rotate on their own: ECS reads secrets only when
+# a task starts, so a silent rotation would break the running tasks. To rotate, bump
+# var.db_password_version, apply, then redeploy (see README).
+
+ephemeral "random_password" "db" {
+  for_each = toset(["master", "app"])
+
+  length  = 40
+  special = false # the app password is embedded in SQL by Flyway; keep it to [A-Za-z0-9]
+}
+
+resource "aws_secretsmanager_secret" "db" {
+  for_each = toset(["master", "app"])
+
+  name                    = "${local.prefix}/db/${each.key}"
+  recovery_window_in_days = var.deletion_protection ? 30 : 0
+}
+
+resource "aws_secretsmanager_secret_version" "db" {
+  for_each = toset(["master", "app"])
+
+  secret_id                = aws_secretsmanager_secret.db[each.key].id
+  secret_string_wo         = ephemeral.random_password.db[each.key].result
+  secret_string_wo_version = var.db_password_version
+}
+
+ephemeral "aws_secretsmanager_secret_version" "db_master" {
+  secret_id  = aws_secretsmanager_secret.db["master"].id
+  depends_on = [aws_secretsmanager_secret_version.db]
+}
 
 resource "aws_db_subnet_group" "main" {
   name       = local.prefix
@@ -27,9 +62,10 @@ resource "aws_db_instance" "main" {
   engine_version = "18"
   instance_class = var.db_instance_class
 
-  db_name                     = "app"
-  username                    = "app"
-  manage_master_user_password = true
+  db_name             = "app"
+  username            = "app"
+  password_wo         = ephemeral.aws_secretsmanager_secret_version.db_master.secret_string
+  password_wo_version = var.db_password_version
 
   allocated_storage     = var.db_allocated_storage
   max_allocated_storage = var.db_allocated_storage * 5

@@ -34,7 +34,9 @@ mybatis:
 
 server:
   shutdown: graceful
-  forward-headers-strategy: framework # trust X-Forwarded-* from the load balancer / Next.js
+  # Tomcat reads the client IP from X-Forwarded-For, trusting only proxies on private networks
+  # (the load balancer, Next.js). Used for the per-IP login lockout.
+  forward-headers-strategy: native
   error:
     include-message: never
   servlet:

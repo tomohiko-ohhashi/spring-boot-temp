@@ -4,8 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.app.support.ApiClient;
 import com.example.app.support.IntegrationTest;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
@@ -71,6 +76,35 @@ class AuthIntegrationTest {
   }
 
   @Test
+  void simultaneousRegistrationsWithTheSameEmailConflictInsteadOfFailing() throws Exception {
+    String email = "race-" + UUID.randomUUID() + "@example.com";
+    Map<String, String> body =
+        Map.of("email", email, "password", "correct-horse-battery", "displayName", "Race");
+    List<ApiClient> clients = IntStream.range(0, 8).mapToObj(i -> new ApiClient(port)).toList();
+    clients.forEach(c -> c.get("/api/auth/csrf"));
+
+    List<Integer> statuses;
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      var start = new CountDownLatch(1);
+      var futures =
+          clients.stream()
+              .map(c ->
+                  executor.submit(() -> {
+                    start.await();
+                    return c.post("/api/auth/register", body).status();
+                  }))
+              .toList();
+      start.countDown();
+      statuses = new ArrayList<>();
+      for (var future : futures) {
+        statuses.add(future.get());
+      }
+    }
+    assertThat(statuses).containsOnly(201, 409);
+    assertThat(statuses).containsOnlyOnce(201);
+  }
+
+  @Test
   void registerRejectsWeakPasswords() {
     var response =
         client.post(
@@ -98,17 +132,45 @@ class AuthIntegrationTest {
   }
 
   @Test
-  void accountLocksAfterRepeatedFailures() {
+  void repeatedFailuresLockOutThatClientButNotTheOwner() {
     String email = "lock-" + UUID.randomUUID() + "@example.com";
     client.post(
         "/api/auth/register",
         Map.of("email", email, "password", "correct-horse-battery", "displayName", "Lock"));
 
-    ApiClient attacker = new ApiClient(port);
+    ApiClient attacker = new ApiClient(port, "203.0.113.7");
     for (int i = 0; i < 5; i++) {
       assertThat(attacker.login(email, "wrong-password-" + i).status()).isEqualTo(401);
     }
+    // Locked even with the right password, so guessing on is pointless...
     assertThat(attacker.login(email, "correct-horse-battery").status()).isEqualTo(429);
+    // ...but the owner, on another network, can still log in.
+    ApiClient owner = new ApiClient(port, "198.51.100.20");
+    assertThat(owner.login(email, "correct-horse-battery").status()).isEqualTo(200);
+  }
+
+  @Test
+  void unknownEmailsLockTheSameWay() {
+    // Otherwise a 429 would reveal which emails are registered.
+    ApiClient prober = new ApiClient(port, "203.0.113.8");
+    String email = "nobody-" + UUID.randomUUID() + "@example.com";
+    for (int i = 0; i < 5; i++) {
+      assertThat(prober.login(email, "wrong-password-" + i).status()).isEqualTo(401);
+    }
+    assertThat(prober.login(email, "wrong-password-5").status()).isEqualTo(429);
+  }
+
+  @Test
+  void spoofedForwardedForDoesNotDodgeTheLockout() {
+    // A client may send its own X-Forwarded-For; the load balancer appends the real address, and
+    // the backend takes the rightmost untrusted entry.
+    String email = "spoof-" + UUID.randomUUID() + "@example.com";
+    for (int i = 0; i < 5; i++) {
+      ApiClient attacker = new ApiClient(port, "192.0.2." + i + ", 203.0.113.9");
+      assertThat(attacker.login(email, "wrong-password-" + i).status()).isEqualTo(401);
+    }
+    assertThat(new ApiClient(port, "203.0.113.9").login(email, "x-x-x-x-x-x").status())
+        .isEqualTo(429);
   }
 
   @Test

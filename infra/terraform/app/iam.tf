@@ -8,7 +8,7 @@ data "aws_iam_policy_document" "ecs_tasks_assume" {
   }
 }
 
-# Used by ECS itself: pull images, write logs, inject the DB password.
+# Used by ECS itself: pull images, write logs, inject the DB passwords.
 resource "aws_iam_role" "execution" {
   name               = "${local.prefix}-ecs-execution"
   assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume.json
@@ -22,7 +22,7 @@ resource "aws_iam_role_policy_attachment" "execution" {
 data "aws_iam_policy_document" "read_db_secret" {
   statement {
     actions   = ["secretsmanager:GetSecretValue"]
-    resources = [aws_db_instance.main.master_user_secret[0].secret_arn]
+    resources = [for secret in aws_secretsmanager_secret.db : secret.arn]
   }
 }
 

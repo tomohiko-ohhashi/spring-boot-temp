@@ -4,8 +4,7 @@
 
   <!-- Columns map to the User record by name (map-underscore-to-camel-case). -->
   <sql id="columns">
-    id, email, display_name, password_hash, role, enabled,
-    failed_login_attempts, locked_until, created_at, updated_at, version
+    id, email, display_name, password_hash, role, enabled, created_at, updated_at, version
   </sql>
 
   <select id="findById" resultType="com.example.app.user.User">
@@ -37,22 +36,4 @@
   <select id="count" resultType="long">
     SELECT count(*) FROM users
   </select>
-
-  <update id="recordFailedLogin">
-    UPDATE users
-    SET failed_login_attempts =
-          CASE WHEN failed_login_attempts + 1 &gt;= #{maxAttempts} THEN 0
-               ELSE failed_login_attempts + 1 END,
-        locked_until =
-          CASE WHEN failed_login_attempts + 1 &gt;= #{maxAttempts} THEN #{lockUntil}
-               ELSE locked_until END,
-        updated_at = now()
-    WHERE lower(email) = lower(#{email})
-  </update>
-
-  <update id="resetFailedLogins">
-    UPDATE users
-    SET failed_login_attempts = 0, locked_until = NULL, updated_at = now()
-    WHERE id = #{id} AND (failed_login_attempts &lt;&gt; 0 OR locked_until IS NOT NULL)
-  </update>
 </mapper>

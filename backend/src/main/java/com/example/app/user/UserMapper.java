@@ -1,6 +1,5 @@
 package com.example.app.user;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,15 +27,4 @@ public interface UserMapper {
   List<User> findPage(@Param("limit") int limit, @Param("offset") long offset);
 
   long count();
-
-  /**
-   * Counts a failed login in one atomic statement (safe under concurrent attempts) and locks the
-   * account once {@code maxAttempts} is reached.
-   */
-  int recordFailedLogin(
-      @Param("email") String email,
-      @Param("maxAttempts") int maxAttempts,
-      @Param("lockUntil") Instant lockUntil);
-
-  int resetFailedLogins(UUID id);
 }
