@@ -167,7 +167,7 @@ Code checks **permissions**, never role names. Each user has one role; the `role
 |---|---|
 | USER | (none: only their own data) |
 | SUPPORT | `USER_READ` |
-| ADMIN | `USER_READ`, `USER_WRITE` |
+| ADMIN | `USER_READ`, `USER_WRITE`, `PRODUCT_WRITE` |
 
 ```java
 @RequirePermission(Permission.USER_WRITE)
@@ -186,6 +186,22 @@ The admin screen (`/admin`) lists users, changes roles, disables and enables use
 roles. Nobody can change their own role or disable themselves, and the last admin cannot be
 demoted or disabled. Roles are edited in migrations, not on screen: a mistake there would change
 everyone's access at once.
+
+### Master data screens (products)
+
+`/admin/products` is the pattern for a maintenance screen over reference data (needs
+`PRODUCT_WRITE`): search by code or name, a paged list, one form that adds or edits.
+
+- **Never deleted.** Turning off "Selling" (`active = false`) hides a product from the shop while
+  old carts and orders still point at a real row.
+- **Optimistic locking.** The form sends the `version` it loaded; `UPDATE ... WHERE id = ? AND
+  version = ?` changes nothing if someone saved in between, and the API answers 409 instead of
+  silently overwriting their change.
+- **Unique codes** come from a database constraint; a duplicate SKU is a 409, not a 500.
+- Search escapes `%` and `_`, so they match themselves.
+
+The Admin menu shows only the screens the user's permissions allow (`adminSections` in
+`frontend/src/lib/permissions.ts`); add a screen there and in `app/(app)/admin/`.
 
 ### Adding a feature (the sample `notes` feature is the pattern)
 
@@ -434,7 +450,7 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
 ### ロールと権限
 
 コードで見るのは**権限**で、ロールの名前は見ません。ユーザーはロールを1つ持ち、ロールごとの権限は
-`roles` と `role_permissions` の表にあります（USER：なし、SUPPORT：`USER_READ`、ADMIN：`USER_READ` `USER_WRITE`）。
+`roles` と `role_permissions` の表にあります（USER：なし、SUPPORT：`USER_READ`、ADMIN：`USER_READ` `USER_WRITE` `PRODUCT_WRITE`）。
 API は `@RequirePermission(Permission.USER_WRITE)` のように守ります。
 
 - 権限を足す：`user/Permission.java` に定数 → マイグレーションで `role_permissions` に行を足す → API に `@RequirePermission`
@@ -442,6 +458,20 @@ API は `@RequirePermission(Permission.USER_WRITE)` のように守ります。
 - フロントは `GET /api/auth/me` の `permissions` を見て、`can(user, "USER_WRITE")` でできないボタンを隠します（API でも必ず確かめます）
 - 管理画面（`/admin`）でユーザー一覧・ロールの変更・止める／戻す・ロールの一覧ができます。自分自身は変えられず、最後の管理者は外せません。
   ロールの中身は画面ではなくマイグレーションで変えます（まちがえると全員の権限が一度に変わるので）
+
+### マスタの管理画面（商品）
+
+`/admin/products` は、マスタ（商品のような基本のデータ）を直す画面の見本です（`PRODUCT_WRITE` が要ります）。
+コードか名前で探す・ページで分けた一覧・足すと直すを1つのフォームで、の形です。
+
+- **消さない**：「Selling」を外す（`active = false`）とお店から見えなくなり、前のカートや注文は本物の行を指したままです
+- **楽観ロック**：フォームは読んだときの `version` を送り、`UPDATE ... WHERE id = ? AND version = ?` で、
+  あいだにほかの人が保存していたら何も変えずに 409 を返します（だまって上書きしない）
+- **コードの重複**は DB の一意制約で止め、500 ではなく 409 を返します
+- 検索の `%` `_` は文字そのものとして探します
+
+Admin のメニューは権限で見られる画面だけ出します（`frontend/src/lib/permissions.ts` の `adminSections`）。
+画面を足すときはここと `app/(app)/admin/` に足します。
 
 ### ER 図と表の説明
 

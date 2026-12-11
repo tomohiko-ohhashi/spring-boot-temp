@@ -12,5 +12,7 @@ public enum Permission {
   /** See the user list. */
   USER_READ,
   /** Change a user's role and enable or disable them. */
-  USER_WRITE
+  USER_WRITE,
+  /** Maintain the product catalog: see every product, add, edit, stop selling. */
+  PRODUCT_WRITE
 }

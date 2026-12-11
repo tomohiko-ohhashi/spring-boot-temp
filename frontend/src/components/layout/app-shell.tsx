@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentUser, useLogout } from "@/lib/queries";
-import { can } from "@/lib/permissions";
+import { adminSections } from "@/lib/permissions";
 import { roleLabel } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
@@ -27,10 +27,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, [isPending, user, pathname, router]);
 
+  const admin = adminSections(user);
   const nav = [
-    { href: "/notes" as const, label: "Notes", show: true },
-    { href: "/shop" as const, label: "Shop", show: true },
-    { href: "/admin" as const, label: "Admin", show: can(user, "USER_READ") },
+    { href: "/notes" as const, area: "/notes", label: "Notes", show: true },
+    { href: "/shop" as const, area: "/shop", label: "Shop", show: true },
+    // Opens the first admin screen the user may see.
+    { href: admin[0]?.href ?? "/admin", area: "/admin", label: "Admin", show: admin.length > 0 },
   ];
 
   return (
@@ -45,11 +47,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               .filter((item) => item.show)
               .map((item) => (
                 <Link
-                  key={item.href}
+                  key={item.area}
                   href={item.href}
                   className={cn(
                     "text-muted-foreground transition-colors hover:text-foreground",
-                    pathname.startsWith(item.href) && "text-foreground",
+                    pathname.startsWith(item.area) && "text-foreground",
                   )}
                 >
                   {item.label}

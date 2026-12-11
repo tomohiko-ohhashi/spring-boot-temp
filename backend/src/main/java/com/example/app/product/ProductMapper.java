@@ -1,11 +1,13 @@
 package com.example.app.product;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.jspecify.annotations.Nullable;
 
 /** SQL lives in resources/mapper/ProductMapper.xml. */
 @Mapper
@@ -18,4 +20,30 @@ public interface ProductMapper {
 
   /** Active products among {@code ids}; missing or inactive ones are left out. */
   List<Product> findActiveByIds(@Param("ids") Collection<UUID> ids);
+
+  /** Every product, sold or not, newest first; {@code query} matches SKU or name. */
+  List<Product> findPage(
+      @Param("query") @Nullable String query,
+      @Param("limit") int limit,
+      @Param("offset") long offset);
+
+  long count(@Param("query") @Nullable String query);
+
+  Optional<Product> findById(UUID id);
+
+  Product insert(
+      @Param("sku") String sku,
+      @Param("name") String name,
+      @Param("price") int price,
+      @Param("active") boolean active);
+
+  /** Updates if {@code version} is still current; empty when someone else saved first. */
+  Optional<Product> update(
+      @Param("id") UUID id,
+      @Param("sku") String sku,
+      @Param("name") String name,
+      @Param("price") int price,
+      @Param("active") boolean active,
+      @Param("version") long version,
+      @Param("now") Instant now);
 }

@@ -76,6 +76,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a product
+         * @description Send the version you edited; 409 when someone else saved first or the SKU is used. Set active to false to stop selling it.
+         */
+        put: operations["update_1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/profile": {
         parameters: {
             query?: never;
@@ -237,6 +257,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every product, sold or not, newest first; q matches SKU or name */
+        get: operations["list_1"];
+        put?: never;
+        /**
+         * Add a product
+         * @description 409 when the SKU is already used.
+         */
+        post: operations["create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/email": {
         parameters: {
             query?: never;
@@ -304,7 +345,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["list_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -371,7 +412,7 @@ export interface paths {
             cookie?: never;
         };
         /** All users, newest first */
-        get: operations["list_2"];
+        get: operations["list_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -493,7 +534,7 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             role: "USER" | "SUPPORT" | "ADMIN";
-            permissions: ("USER_READ" | "USER_WRITE")[];
+            permissions: ("USER_READ" | "USER_WRITE" | "PRODUCT_WRITE")[];
             emailVerified: boolean;
             enabled: boolean;
             /** Format: date-time */
@@ -501,6 +542,30 @@ export interface components {
         };
         SetEnabledRequest: {
             enabled?: boolean;
+        };
+        ProductUpdateRequest: {
+            sku: string;
+            name: string;
+            /** Format: int32 */
+            price?: number;
+            active?: boolean;
+            /** Format: int64 */
+            version?: number;
+        };
+        ProductAdminResponse: {
+            /** Format: uuid */
+            id: string;
+            sku: string;
+            name: string;
+            /** Format: int32 */
+            price: number;
+            active: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int64 */
+            version: number;
         };
         UpdateProfileRequest: {
             displayName: string;
@@ -534,6 +599,13 @@ export interface components {
             /** Format: email */
             email: string;
             password: string;
+        };
+        ProductRequest: {
+            sku: string;
+            name: string;
+            /** Format: int32 */
+            price?: number;
+            active?: boolean;
         };
         ChangeEmailRequest: {
             /** Format: email */
@@ -577,7 +649,18 @@ export interface components {
             /** @enum {string} */
             name: "USER" | "SUPPORT" | "ADMIN";
             description: string;
-            permissions: ("USER_READ" | "USER_WRITE")[];
+            permissions: ("USER_READ" | "USER_WRITE" | "PRODUCT_WRITE")[];
+        };
+        PageResponseProductAdminResponse: {
+            content: components["schemas"]["ProductAdminResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
         };
         SessionResponse: {
             id: string;
@@ -886,6 +969,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductAdminResponse"];
                 };
             };
             /** @description Client error */
@@ -1313,6 +1440,90 @@ export interface operations {
             };
         };
     };
+    list_1: {
+        parameters: {
+            query?: {
+                page?: number | null;
+                size?: number | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseProductAdminResponse"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductAdminResponse"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     requestEmailChange: {
         parameters: {
             query?: never;
@@ -1433,7 +1644,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    list_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -1621,7 +1832,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_3: {
         parameters: {
             query?: {
                 page?: number | null;

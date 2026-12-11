@@ -225,3 +225,44 @@ test("support can look at users; an admin can change roles", async ({ page }) =>
   await page.getByLabel(`Role of ${email}`).selectOption("SUPPORT");
   await expect(page.getByText(`${email} is now Support.`)).toBeVisible();
 });
+
+test("an admin adds a product, then stops selling it", async ({ page }) => {
+  const sku = `E2E-${Date.now()}`;
+  const name = `Teapot ${sku}`;
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("admin@example.com");
+  await page.getByLabel("Password").fill("admin-password");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  await page.getByRole("link", { name: "Admin", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Admin" })
+    .getByRole("link", { name: "Products" })
+    .click();
+  await page.getByRole("button", { name: "New product" }).click();
+  await page.getByLabel("SKU", { exact: true }).fill(sku);
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByLabel("Price (yen)").fill("3200");
+  await page.getByRole("button", { name: "Add" }).click();
+  await expect(page.getByText(`${sku} saved.`)).toBeVisible();
+
+  await page.getByLabel("Search SKU or name").fill(sku);
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByRole("cell", { name })).toBeVisible();
+
+  await page.getByRole("link", { name: "Shop", exact: true }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: name })).toBeVisible();
+
+  await page.goto("/admin/products");
+  await page.getByLabel("Search SKU or name").fill(sku);
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: `Edit ${sku}` }).click();
+  await page.getByLabel("Selling").uncheck();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("row").filter({ hasText: sku })).toContainText("Stopped");
+
+  await page.getByRole("link", { name: "Shop", exact: true }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Coffee mug" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
+});

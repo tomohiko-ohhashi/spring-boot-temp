@@ -10,12 +10,15 @@ export type User = components["schemas"]["UserResponse"];
 export type Note = components["schemas"]["NoteResponse"];
 export type Product = components["schemas"]["ProductResponse"];
 export type Cart = components["schemas"]["CartResponse"];
+export type AdminProduct = components["schemas"]["ProductAdminResponse"];
+export type ProductInput = components["schemas"]["ProductRequest"];
 
 export const queryKeys = {
   me: ["me"] as const,
   notes: ["notes"] as const,
   adminUsers: (page: number) => ["admin", "users", page] as const,
   adminRoles: ["admin", "roles"] as const,
+  adminProducts: (q: string, page: number) => ["admin", "products", q, page] as const,
   products: ["products"] as const,
   cart: ["cart"] as const,
   sessions: ["account", "sessions"] as const,
@@ -164,6 +167,49 @@ export function useSetUserEnabled() {
         }),
       ),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin", "users"] }),
+  });
+}
+
+/** The product master: every product, sold or not. q matches SKU or name. */
+export function useAdminProducts(q: string, page: number) {
+  return useQuery({
+    queryKey: queryKeys.adminProducts(q, page),
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/admin/products", {
+          params: { query: { q: q || undefined, page, size: 20 } },
+        }),
+      ),
+    placeholderData: (previous) => previous,
+  });
+}
+
+/** After a catalog change both the master and the shop's list are stale. */
+function useInvalidateProducts() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["admin", "products"] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.products }),
+    ]);
+}
+
+export function useCreateProduct() {
+  const invalidate = useInvalidateProducts();
+  return useMutation({
+    mutationFn: async (body: ProductInput) =>
+      unwrap(await api.POST("/api/admin/products", { body })),
+    onSuccess: invalidate,
+  });
+}
+
+/** Send the version that was edited; a 409 means someone else saved first or the SKU is used. */
+export function useUpdateProduct() {
+  const invalidate = useInvalidateProducts();
+  return useMutation({
+    mutationFn: async ({ id, ...body }: ProductInput & { id: string; version: number }) =>
+      unwrap(await api.PUT("/api/admin/products/{id}", { params: { path: { id } }, body })),
+    onSettled: invalidate,
   });
 }
 

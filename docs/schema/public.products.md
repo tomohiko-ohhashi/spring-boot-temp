@@ -6,14 +6,16 @@ Sample catalog for the cart (carts themselves live in Valkey)
 
 ## Columns
 
-| Name       | Type                     | Default  | Nullable | Children | Parents | Comment                                    |
-| ---------- | ------------------------ | -------- | -------- | -------- | ------- | ------------------------------------------ |
-| id         | uuid                     | uuidv7() | false    |          |         |                                            |
-| sku        | varchar(64)              |          | false    |          |         |                                            |
-| name       | varchar(200)             |          | false    |          |         |                                            |
-| price      | integer                  |          | false    |          |         | In the smallest currency unit (yen, cents) |
-| active     | boolean                  | true     | false    |          |         |                                            |
-| created_at | timestamp with time zone | now()    | false    |          |         |                                            |
+| Name       | Type                     | Default  | Nullable | Children | Parents | Comment                                                |
+| ---------- | ------------------------ | -------- | -------- | -------- | ------- | ------------------------------------------------------ |
+| id         | uuid                     | uuidv7() | false    |          |         |                                                        |
+| sku        | varchar(64)              |          | false    |          |         |                                                        |
+| name       | varchar(200)             |          | false    |          |         |                                                        |
+| price      | integer                  |          | false    |          |         | In the smallest currency unit (yen, cents)             |
+| active     | boolean                  | true     | false    |          |         | false: no longer for sale (products are never deleted) |
+| created_at | timestamp with time zone | now()    | false    |          |         |                                                        |
+| updated_at | timestamp with time zone | now()    | false    |          |         |                                                        |
+| version    | bigint                   | 0        | false    |          |         | Optimistic locking counter                             |
 
 ## Constraints
 
@@ -26,6 +28,8 @@ Sample catalog for the cart (carts themselves live in Valkey)
 | products_price_check         | CHECK       | CHECK ((price >= 0)) |
 | products_price_not_null      | n           | NOT NULL price       |
 | products_sku_not_null        | n           | NOT NULL sku         |
+| products_updated_at_not_null | n           | NOT NULL updated_at  |
+| products_version_not_null    | n           | NOT NULL version     |
 | products_pkey                | PRIMARY KEY | PRIMARY KEY (id)     |
 | products_sku_key             | UNIQUE      | UNIQUE (sku)         |
 
@@ -49,6 +53,8 @@ erDiagram
   integer price
   boolean active
   timestamp_with_time_zone created_at
+  timestamp_with_time_zone updated_at
+  bigint version
 }
 ```
 

@@ -3,7 +3,7 @@
 <mapper namespace="com.example.app.product.ProductMapper">
 
   <sql id="columns">
-    id, sku, name, price, active, created_at
+    id, sku, name, price, active, created_at, updated_at, version
   </sql>
 
   <select id="findActive" resultType="com.example.app.product.Product">
@@ -19,5 +19,46 @@
     FROM products
     WHERE active AND id IN
     <foreach item="id" collection="ids" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+
+  <sql id="matches">
+    <where>
+      <if test="query != null">
+        sku ILIKE '%' || #{query} || '%' OR name ILIKE '%' || #{query} || '%'
+      </if>
+    </where>
+  </sql>
+
+  <select id="findPage" resultType="com.example.app.product.Product">
+    SELECT <include refid="columns"/>
+    FROM products
+    <include refid="matches"/>
+    ORDER BY created_at DESC, id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="count" resultType="long">
+    SELECT count(*) FROM products <include refid="matches"/>
+  </select>
+
+  <select id="findById" resultType="com.example.app.product.Product">
+    SELECT <include refid="columns"/> FROM products WHERE id = #{id}
+  </select>
+
+  <select id="insert" resultType="com.example.app.product.Product" flushCache="true"
+      useCache="false">
+    INSERT INTO products (sku, name, price, active)
+    VALUES (#{sku}, #{name}, #{price}, #{active})
+    RETURNING <include refid="columns"/>
+  </select>
+
+  <!-- Optimistic locking: no row comes back when the version is stale. -->
+  <select id="update" resultType="com.example.app.product.Product" flushCache="true"
+      useCache="false">
+    UPDATE products
+    SET sku = #{sku}, name = #{name}, price = #{price}, active = #{active},
+        updated_at = #{now}, version = version + 1
+    WHERE id = #{id} AND version = #{version}
+    RETURNING <include refid="columns"/>
   </select>
 </mapper>

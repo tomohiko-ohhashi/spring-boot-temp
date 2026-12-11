@@ -43,6 +43,8 @@ public final class ApiPaths {
   public static final String ADMIN_USER_ROLE = ADMIN_USERS + "/{id}/role";
   public static final String ADMIN_USER_ENABLED = ADMIN_USERS + "/{id}/enabled";
   public static final String ADMIN_ROLES = ADMIN + "/roles";
+  public static final String ADMIN_PRODUCTS = ADMIN + "/products";
+  public static final String ADMIN_PRODUCT = ADMIN_PRODUCTS + "/{id}";
 
   /** Health checks for the load balancer and container platforms. */
   public static final String HEALTH = "/actuator/health";
