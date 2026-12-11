@@ -2,6 +2,7 @@ package com.example.app.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import com.example.app.common.ApiPaths;
 import com.example.app.storage.ObjectStorage;
@@ -11,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Map;
@@ -78,6 +80,8 @@ class AttachmentIntegrationTest {
     assertThat(client.delete(attachment(note, imageId)).status()).isEqualTo(204);
     assertThat(client.get(attachments(note)).json().get("items")).hasSize(1);
     assertThat(client.download(attachment(note, imageId)).status()).isEqualTo(404);
+    String userId = client.get(ApiPaths.AUTH_ME).json().get("id").asString();
+    assertGone(key(userId, note, imageId));
   }
 
   @Test
@@ -170,14 +174,18 @@ class AttachmentIntegrationTest {
     }
   }
 
+  /** Files are deleted by the task queue right after the commit, so allow it a moment. */
   private void assertGone(String key) {
-    assertThatThrownBy(
-            () -> {
-              try (InputStream in = storage.open(key)) {
-                in.transferTo(OutputStream.nullOutputStream());
-              }
-            })
-        .isInstanceOf(NoSuchKeyException.class);
+    await()
+        .atMost(Duration.ofSeconds(15))
+        .untilAsserted(() ->
+            assertThatThrownBy(
+                    () -> {
+                      try (InputStream in = storage.open(key)) {
+                        in.transferTo(OutputStream.nullOutputStream());
+                      }
+                    })
+                .isInstanceOf(NoSuchKeyException.class));
   }
 
   private static String key(String userId, String noteId, String attachmentId) {

@@ -1,5 +1,6 @@
 package com.example.app.attachment;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,6 +29,9 @@ public interface AttachmentMapper {
       @Param("contentType") String contentType,
       @Param("sizeBytes") long sizeBytes,
       @Param("objectKey") String objectKey);
+
+  /** Which of these object keys have a row (any owner: used by the storage sweep only). */
+  List<String> findExistingObjectKeys(@Param("keys") Collection<String> keys);
 
   /** Deletes the row and returns its object key; empty if there was no such attachment. */
   Optional<String> delete(

@@ -43,6 +43,12 @@ spring:
     schema:
       printer:
         enabled: true # GET /api/graphql/schema shows the schema (off in production)
+  batch:
+    job:
+      # The web app never runs batch jobs; the batch profile (application-batch.yaml) does.
+      enabled: false
+    jdbc:
+      initialize-schema: never # created by Flyway (V13)
   servlet:
     multipart:
       # Attachments: one file per request, up to app.attachments.max-size.
@@ -115,6 +121,17 @@ app:
   attachments:
     max-size: ${ATTACHMENT_MAX_SIZE:10MB}
     max-per-note: 10
+  notifications:
+    read-retention: 90d # read notifications are deleted after this (unread ones stay)
+  queue:
+    # Background tasks in PostgreSQL (com.example.app.queue): how often each instance looks for
+    # work, and how failures are retried (10s, 20s, 40s, ... up to 1h, 8 attempts).
+    poll-delay: 1s
+    max-attempts: 8
+    failed-retention: 30d
+  batch:
+    orphan-files:
+      min-age: 1d # files younger than this are never treated as orphans (uploads in progress)
   cart:
     ttl: 7d # an untouched cart is dropped after this
     max-lines: 50

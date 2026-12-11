@@ -2,24 +2,32 @@
 
 ## Tables
 
-| Name                                                                    | Columns | Comment                                                           | Type       |
-| ----------------------------------------------------------------------- | ------- | ----------------------------------------------------------------- | ---------- |
-| [public.roles](public.roles.md)                                         | 2       | Roles a user can have (one per user)                              | BASE TABLE |
-| [public.role_permissions](public.role_permissions.md)                   | 2       | Which role has which permission (com.example.app.user.Permission) | BASE TABLE |
-| [public.users](public.users.md)                                         | 11      | Application users (log in with email + password)                  | BASE TABLE |
-| [public.notes](public.notes.md)                                         | 7       | Sample feature: notes, visible only to their owner                | BASE TABLE |
-| [public.spring_session](public.spring_session.md)                       | 7       | Spring Session JDBC: one row per HTTP session                     | BASE TABLE |
-| [public.spring_session_attributes](public.spring_session_attributes.md) | 3       | Spring Session JDBC: serialized session attributes                | BASE TABLE |
-| [public.login_attempts](public.login_attempts.md)                       | 5       | Failed logins per (email, client IP) for the lockout              | BASE TABLE |
-| [public.products](public.products.md)                                   | 8       | Sample catalog for the cart (carts themselves live in Valkey)     | BASE TABLE |
-| [public.email_tokens](public.email_tokens.md)                           | 6       | One-time links sent by email                                      | BASE TABLE |
-| [public.user_totp](public.user_totp.md)                                 | 5       | Authenticator app (TOTP) of a user                                | BASE TABLE |
-| [public.user_backup_codes](public.user_backup_codes.md)                 | 3       | Backup codes for two-factor authentication                        | BASE TABLE |
-| [public.passkey_users](public.passkey_users.md)                         | 2       | WebAuthn user handle of a user with passkeys                      | BASE TABLE |
-| [public.passkeys](public.passkeys.md)                                   | 14      | Passkeys (WebAuthn credentials) users log in with                 | BASE TABLE |
-| [public.terms_acceptances](public.terms_acceptances.md)                 | 3       | Agreements to the terms of service and privacy policy             | BASE TABLE |
-| [public.notifications](public.notifications.md)                         | 7       | In-app notifications, visible only to their user                  | BASE TABLE |
-| [public.note_attachments](public.note_attachments.md)                   | 8       | Files attached to notes; the content is in object storage         | BASE TABLE |
+| Name                                                                          | Columns | Comment                                                                 | Type       |
+| ----------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------- | ---------- |
+| [public.roles](public.roles.md)                                               | 2       | Roles a user can have (one per user)                                    | BASE TABLE |
+| [public.role_permissions](public.role_permissions.md)                         | 2       | Which role has which permission (com.example.app.user.Permission)       | BASE TABLE |
+| [public.users](public.users.md)                                               | 11      | Application users (log in with email + password)                        | BASE TABLE |
+| [public.notes](public.notes.md)                                               | 7       | Sample feature: notes, visible only to their owner                      | BASE TABLE |
+| [public.spring_session](public.spring_session.md)                             | 7       | Spring Session JDBC: one row per HTTP session                           | BASE TABLE |
+| [public.spring_session_attributes](public.spring_session_attributes.md)       | 3       | Spring Session JDBC: serialized session attributes                      | BASE TABLE |
+| [public.login_attempts](public.login_attempts.md)                             | 5       | Failed logins per (email, client IP) for the lockout                    | BASE TABLE |
+| [public.products](public.products.md)                                         | 8       | Sample catalog for the cart (carts themselves live in Valkey)           | BASE TABLE |
+| [public.email_tokens](public.email_tokens.md)                                 | 6       | One-time links sent by email                                            | BASE TABLE |
+| [public.user_totp](public.user_totp.md)                                       | 5       | Authenticator app (TOTP) of a user                                      | BASE TABLE |
+| [public.user_backup_codes](public.user_backup_codes.md)                       | 3       | Backup codes for two-factor authentication                              | BASE TABLE |
+| [public.passkey_users](public.passkey_users.md)                               | 2       | WebAuthn user handle of a user with passkeys                            | BASE TABLE |
+| [public.passkeys](public.passkeys.md)                                         | 14      | Passkeys (WebAuthn credentials) users log in with                       | BASE TABLE |
+| [public.terms_acceptances](public.terms_acceptances.md)                       | 3       | Agreements to the terms of service and privacy policy                   | BASE TABLE |
+| [public.notifications](public.notifications.md)                               | 7       | In-app notifications, visible only to their user                        | BASE TABLE |
+| [public.note_attachments](public.note_attachments.md)                         | 8       | Files attached to notes; the content is in object storage               | BASE TABLE |
+| [public.shedlock](public.shedlock.md)                                         | 4       | Locks of scheduled jobs (ShedLock), one row per job                     | BASE TABLE |
+| [public.task_queue](public.task_queue.md)                                     | 8       | Background tasks; a row is deleted once its task succeeds               | BASE TABLE |
+| [public.batch_job_instance](public.batch_job_instance.md)                     | 4       | Spring Batch: one row per job and set of identifying parameters         | BASE TABLE |
+| [public.batch_job_execution](public.batch_job_execution.md)                   | 10      | Spring Batch: each run of a job instance, with its status and exit code | BASE TABLE |
+| [public.batch_job_execution_params](public.batch_job_execution_params.md)     | 5       | Spring Batch: the parameters of each run                                | BASE TABLE |
+| [public.batch_step_execution](public.batch_step_execution.md)                 | 19      | Spring Batch: each step of a run, with read/write/skip counts           | BASE TABLE |
+| [public.batch_step_execution_context](public.batch_step_execution_context.md) | 3       | Spring Batch: state a step saves to restart where it stopped            | BASE TABLE |
+| [public.batch_job_execution_context](public.batch_job_execution_context.md)   | 3       | Spring Batch: state a run saves to restart where it stopped             | BASE TABLE |
 
 ## Relations
 
@@ -39,6 +47,11 @@ erDiagram
 "public.notifications" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 "public.note_attachments" }o--|| "public.users" : "FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE"
 "public.note_attachments" }o--|| "public.notes" : "FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE"
+"public.batch_job_execution" }o--|| "public.batch_job_instance" : "FOREIGN KEY (job_instance_id) REFERENCES batch_job_instance(job_instance_id)"
+"public.batch_job_execution_params" }o--|| "public.batch_job_execution" : "FOREIGN KEY (job_execution_id) REFERENCES batch_job_execution(job_execution_id)"
+"public.batch_step_execution" }o--|| "public.batch_job_execution" : "FOREIGN KEY (job_execution_id) REFERENCES batch_job_execution(job_execution_id)"
+"public.batch_step_execution_context" |o--|| "public.batch_step_execution" : "FOREIGN KEY (step_execution_id) REFERENCES batch_step_execution(step_execution_id)"
+"public.batch_job_execution_context" |o--|| "public.batch_job_execution" : "FOREIGN KEY (job_execution_id) REFERENCES batch_job_execution(job_execution_id)"
 
 "public.roles" {
   varchar_16_ name
@@ -164,6 +177,78 @@ erDiagram
   bigint size_bytes
   varchar_500_ object_key
   timestamp_with_time_zone created_at
+}
+"public.shedlock" {
+  varchar_64_ name
+  timestamp_with_time_zone lock_until
+  timestamp_with_time_zone locked_at
+  varchar_255_ locked_by
+}
+"public.task_queue" {
+  uuid id
+  varchar_100_ type
+  jsonb payload
+  timestamp_with_time_zone run_at
+  integer attempts
+  text last_error
+  timestamp_with_time_zone failed_at
+  timestamp_with_time_zone created_at
+}
+"public.batch_job_instance" {
+  bigint job_instance_id
+  bigint version
+  varchar_100_ job_name
+  varchar_32_ job_key
+}
+"public.batch_job_execution" {
+  bigint job_execution_id
+  bigint version
+  bigint job_instance_id FK
+  timestamp_without_time_zone create_time
+  timestamp_without_time_zone start_time
+  timestamp_without_time_zone end_time
+  varchar_10_ status
+  varchar_2500_ exit_code
+  varchar_2500_ exit_message
+  timestamp_without_time_zone last_updated
+}
+"public.batch_job_execution_params" {
+  bigint job_execution_id FK
+  varchar_100_ parameter_name
+  varchar_100_ parameter_type
+  varchar_2500_ parameter_value
+  character_1_ identifying
+}
+"public.batch_step_execution" {
+  bigint step_execution_id
+  bigint version
+  varchar_100_ step_name
+  bigint job_execution_id FK
+  timestamp_without_time_zone create_time
+  timestamp_without_time_zone start_time
+  timestamp_without_time_zone end_time
+  varchar_10_ status
+  bigint commit_count
+  bigint read_count
+  bigint filter_count
+  bigint write_count
+  bigint read_skip_count
+  bigint write_skip_count
+  bigint process_skip_count
+  bigint rollback_count
+  varchar_2500_ exit_code
+  varchar_2500_ exit_message
+  timestamp_without_time_zone last_updated
+}
+"public.batch_step_execution_context" {
+  bigint step_execution_id FK
+  varchar_2500_ short_context
+  text serialized_context
+}
+"public.batch_job_execution_context" {
+  bigint job_execution_id FK
+  varchar_2500_ short_context
+  text serialized_context
 }
 ```
 

@@ -1,7 +1,9 @@
 package com.example.app.storage;
 
 import java.io.InputStream;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +59,37 @@ public class ObjectStorage {
     s3.deleteObject(request -> request.bucket(properties.bucket()).key(key));
   }
 
+  /**
+   * Every object under {@code prefix}, page by page as it is iterated (S3 lists 1,000 keys per
+   * request), so a large bucket is never held in memory.
+   */
+  public Iterable<StoredObject> list(String prefix) {
+    ListObjectsV2Iterable pages =
+        s3.listObjectsV2Paginator(request -> request.bucket(properties.bucket()).prefix(prefix));
+    return () ->
+        pages.contents().stream()
+            .map(object -> new StoredObject(object.key(), object.lastModified()))
+            .iterator();
+  }
+
+  /** A key and when it was written. */
+  public record StoredObject(String key, Instant lastModified) {}
+
+  /** Deletes these objects (any number; sent in batches of 1,000). */
+  public void deleteAll(Collection<String> keys) {
+    List<ObjectIdentifier> batch = new ArrayList<>();
+    for (String key : keys) {
+      batch.add(ObjectIdentifier.builder().key(key).build());
+      if (batch.size() == DELETE_BATCH) {
+        deleteBatch(batch);
+        batch.clear();
+      }
+    }
+    if (!batch.isEmpty()) {
+      deleteBatch(batch);
+    }
+  }
+
   /** Deletes every object whose key starts with {@code prefix} (a user's or a note's folder). */
   public void deletePrefix(String prefix) {
     ListObjectsV2Iterable pages =
@@ -65,16 +98,16 @@ public class ObjectStorage {
     for (S3Object object : pages.contents()) {
       batch.add(ObjectIdentifier.builder().key(object.key()).build());
       if (batch.size() == DELETE_BATCH) {
-        deleteAll(batch);
+        deleteBatch(batch);
         batch.clear();
       }
     }
     if (!batch.isEmpty()) {
-      deleteAll(batch);
+      deleteBatch(batch);
     }
   }
 
-  private void deleteAll(List<ObjectIdentifier> keys) {
+  private void deleteBatch(List<ObjectIdentifier> keys) {
     s3.deleteObjects(request ->
         request
             .bucket(properties.bucket())

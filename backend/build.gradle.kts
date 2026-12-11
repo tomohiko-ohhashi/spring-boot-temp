@@ -37,6 +37,11 @@ dependencies {
     implementation("software.amazon.awssdk:s3") {
         exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
     }
+    // Scheduled jobs run on one instance at a time (ShedLock); longer jobs run as Spring Batch
+    // in their own ECS task (see the batch package).
+    implementation("net.javacrumbs.shedlock:shedlock-spring:7.12.0")
+    implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.12.0")
+    implementation("org.springframework.boot:spring-boot-starter-batch-jdbc")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
     runtimeOnly("org.postgresql:postgresql")
@@ -52,6 +57,8 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.springframework.batch:spring-batch-test")
+    testImplementation("org.awaitility:awaitility")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

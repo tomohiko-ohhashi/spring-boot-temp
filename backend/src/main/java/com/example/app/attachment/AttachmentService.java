@@ -8,24 +8,30 @@ import com.example.app.common.NotFoundException;
 import com.example.app.note.NoteDeletedEvent;
 import com.example.app.note.NoteService;
 import com.example.app.storage.ObjectStorage;
+import com.example.app.storage.StorageCleanup;
 import com.example.app.user.UserDeletedEvent;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.Collection;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Attachments of a user's own notes. The file goes to object storage first and the row is written
  * after it, so a row always has its file; if the row cannot be written, the file is removed again.
+ * Files of deleted rows are removed through the task queue ({@link StorageCleanup}), which keeps
+ * trying until storage answers. Anything still left over (a crash between the upload and the row)
+ * is swept up by the orphanFiles batch job.
  */
 @Service
 public class AttachmentService {
@@ -35,6 +41,7 @@ public class AttachmentService {
   private final AttachmentMapper attachments;
   private final NoteService notes;
   private final ObjectStorage storage;
+  private final StorageCleanup cleanup;
   private final AttachmentProperties properties;
   private final TransactionTemplate transaction;
 
@@ -42,11 +49,13 @@ public class AttachmentService {
       AttachmentMapper attachments,
       NoteService notes,
       ObjectStorage storage,
+      StorageCleanup cleanup,
       AttachmentProperties properties,
       TransactionTemplate transaction) {
     this.attachments = attachments;
     this.notes = notes;
     this.storage = storage;
+    this.cleanup = cleanup;
     this.properties = properties;
     this.transaction = transaction;
   }
@@ -117,18 +126,27 @@ public class AttachmentService {
   @Transactional
   public void delete(UUID ownerId, UUID noteId, UUID id) {
     String key = attachments.delete(id, noteId, ownerId).orElseThrow(AttachmentService::notFound);
-    deleteQuietly(key);
+    cleanup.deleteLater(key);
   }
 
-  /** The note's rows are gone with the cascade; now remove its files. */
-  @TransactionalEventListener
+  /**
+   * The note's rows are gone with the cascade; queue the removal of its files in the same
+   * transaction, so it happens exactly when the delete commits.
+   */
+  @EventListener
   void onNoteDeleted(NoteDeletedEvent event) {
-    deletePrefixQuietly(noteFolder(event.ownerId(), event.noteId()));
+    cleanup.deletePrefixLater(noteFolder(event.ownerId(), event.noteId()));
   }
 
-  @TransactionalEventListener
+  @EventListener
   void onUserDeleted(UserDeletedEvent event) {
-    deletePrefixQuietly(userFolder(event.userId()));
+    cleanup.deletePrefixLater(userFolder(event.userId()));
+  }
+
+  /** Which of these object keys belong to an attachment (the orphanFiles batch job asks). */
+  @Transactional(readOnly = true)
+  public Set<String> knownObjectKeys(Collection<String> keys) {
+    return keys.isEmpty() ? Set.of() : Set.copyOf(attachments.findExistingObjectKeys(keys));
   }
 
   private void checkRoom(UUID noteId) {
@@ -179,14 +197,6 @@ public class AttachmentService {
       storage.delete(key);
     } catch (RuntimeException e) {
       log.warn("Could not delete object {}; it is left behind", key, e);
-    }
-  }
-
-  private void deletePrefixQuietly(String prefix) {
-    try {
-      storage.deletePrefix(prefix);
-    } catch (RuntimeException e) {
-      log.warn("Could not delete objects under {}; they are left behind", prefix, e);
     }
   }
 

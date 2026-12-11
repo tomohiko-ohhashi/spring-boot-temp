@@ -21,13 +21,14 @@ Terraform for AWS. Clone it and start building features on day one.
 | Email | Spring Mail over SMTP (Amazon SES on AWS, Mailpit locally) | Mailpit 1.35 |
 | API docs | springdoc-openapi (OpenAPI 3.1, Swagger UI) | 3.2.1 |
 | File storage | Any S3-compatible store through AWS SDK for Java v2 (Amazon S3 on AWS, SeaweedFS locally) | 2.60 / SeaweedFS 4.57 |
+| Background work | ShedLock (scheduled jobs), a task queue in PostgreSQL, Spring Batch | 7.12 / – / 6.1 |
 | GraphQL (study sample only) | Spring for GraphQL / graphql-java | 2.1.0 / 26.1 |
 | Frontend | Next.js (App Router, Cache Components, React Compiler) / React | 16.5.1 / 19.3 |
 | UI | shadcn/ui (Base UI) + Tailwind CSS | 4.3 |
 | Data fetching | TanStack Query + openapi-fetch (types generated from the backend) | |
 | Node.js | LTS | 26 |
 | Tests | JUnit 5 + Testcontainers, Vitest + Testing Library, Playwright | |
-| Infrastructure | Terraform + AWS (VPC, ALB, ECS Fargate, RDS, ElastiCache Serverless, ECR, WAF, AWS Backup) | 1.17 / AWS provider 6.75 |
+| Infrastructure | Terraform + AWS (VPC, ALB, ECS Fargate, RDS, ElastiCache Serverless, S3, ECR, WAF, AWS Backup, EventBridge Scheduler) | 1.17 / AWS provider 6.75 |
 | CI | GitHub Actions, CodeQL, Dependabot | |
 
 ```mermaid
@@ -239,7 +240,8 @@ tab gets focus); `/notifications` lists them newest first and opens each one's l
 - `link` is a path inside the app only (`/shop`, never `https://...` or `//...`), so a notice
   cannot send users to another site.
 - Every query is scoped by the user; someone else's notification is a 404.
-- Old notifications are kept for now; delete read ones after a while once scheduled jobs exist.
+- Read notifications are deleted after `app.notifications.read-retention` (90 days) by a daily
+  job; unread ones stay.
 
 ### File uploads (note attachments)
 
@@ -253,7 +255,7 @@ thumbnails; other files download.
 | Download | `GET /api/notes/{noteId}/attachments/{id}` streams it back after the owner check. Images open in the browser, everything else downloads (`Content-Disposition`); `nosniff` and the API's CSP stop a file from running as a page |
 | Types | Only `png jpg jpeg gif webp pdf txt csv md`, by extension, and the first bytes must match (a page renamed to `cat.png` is refused). The content type sent back comes from this list, never from the browser. No SVG or HTML: they can carry scripts |
 | Limits | 10 MB per file (`ATTACHMENT_MAX_SIZE`) and 10 files per note (`app.attachments.max-per-note`); the page checks both before sending, and the API answers 413 / 409 |
-| Cleanup | Deleting a note or an account deletes its files too (`NoteDeletedEvent`, `UserDeletedEvent`, after the commit) |
+| Cleanup | Deleting an attachment, a note or an account deletes the files too, through the task queue (retried until storage answers). The nightly `orphanFiles` batch job sweeps up anything left over |
 | Backups | On AWS the bucket keeps old versions for `storage_noncurrent_days` (30), so a deleted or overwritten file can be brought back; with `backup_copy_region` every file is also replicated to a bucket there |
 
 For files much larger than 10 MB (video), let the browser upload straight to S3 with a presigned
@@ -261,6 +263,64 @@ URL instead: the backend then only signs the URL and records the result. That ne
 bucket and the bucket's host in the page's `connect-src`. Not needed? Delete the `attachment` and
 `storage` packages, `V11__create_note_attachments.sql`, `note-attachments.tsx`, the `storage`
 service and `storage.tf`.
+
+### Background work: scheduled jobs, a task queue and batch jobs
+
+Three tools, from small to large:
+
+| Tool | Use it for | Example in the template |
+|---|---|---|
+| `@Scheduled` + `@SchedulerLock` (ShedLock) | Short, periodic housekeeping in the web app | Deleting expired email links and old login failures (hourly), read notifications after 90 days and failed tasks after 30 days (daily) |
+| `TaskQueue.add(type, payload)` + a `TaskHandler` | Follow-up work of a change: must happen, may fail, can wait seconds | Deleting a note's or an account's files from storage |
+| Spring Batch job | Long or heavy work over many rows or files, in its own process | `orphanFiles`: every night, deletes stored files that no attachment points to |
+
+**Scheduled jobs.** Every backend instance runs the scheduler; ShedLock (`scheduling/SchedulingConfig`,
+table `shedlock`) lets one of them run each job at a time. Name the lock after the job:
+
+```java
+@Scheduled(cron = "0 37 3 * * *")
+@SchedulerLock(name = "notification-cleanup")
+public void deleteOldReadNotifications() { ... }
+```
+
+Cron times are in the server's time zone (UTC on AWS).
+
+**Task queue** (`queue/`, table `task_queue`). Add a task inside the transaction of the change that
+needs it, so the two commit or roll back together (an "outbox"):
+
+```java
+@Transactional
+public void delete(...) {
+  String key = attachments.delete(...);   // the row
+  storageCleanup.deleteLater(key);        // a task: storage.delete-object {key}
+}
+```
+
+Workers on every instance poll every second and take tasks with `FOR UPDATE SKIP LOCKED`, so each
+task runs once and a busy task never blocks the others. A task runs in one transaction with the
+removal of its row: when it fails, its database changes roll back and it is tried again after 10 s,
+20 s, 40 s, ... up to an hour; after 8 attempts it stays in the table with `failed_at` and
+`last_error` (look with `SELECT * FROM task_queue WHERE failed_at IS NOT NULL`, retry with
+`UPDATE task_queue SET failed_at = NULL, attempts = 0, run_at = now() WHERE id = ...`). A task can
+run twice (a crash after the work, before the commit), so handlers must be safe to repeat. A new
+kind of task is a `@Component` implementing `TaskHandler<YourPayloadRecord>`.
+
+PostgreSQL is enough for thousands of tasks a minute and needs nothing new to run. Reach for SQS
+or another broker when other systems publish the work too, or the volume is far beyond that.
+
+**Batch jobs** (`batch/`, tables `BATCH_*`). The same image with the `batch` profile runs one job
+and exits with 0 (done) or 1 (failed); Spring Batch records every run, its counts and where it
+stopped. On AWS, EventBridge Scheduler starts each job as its own ECS task
+(`infra/terraform/app/batch.tf`, `orphan_files_schedule`, default 04:30 in `batch_timezone`);
+the Deploy workflow keeps those tasks on the deployed image. Locally:
+
+```bash
+cd backend && ./gradlew bootRun --args='--spring.profiles.active=batch --spring.batch.job.name=orphanFiles'
+```
+
+To run one on AWS now (Console: ECS → the cluster → Tasks → Run new task, family
+`<prefix>-batch-orphan-files`, the private subnets and the tasks' security group) or with
+`aws ecs run-task`. To add a job: a `Job` bean in `batch/`, and a line in `local.batch_jobs`.
 
 ### Frontend patterns
 
@@ -325,6 +385,7 @@ backend/                 Spring Boot (Gradle Kotlin DSL)
   src/main/java/.../product, .../cart   products in PostgreSQL, carts in Valkey with a TTL
   src/main/java/.../user   users + admin API
   src/main/java/.../attachment, .../storage   note files and the S3 client
+  src/main/java/.../scheduling, .../queue, .../batch   ShedLock, the task queue, Spring Batch jobs
   src/main/java/.../graphql   GraphQL study sample (schema in resources/graphql)
   src/main/resources/db/migration   Flyway SQL (schema)
   src/main/resources/db/seed        demo users and products (local only)
@@ -360,6 +421,9 @@ compose.yaml             local stack
   which Google Cloud Storage (interoperability mode), Cloudflare R2, Backblaze B2, MinIO-style
   servers and SeaweedFS all speak; set `STORAGE_ENDPOINT` and keys and nothing else changes.
   SeaweedFS (Apache 2.0) plays S3 locally and in the tests, since MinIO stopped publishing images.
+- **Task queue in PostgreSQL**: follow-up work is saved in the same transaction as the change,
+  which a separate broker cannot do without a second system to keep in step. `SKIP LOCKED` makes
+  the table a proper queue; there is nothing new to run, back up or secure.
 - **JSpecify null safety**: every package is `@NullMarked`, like Spring Framework 7 itself, so
   IntelliJ IDEA flags a possible `null` wherever one is not declared `@Nullable`.
 - **Static rendering + client data fetching**: pages prerender into a static shell (fast, cheap);
@@ -702,7 +766,7 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
   読んだかどうかは人ごとです
 - `link` はアプリの中のパス（`/shop` など）だけ。`https://...` や `//...` は断るので、外のサイトへは飛ばせません
 - どの問い合わせも本人のものに絞るので、ほかの人のお知らせは 404 です
-- 古いお知らせは今は消しません。定期ジョブを入れたら、読んだものを一定期間で消します
+- 読んだお知らせは `app.notifications.read-retention`（90日）たつと毎日のジョブが消します。読んでいないものは残します
 
 ### ロールと権限
 
@@ -743,7 +807,7 @@ Admin のメニューは権限で見られる画面だけ出します（`fronten
 | 落とす | `GET /api/notes/{noteId}/attachments/{id}`。持ち主か確かめてから流します。画像はブラウザで開き、ほかはダウンロード（`Content-Disposition`）。`nosniff` と API の CSP で、ファイルがページとして動くのを止めます |
 | 種類 | `png jpg jpeg gif webp pdf txt csv md` だけ。拡張子に加えて先頭のバイトも見ます（`cat.png` に名前を変えた HTML は断る）。返す種類はこの表から決め、ブラウザが言ってきたものは使いません。SVG・HTML は中にスクリプトを入れられるので入れていません |
 | 上限 | 1つ 10MB（`ATTACHMENT_MAX_SIZE`）、メモ1つに10個（`app.attachments.max-per-note`）。画面でも送る前に確かめ、API は 413・409 を返します |
-| 後片づけ | メモやアカウントを消すと、ファイルも消えます（コミットのあとに `NoteDeletedEvent`・`UserDeletedEvent`） |
+| 後片づけ | 添付・メモ・アカウントを消すと、ファイルもタスクキューで消します（ストレージが答えるまでやり直す）。取り残しは毎晩のバッチ `orphanFiles` が掃除します |
 | バックアップ | AWS ではバケットが古い版を `storage_noncurrent_days`（30）日残すので、消したり上書きしたりしたファイルも戻せます。`backup_copy_region` を入れると、別リージョンのバケットにも写します |
 
 10MB よりずっと大きいファイル（動画など）は、ブラウザから S3 へ直接上げる（署名つき URL）ほうが向いています。バックエンドは URL に署名して結果を記録するだけになります。そのときはバケットの CORS と、ページの `connect-src` にバケットのホストが要ります。要らなければ、`attachment`・`storage` パッケージ、`V11__create_note_attachments.sql`、`note-attachments.tsx`、`storage` サービス、`storage.tf` を消してください。
@@ -752,6 +816,26 @@ Admin のメニューは権限で見られる画面だけ出します（`fronten
 
 ```bash
 docker compose up -d
+```
+
+### 定期ジョブ・タスクキュー・バッチ
+
+小さいものから3つあります。
+
+| 道具 | 向いていること | テンプレートの例 |
+|---|---|---|
+| `@Scheduled` ＋ `@SchedulerLock`（ShedLock） | Web アプリの中の、短い定期の片づけ | 期限切れのメールのリンク・古いログイン失敗（毎時）、読んでから90日たったお知らせ・30日たった失敗タスク（毎日）を消す |
+| `TaskQueue.add(種類, 中身)` ＋ `TaskHandler` | 変更のあとに必ずやりたいこと（失敗しうる・数秒待てる） | メモやアカウントを消したときの、ストレージのファイル削除 |
+| Spring Batch のジョブ | 多くの行やファイルをなめる、長い・重い処理（別のプロセス） | `orphanFiles`：毎晩、どの添付も指していないファイルを消す |
+
+**定期ジョブ**：スケジューラーはどのインスタンスでも動き、ShedLock（`scheduling/SchedulingConfig`・表 `shedlock`）が1つのジョブを同時に1台だけに走らせます。`@SchedulerLock(name = "ジョブ名")` をつけるだけです。cron の時刻はサーバーのタイムゾーン（AWS では UTC）です。
+
+**タスクキュー**（`queue/`・表 `task_queue`）：変更と同じトランザクションの中でタスクを足します（アウトボックス）。変更がロールバックすればタスクも消えます。各インスタンスのワーカーが1秒ごとに `FOR UPDATE SKIP LOCKED` で取るので、タスクは1回だけ動き、重いタスクがほかを待たせません。失敗すると DB の変更は戻り、10秒・20秒・40秒…（最大1時間）あとにやり直し、8回だめなら `failed_at` と `last_error` をつけて残します（見る：`SELECT * FROM task_queue WHERE failed_at IS NOT NULL`）。2回動くことがある（作業のあと、コミットの前に落ちた）ので、ハンドラーは何度やっても同じ結果になるように書きます。新しい種類は `TaskHandler<中身のレコード>` を実装した `@Component` です。1分に数千件くらいまでは PostgreSQL で足ります。ほかのシステムも仕事を入れる、量がずっと多い、となったら SQS などを考えます。
+
+**バッチ**（`batch/`・表 `BATCH_*`）：同じイメージを `batch` プロファイルで動かすと、ジョブを1つ走らせて、成功なら 0、失敗なら 1 で終わります。Spring Batch が毎回の結果・件数・どこまで進んだかを残します。AWS では EventBridge Scheduler が、ジョブごとの ECS タスクを起こします（`infra/terraform/app/batch.tf`。`orphan_files_schedule`、既定は `batch_timezone` の 4:30）。Deploy のワークフローがそのタスクも新しいイメージに合わせます。手元で動かすとき：
+
+```bash
+cd backend && ./gradlew bootRun --args='--spring.profiles.active=batch --spring.batch.job.name=orphanFiles'
 ```
 
 ### フロントの形のサンプル

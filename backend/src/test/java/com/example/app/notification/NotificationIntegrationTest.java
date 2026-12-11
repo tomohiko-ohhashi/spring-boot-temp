@@ -8,7 +8,9 @@ import com.example.app.support.IntegrationTest;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 
 @IntegrationTest
@@ -18,6 +20,9 @@ class NotificationIntegrationTest {
 
   @Value("${local.server.port}")
   int port;
+
+  @Autowired NotificationService notifications;
+  @Autowired JdbcTemplate jdbc;
 
   @Test
   void aNewUserIsWelcomed() {
@@ -39,6 +44,31 @@ class NotificationIntegrationTest {
     assertThat(newest.get("title").asString()).isEqualTo("Your password was changed");
     assertThat(newest.get("link").asString()).isEqualTo("/account");
     assertThat(unread(client)).isEqualTo(2);
+  }
+
+  /** The daily cleanup drops read notifications past the retention; ShedLock records the run. */
+  @Test
+  void oldReadNotificationsAreDeleted() {
+    ApiClient client = register();
+    client.put(
+        ApiPaths.ACCOUNT_PASSWORD,
+        Map.of("currentPassword", PASSWORD, "newPassword", "a-brand-new-password"));
+    JsonNode items = client.get(ApiPaths.NOTIFICATIONS).json().get("items");
+    String oldRead = items.get(1).get("id").asString(); // the welcome
+    client.post(read(oldRead), Map.of());
+    jdbc.update(
+        "UPDATE notifications SET read_at = now() - interval '91 days' WHERE id = ?::uuid",
+        oldRead);
+
+    notifications.deleteOldReadNotifications();
+
+    JsonNode left = client.get(ApiPaths.NOTIFICATIONS).json().get("items");
+    assertThat(left).hasSize(1); // the unread password notice stays
+    assertThat(left.get(0).get("title").asString()).isEqualTo("Your password was changed");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM shedlock WHERE name = 'notification-cleanup'", Long.class))
+        .isEqualTo(1);
   }
 
   @Test

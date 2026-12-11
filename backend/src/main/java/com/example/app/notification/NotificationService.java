@@ -6,9 +6,15 @@ import com.example.app.common.CursorQuery;
 import com.example.app.common.NotFoundException;
 import com.example.app.notification.NotificationDtos.NotificationResponse;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,12 +25,19 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class NotificationService {
 
+  private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
+
   private final NotificationMapper notifications;
   private final Clock clock;
+  private final Duration readRetention;
 
-  NotificationService(NotificationMapper notifications, Clock clock) {
+  NotificationService(
+      NotificationMapper notifications,
+      Clock clock,
+      @Value("${app.notifications.read-retention}") Duration readRetention) {
     this.notifications = notifications;
     this.clock = clock;
+    this.readRetention = readRetention;
   }
 
   /**
@@ -71,5 +84,16 @@ public class NotificationService {
   @Transactional
   void markAllRead(UUID userId) {
     notifications.markAllRead(userId, clock.instant());
+  }
+
+  /** Read notifications are dropped after a while (unread ones stay). Once a day, one instance. */
+  @Scheduled(cron = "0 37 3 * * *")
+  @SchedulerLock(name = "notification-cleanup")
+  @Transactional
+  public void deleteOldReadNotifications() {
+    int deleted = notifications.deleteReadBefore(clock.instant().minus(readRetention));
+    if (deleted > 0) {
+      log.info("Deleted {} notifications read more than {} ago", deleted, readRetention);
+    }
   }
 }

@@ -35,4 +35,8 @@
   <update id="markAllRead">
     UPDATE notifications SET read_at = #{now} WHERE user_id = #{userId} AND read_at IS NULL
   </update>
+
+  <delete id="deleteReadBefore">
+    DELETE FROM notifications WHERE read_at &lt; #{cutoff}
+  </delete>
 </mapper>

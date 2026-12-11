@@ -39,4 +39,7 @@ interface NotificationMapper {
   int markRead(@Param("id") UUID id, @Param("userId") UUID userId, @Param("now") Instant now);
 
   void markAllRead(@Param("userId") UUID userId, @Param("now") Instant now);
+
+  /** Every user's notifications read before {@code cutoff}; returns how many. */
+  int deleteReadBefore(@Param("cutoff") Instant cutoff);
 }

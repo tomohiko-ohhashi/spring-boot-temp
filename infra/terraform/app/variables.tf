@@ -221,3 +221,15 @@ variable "mail_domain" {
   type        = string
   default     = null
 }
+
+variable "orphan_files_schedule" {
+  description = "When the orphanFiles batch job runs (EventBridge Scheduler expression, in batch_timezone)"
+  type        = string
+  default     = "cron(30 4 * * ? *)" # every day at 04:30
+}
+
+variable "batch_timezone" {
+  description = "Time zone of the batch schedules"
+  type        = string
+  default     = "Asia/Tokyo"
+}

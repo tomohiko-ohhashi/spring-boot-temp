@@ -37,6 +37,12 @@
     RETURNING <include refid="columns"/>
   </select>
 
+  <select id="findExistingObjectKeys" resultType="string">
+    SELECT object_key FROM note_attachments
+    WHERE object_key IN
+    <foreach collection="keys" item="key" open="(" separator="," close=")">#{key}</foreach>
+  </select>
+
   <select id="delete" resultType="string" flushCache="true" useCache="false">
     DELETE FROM note_attachments
     WHERE id = #{id} AND note_id = #{noteId} AND owner_id = #{ownerId}

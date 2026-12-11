@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.UUID;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.jspecify.annotations.Nullable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -80,6 +81,7 @@ class EmailTokens {
 
   /** Expired tokens are never used again; drop them once an hour. */
   @Scheduled(cron = "0 23 * * * *")
+  @SchedulerLock(name = "email-token-cleanup")
   void deleteExpired() {
     tokens.deleteExpired(clock.instant());
   }
