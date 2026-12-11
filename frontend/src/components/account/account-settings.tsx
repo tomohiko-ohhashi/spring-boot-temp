@@ -26,6 +26,7 @@ import {
   useRequestEmailChange,
   useUpdateProfile,
 } from "@/lib/queries";
+import { offerToSavePassword } from "@/lib/save-password";
 import { DevicesCard } from "./devices-card";
 
 /** The account page: one card per thing the user can change about themselves. */
@@ -34,7 +35,7 @@ export function AccountSettings({ user }: { user: User }) {
     <div className="flex max-w-xl flex-col gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">Account</h1>
       <ProfileCard user={user} />
-      <PasswordCard />
+      <PasswordCard user={user} />
       <DevicesCard />
       <EmailCard user={user} />
       <DeleteCard />
@@ -79,7 +80,7 @@ function ProfileCard({ user }: { user: User }) {
   );
 }
 
-function PasswordCard() {
+function PasswordCard({ user }: { user: User }) {
   const change = useChangePassword();
   const [error, setError] = useState<Error>();
 
@@ -88,11 +89,13 @@ function PasswordCard() {
     setError(undefined);
     const form = event.currentTarget;
     const data = new FormData(form);
+    const newPassword = String(data.get("newPassword"));
     try {
       await change.mutateAsync({
         currentPassword: String(data.get("currentPassword")),
-        newPassword: String(data.get("newPassword")),
+        newPassword,
       });
+      offerToSavePassword(user.email, newPassword, user.displayName);
       form.reset();
       toast.success("Password changed. Other devices were logged out.");
     } catch (e) {
@@ -103,6 +106,15 @@ function PasswordCard() {
   return (
     <Section title="Password" description="Every other device is logged out when you change it.">
       <form onSubmit={onSubmit} noValidate aria-label="Password">
+        {/* Tells password managers whose password this is, so they update the saved one. */}
+        <input
+          type="email"
+          name="username"
+          autoComplete="username"
+          value={user.email}
+          readOnly
+          hidden
+        />
         <FieldGroup>
           <GeneralError error={error} />
           <TextField
