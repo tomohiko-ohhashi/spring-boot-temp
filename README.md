@@ -418,8 +418,8 @@ audit.event(AuditAction.USER_ROLE_CHANGED)
 
 The actor is the logged-in user unless `.actor(...)` says otherwise; the IP and browser come from
 the current request. Details are read by people, so never put passwords, codes, tokens or message
-bodies in them. A new kind of event is a constant in `AuditAction` (and a label in
-`frontend/src/lib/audit.ts`).
+bodies in them. A new kind of event is a constant in `AuditAction`; after `npm run gen:api` the
+screen lists it and names it from the constant (`USER_ROLE_CHANGED` → "User role changed").
 
 Rows are only ever added: a trigger refuses `UPDATE`, and there are no foreign keys, so the record
 outlives the user it mentions. A daily job deletes events older than `app.audit.retention`
@@ -1090,8 +1090,8 @@ audit.event(AuditAction.USER_ROLE_CHANGED)
 ```
 
 だれがやったかはログイン中のユーザー（`.actor(...)` で変えられます）、IP とブラウザはそのリクエストから取ります。
-中身は人が読むので、パスワード・コード・トークン・本文は入れません。新しい種類は `AuditAction` に定数を足し、
-`frontend/src/lib/audit.ts` に表示名を足します。
+中身は人が読むので、パスワード・コード・トークン・本文は入れません。新しい種類は `AuditAction` に定数を足すだけです
+（`npm run gen:api` のあと、画面の一覧に出て、名前は定数から作られます。`USER_ROLE_CHANGED` → 「User role changed」）。
 
 行は足すだけです。`UPDATE` はトリガーが断り、外部キーもないので、ユーザーが消えても記録は残ります。
 `app.audit.retention`（400日。自分のところの決まりを確かめてください）より古いものは毎日のジョブで消します。
