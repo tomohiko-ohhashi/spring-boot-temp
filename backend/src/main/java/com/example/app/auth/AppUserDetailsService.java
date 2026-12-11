@@ -1,6 +1,7 @@
 package com.example.app.auth;
 
 import com.example.app.user.UserMapper;
+import org.jspecify.annotations.NonNull;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -18,7 +19,7 @@ class AppUserDetailsService implements UserDetailsService {
 
   @Override
   @Transactional(readOnly = true)
-  public UserDetails loadUserByUsername(String email) {
+  public UserDetails loadUserByUsername(@NonNull String email) {
     return users
         .findByEmail(email)
         .map(AppUserPrincipal::of)

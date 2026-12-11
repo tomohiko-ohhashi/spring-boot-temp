@@ -3,6 +3,8 @@ package com.example.app.common;
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
+
+import org.jspecify.annotations.NonNull;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -33,10 +35,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   @Override
   protected ResponseEntity<Object> handleMethodArgumentNotValid(
-      MethodArgumentNotValidException ex,
-      HttpHeaders headers,
-      HttpStatusCode status,
-      WebRequest request) {
+    MethodArgumentNotValidException ex,
+    @NonNull HttpHeaders headers,
+    @NonNull HttpStatusCode status,
+    @NonNull WebRequest request) {
     ProblemDetail body =
         problem(HttpStatus.BAD_REQUEST, "validation-failed", "Request validation failed.");
     Map<String, String> errors = new LinkedHashMap<>();
