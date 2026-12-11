@@ -109,7 +109,8 @@ export const zVerifyEmailRequest = z.object({
 export const zRegisterRequest = z.object({
     email: z.email().min(1).max(254),
     password: z.string().min(12).max(128),
-    displayName: z.string().min(1).max(100)
+    displayName: z.string().min(1).max(100),
+    acceptTerms: z.boolean()
 });
 
 export const zPasswordResetRequest = z.object({
@@ -136,6 +137,10 @@ export const zProductRequest = z.object({
     name: z.string().min(1).max(200),
     price: z.int().gte(0).lte(10000000).optional(),
     active: z.boolean().optional()
+});
+
+export const zAcceptTermsRequest = z.object({
+    version: z.string().min(1).max(50)
 });
 
 export const zRegisterPasskeyRequest = z.object({
@@ -241,6 +246,12 @@ export const zPageResponseProductAdminResponse = z.object({
     size: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     totalElements: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
     totalPages: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zTermsStatusResponse = z.object({
+    version: z.string(),
+    accepted: z.boolean(),
+    acceptedAt: z.iso.datetime()
 });
 
 export const zMfaStatusResponse = z.object({
@@ -437,6 +448,18 @@ export const zCreate1Body = zProductRequest;
  * OK
  */
 export const zCreate1Response = zProductAdminResponse;
+
+/**
+ * OK
+ */
+export const zTermsStatusResponse2 = zTermsStatusResponse;
+
+export const zAcceptTermsBody = zAcceptTermsRequest;
+
+/**
+ * No Content
+ */
+export const zAcceptTermsResponse = z.void();
 
 /**
  * OK

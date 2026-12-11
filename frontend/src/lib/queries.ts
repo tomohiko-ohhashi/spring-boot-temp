@@ -33,6 +33,7 @@ export const queryKeys = {
   sessions: ["account", "sessions"] as const,
   mfa: ["account", "mfa"] as const,
   passkeys: ["account", "passkeys"] as const,
+  terms: ["account", "terms"] as const,
 };
 
 /** The logged-in user. Resolves to null (not an error) when nobody is logged in. */
@@ -63,7 +64,12 @@ export function useLogin() {
 export function useRegister() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { email: string; password: string; displayName: string }) => {
+    mutationFn: async (body: {
+      email: string;
+      password: string;
+      displayName: string;
+      acceptTerms: boolean;
+    }) => {
       validate(v.zRegisterRequest, body);
       return unwrap(await api.POST("/api/auth/register", { body }));
     },
@@ -569,5 +575,24 @@ export function usePasskeyLogin() {
       );
     },
     onSuccess: (user) => queryClient.setQueryData(queryKeys.me, user),
+  });
+}
+
+/** Whether the logged-in user agreed to the current terms of service and privacy policy. */
+export function useTerms(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.terms,
+    queryFn: async () => unwrap(await api.GET("/api/account/terms")),
+    enabled,
+  });
+}
+
+/** Agrees to `version`; 409 when the terms changed again meanwhile (the status is reloaded). */
+export function useAcceptTerms() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (version: string) =>
+      unwrap(await api.POST("/api/account/terms", { body: { version } })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.terms }),
   });
 }

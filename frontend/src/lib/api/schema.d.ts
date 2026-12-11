@@ -341,6 +341,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the user agreed to the current terms */
+        get: operations["termsStatus"];
+        put?: never;
+        /**
+         * Agree to the current terms
+         * @description 409 when the version is not the current one (the terms changed meanwhile).
+         */
+        post: operations["acceptTerms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/passkeys": {
         parameters: {
             query?: never;
@@ -866,6 +887,7 @@ export interface components {
             email: string;
             password: string;
             displayName: string;
+            acceptTerms: boolean;
         };
         PasswordResetRequest: {
             /** Format: email */
@@ -893,6 +915,9 @@ export interface components {
             /** Format: int32 */
             price?: number;
             active?: boolean;
+        };
+        AcceptTermsRequest: {
+            version: string;
         };
         RegisterPasskeyRequest: {
             /** @description PublicKeyCredential.toJSON() of the new passkey */
@@ -992,6 +1017,12 @@ export interface components {
             totalElements: number;
             /** Format: int32 */
             totalPages: number;
+        };
+        TermsStatusResponse: {
+            version: string;
+            accepted: boolean;
+            /** Format: date-time */
+            acceptedAt: string;
         };
         MfaStatusResponse: {
             enabled: boolean;
@@ -1951,6 +1982,84 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ProductAdminResponse"];
                 };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    termsStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TermsStatusResponse"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    acceptTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptTermsRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Client error */
             "4XX": {

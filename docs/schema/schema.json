@@ -1715,6 +1715,97 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.terms_acceptances",
+      "type": "BASE TABLE",
+      "comment": "Agreements to the terms of service and privacy policy",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "version",
+          "type": "varchar(50)",
+          "nullable": false,
+          "comment": "Version of the terms (app.terms.version), e.g. 2026-12-01"
+        },
+        {
+          "name": "accepted_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "comment": "When the user agreed to this version"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "terms_acceptances_pkey",
+          "def": "CREATE UNIQUE INDEX terms_acceptances_pkey ON public.terms_acceptances USING btree (user_id, version)",
+          "table": "public.terms_acceptances",
+          "columns": [
+            "user_id",
+            "version"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "terms_acceptances_accepted_at_not_null",
+          "type": "n",
+          "def": "NOT NULL accepted_at",
+          "table": "public.terms_acceptances",
+          "referenced_table": "",
+          "columns": [
+            "accepted_at"
+          ]
+        },
+        {
+          "name": "terms_acceptances_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.terms_acceptances",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "terms_acceptances_version_not_null",
+          "type": "n",
+          "def": "NOT NULL version",
+          "table": "public.terms_acceptances",
+          "referenced_table": "",
+          "columns": [
+            "version"
+          ]
+        },
+        {
+          "name": "terms_acceptances_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.terms_acceptances",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "terms_acceptances_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id, version)",
+          "table": "public.terms_acceptances",
+          "referenced_table": "",
+          "columns": [
+            "user_id",
+            "version"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -1824,6 +1915,19 @@
     },
     {
       "table": "public.passkeys",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.terms_acceptances",
       "columns": [
         "user_id"
       ],

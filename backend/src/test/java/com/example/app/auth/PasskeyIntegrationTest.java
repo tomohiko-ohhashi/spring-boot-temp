@@ -112,7 +112,15 @@ class PasskeyIntegrationTest {
     var response =
         client.post(
             ApiPaths.AUTH_REGISTER,
-            Map.of("email", email, "password", PASSWORD, "displayName", "Passkey Test"));
+            Map.of(
+                "email",
+                email,
+                "password",
+                PASSWORD,
+                "displayName",
+                "Passkey Test",
+                "acceptTerms",
+                true));
     assertThat(response.status()).isEqualTo(201);
     return client;
   }

@@ -17,6 +17,7 @@
 | [public.user_backup_codes](public.user_backup_codes.md)                 | 3       | Backup codes for two-factor authentication                        | BASE TABLE |
 | [public.passkey_users](public.passkey_users.md)                         | 2       | WebAuthn user handle of a user with passkeys                      | BASE TABLE |
 | [public.passkeys](public.passkeys.md)                                   | 14      | Passkeys (WebAuthn credentials) users log in with                 | BASE TABLE |
+| [public.terms_acceptances](public.terms_acceptances.md)                 | 3       | Agreements to the terms of service and privacy policy             | BASE TABLE |
 
 ## Relations
 
@@ -32,6 +33,7 @@ erDiagram
 "public.user_backup_codes" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 "public.passkey_users" |o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 "public.passkeys" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+"public.terms_acceptances" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 
 "public.roles" {
   varchar_16_ name
@@ -133,6 +135,11 @@ erDiagram
   varchar_100_ label
   timestamp_with_time_zone created_at
   timestamp_with_time_zone last_used_at
+}
+"public.terms_acceptances" {
+  uuid user_id FK
+  varchar_50_ version
+  timestamp_with_time_zone accepted_at
 }
 ```
 

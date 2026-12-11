@@ -203,7 +203,15 @@ class MfaIntegrationTest {
     var response =
         client.post(
             ApiPaths.AUTH_REGISTER,
-            Map.of("email", email, "password", PASSWORD, "displayName", "Mfa Test"));
+            Map.of(
+                "email",
+                email,
+                "password",
+                PASSWORD,
+                "displayName",
+                "Mfa Test",
+                "acceptTerms",
+                true));
     assertThat(response.status()).isEqualTo(201);
     return client;
   }

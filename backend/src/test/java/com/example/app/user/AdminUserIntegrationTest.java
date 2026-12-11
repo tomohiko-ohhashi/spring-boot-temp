@@ -181,7 +181,15 @@ class AdminUserIntegrationTest {
     var response =
         client.post(
             ApiPaths.AUTH_REGISTER,
-            Map.of("email", email, "password", PASSWORD, "displayName", "Admin Test"));
+            Map.of(
+                "email",
+                email,
+                "password",
+                PASSWORD,
+                "displayName",
+                "Admin Test",
+                "acceptTerms",
+                true));
     assertThat(response.status()).isEqualTo(201);
     return client;
   }

@@ -20,6 +20,9 @@ spring:
       maximum-pool-size: ${DB_POOL_SIZE:10}
   flyway:
     locations: classpath:db/migration,classpath:db/seed
+    placeholders:
+      # The demo users in db/seed have agreed to the current terms.
+      terms_version: ${app.terms.version}
   data:
     redis:
       # Valkey (Redis-compatible) for short-lived data such as carts. bootRun starts it from
@@ -80,6 +83,10 @@ app:
     from: ${MAIL_FROM:no-reply@example.com}
     # Links in emails point at the frontend.
     link-base-url: ${APP_BASE_URL:http://localhost:${FRONTEND_PORT:3000}}
+  terms:
+    # The version of the terms of service and privacy policy. Change it when their text changes:
+    # every user is then asked to agree again.
+    version: ${TERMS_VERSION:2026-12-01}
   cart:
     ttl: 7d # an untouched cart is dropped after this
     max-lines: 50

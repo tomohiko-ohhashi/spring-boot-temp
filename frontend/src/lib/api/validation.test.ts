@@ -6,7 +6,12 @@ import { zCreateNoteRequest as zNoteForm, zProductRequest, zRegisterRequest } fr
 describe("fieldErrors", () => {
   it("reports each broken rule of the generated schema per field", () => {
     expect(
-      fieldErrors(zRegisterRequest, { email: "nope", password: "short", displayName: "" }),
+      fieldErrors(zRegisterRequest, {
+        email: "nope",
+        password: "short",
+        displayName: "",
+        acceptTerms: true,
+      }),
     ).toEqual({
       email: "Enter a valid email address.",
       password: "At least 12 characters.",
@@ -20,6 +25,7 @@ describe("fieldErrors", () => {
         email: "a@example.com",
         password: "correct-horse-battery",
         displayName: "A",
+        acceptTerms: true,
       }),
     ).toBeUndefined();
   });

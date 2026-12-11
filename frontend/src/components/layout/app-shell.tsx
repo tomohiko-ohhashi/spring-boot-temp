@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, type ReactNode } from "react";
 import { LogOutIcon } from "lucide-react";
 import { VerifyEmailBanner } from "@/components/account/verify-email-banner";
+import { TermsDialog } from "@/components/legal/terms-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,6 +27,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { data: user, isPending } = useCurrentUser();
   const logout = useLogout();
 
+  const logOut = () => logout.mutate(undefined, { onSettled: () => router.replace("/login") });
+
   const admin = adminSections(user);
   const nav: NavItem[] = [
     { href: "/notes", area: "/notes", label: "Notes", show: true },
@@ -39,6 +42,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Suspense fallback={null}>
         <LoginRedirect loggedOut={!isPending && user === null} />
       </Suspense>
+      <TermsDialog loggedIn={!!user} onLogOut={logOut} />
       <header className="border-b">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-6 px-6">
           <Link href="/" className="font-semibold">
@@ -56,13 +60,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <CurrentNavLink href="/account" area="/account" label={user.displayName} />
                 </Suspense>
                 {user.role !== "USER" && <Badge variant="secondary">{roleLabel(user.role)}</Badge>}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    logout.mutate(undefined, { onSettled: () => router.replace("/login") })
-                  }
-                >
+                <Button variant="ghost" size="sm" onClick={logOut}>
                   <LogOutIcon data-icon="inline-start" />
                   Log out
                 </Button>

@@ -9,6 +9,7 @@ test("sign up, write a note, edit it, delete it, log out", async ({ page }) => {
   await page.getByLabel("Name").fill("E2E User");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
   await page.getByRole("button", { name: "Create account" }).click();
 
   await expect(page).toHaveURL(/\/notes$/);
@@ -57,6 +58,7 @@ test("the cart keeps what you add across reloads", async ({ page }) => {
   await page.getByLabel("Name").fill("Shopper");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
@@ -81,6 +83,7 @@ test("confirm the email address, then reset a forgotten password", async ({ page
   await page.getByLabel("Name").fill("Forgetful");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Confirm your email address")).toBeVisible();
 
@@ -125,6 +128,7 @@ test("change the name, password and email address, then delete the account", asy
   await page.getByLabel("Name").fill("Before");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
@@ -173,6 +177,7 @@ test("log out another device from the account page", async ({ page, browser }) =
   await page.getByLabel("Name").fill("Two Devices");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
@@ -203,6 +208,7 @@ test("support can look at users; an admin can change roles", async ({ page }) =>
   await page.getByLabel("Name").fill("Promoted");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/notes$/);
   await expect(page.getByRole("link", { name: "Admin", exact: true })).toBeHidden();
@@ -282,6 +288,7 @@ test("an admin finds a user, emails a reset link and logs them out everywhere", 
   await userPage.getByLabel("Name").fill("Findable");
   await userPage.getByLabel("Email").fill(email);
   await userPage.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
+  await userPage.getByRole("checkbox", { name: /I agree to the/ }).check();
   await userPage.getByRole("button", { name: "Create account" }).click();
   await expect(userPage).toHaveURL(/\/notes$/);
 
@@ -348,6 +355,7 @@ test("turn on two-factor authentication, log in with a code and a backup code", 
   await page.getByLabel("Name").fill("Two Factor");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
@@ -414,6 +422,7 @@ test("add a passkey and log in with it", async ({ page }) => {
   await page.getByLabel("Name").fill("Passkey User");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
@@ -435,4 +444,38 @@ test("add a passkey and log in with it", async ({ page }) => {
   await page.goto("/account");
   await page.getByRole("button", { name: "Remove Test key" }).click();
   await expect(page.getByText("No passkeys yet.")).toBeVisible();
+});
+
+test("registering needs the terms, and new terms are asked for once", async ({ page }) => {
+  const email = `terms-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Terms User");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Agree to the terms of service" }),
+  ).toBeVisible();
+
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+
+  // As if the terms changed: the app asks once, and not again after agreeing.
+  await page.route("**/api/account/terms", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, accepted: false } });
+    await page.unroute("**/api/account/terms");
+  });
+  await page.reload();
+  const dialog = page.getByRole("alertdialog", { name: "Please review our terms" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "I agree" }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.goto("/terms");
+  await expect(page.getByRole("heading", { name: "Terms of Service" })).toBeVisible();
 });

@@ -36,6 +36,7 @@ public final class ApiPaths {
   public static final String ACCOUNT_DELETE = ACCOUNT + "/delete";
   public static final String ACCOUNT_SESSIONS = ACCOUNT + "/sessions";
   public static final String ACCOUNT_SESSION = ACCOUNT_SESSIONS + "/{id}";
+  public static final String ACCOUNT_TERMS = ACCOUNT + "/terms";
 
   /** Two-factor authentication with an authenticator app. */
   public static final String ACCOUNT_MFA = ACCOUNT + "/mfa";

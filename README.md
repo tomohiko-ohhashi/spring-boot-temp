@@ -318,6 +318,11 @@ compose.yaml             local stack
 - Devices: the account page lists every session of the user (browser, IP, last activity, taken
   from Spring Session) and logs out one device or all others. The API names a session by a hash
   of its id, so the session cookie value never appears in a response.
+- Terms of service: registration needs the "I agree" box (`acceptTerms`, checked by the API
+  too), and `terms_acceptances` records which version each user agreed to and when. The current
+  version is `TERMS_VERSION` (default `2026-12-01`); change it whenever `/terms` or `/privacy`
+  changes, and every logged-in user gets a dialog that only "I agree" or "Log out" closes. Earlier
+  agreements stay as the record. The pages' text is a sample to replace.
 - Every query is scoped by the owner (`WHERE owner_id = ...`), so ids cannot be probed (404).
 - RFC 9457 problem details; internal errors never leak.
 - Headers: strict CSP for the API, CSP/`X-Frame-Options`/`Referrer-Policy` etc. for pages.
@@ -487,6 +492,8 @@ Kubernetes or a single VM with Docker Compose all work. You need:
 
 - Rename the package (`com.example.app`), the `name` in Terraform and the page titles.
 - Remove the demo accounts and products (`db/seed`) and the hint on the login page.
+- Replace the sample text of `/terms` and `/privacy` (have it reviewed), and set `TERMS_VERSION`
+  to its date.
 - Set `certificate_arn`, `db_multi_az = true`, `min_tasks = 2` and `backup_copy_region` for production,
   and practise a restore once (see "Backups and restore").
 
@@ -576,6 +583,11 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
   `http://localhost:<FRONTEND_PORT>` で開いてください。本番は HTTPS が必要です
 - 「Devices」には、ログインしている端末（ブラウザ・IP・最後に使った時刻）が並び、1台ずつ、またはほかの全部を
   ログアウトできます。API では端末をセッション ID のハッシュで呼ぶので、Cookie の値は外に出ません
+- 利用規約：登録には「I agree」のチェックが要ります（`acceptTerms`。API でも確かめます）。だれが
+  どの版にいつ同意したかは `terms_acceptances` 表に残ります。今の版は `TERMS_VERSION`（既定は
+  `2026-12-01`）。`/terms` や `/privacy` の文を変えたらこれも変えると、ログイン中の人に「I agree」か
+  「Log out」でしか閉じられない画面が出ます。前の版への同意も記録として残ります。2つのページの文は
+  見本なので、公開前に差しかえてください
 - 本番は SMTP ならどのサービスでも使えます。AWS では `mail_domain` を入れると Amazon SES を用意し、
   DNS に入れる DKIM のレコードを `mail_dns_records` に出します。新しい SES は送り先が確認済みの
   アドレスだけ（サンドボックス）なので、公開前に本番利用を申請します
