@@ -55,15 +55,30 @@ Open http://localhost:3000 and log in with a demo account:
 
 Swagger UI: http://localhost:8080/swagger-ui.html
 
+### Ports already taken on your machine?
+
+The defaults are 5432 (PostgreSQL), 8080 (backend) and 3000 (frontend). To move them on your
+machine only, copy `.env.example` to `.env` (git-ignored) and set what you need:
+
+```bash
+cp .env.example .env   # then uncomment / edit DB_PORT, BACKEND_PORT, FRONTEND_PORT
+```
+
+Docker Compose, `./gradlew bootRun`, `npm run dev`, `npm run gen:api` and `npm run e2e` all read
+it. Containers keep the usual ports inside, so nothing else changes.
+
+To open a SQL shell on the local database without caring about ports:
+`docker compose exec db psql -U app app`.
+
 ## Developing
 
 Requirements: Docker, JDK 25 (Gradle downloads it if missing), Node.js 26.
 
 ```bash
-# Backend: starts PostgreSQL from compose.yaml automatically, then the app on :8080
+# Backend: starts PostgreSQL from compose.yaml automatically, then the app on :8080 (or BACKEND_PORT)
 cd backend && ./gradlew bootRun
 
-# Frontend: dev server on :3000 with hot reload
+# Frontend: dev server on :3000 (or FRONTEND_PORT) with hot reload, /api/* forwarded to the backend
 cd frontend && npm ci && npm run dev
 ```
 
@@ -224,6 +239,10 @@ docker compose --profile app up --build
 
 http://localhost:3000 を開き、`user@example.com` / `user-password`（管理者は
 `admin@example.com` / `admin-password`）でログインできます。
+
+PC でほかのアプリがポート（5432・8080・3000）を使っているときは、`.env.example` を `.env` に
+コピーして `DB_PORT` `BACKEND_PORT` `FRONTEND_PORT` を書きかえます（`.env` は git に入りません）。
+Docker Compose・`./gradlew bootRun`・`npm run dev` などがすべてこれを読みます。
 
 ### マイグレーションの足し方
 

@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
  *
  * 1. `/api/*` is forwarded to the Spring Boot backend, so the browser only ever talks to one
  *    origin: cookies stay first-party and no CORS is needed. BACKEND_URL is read at request
- *    time, so the same image works locally (http://localhost:8080) and on AWS.
+ *    time, so the same image works locally (`npm run dev` sets it from ../.env) and on AWS.
  * 2. Pages that need a login redirect to /login when there is no session cookie. This is only
  *    an optimistic check for UX; the backend authorizes every API call.
  */
