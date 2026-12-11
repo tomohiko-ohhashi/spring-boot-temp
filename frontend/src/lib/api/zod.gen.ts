@@ -121,6 +121,10 @@ export const zPasswordResetConfirmRequest = z.object({
     newPassword: z.string().min(12).max(128)
 });
 
+export const zPasskeyLoginRequest = z.object({
+    credential: z.record(z.string(), z.unknown())
+});
+
 export const zLoginRequest = z.object({
     email: z.email().min(1),
     password: z.string().min(1),
@@ -132,6 +136,19 @@ export const zProductRequest = z.object({
     name: z.string().min(1).max(200),
     price: z.int().gte(0).lte(10000000).optional(),
     active: z.boolean().optional()
+});
+
+export const zRegisterPasskeyRequest = z.object({
+    credential: z.record(z.string(), z.unknown()),
+    label: z.string().min(1).max(100)
+});
+
+export const zPasskeyResponse = z.object({
+    id: z.string(),
+    label: z.string(),
+    createdAt: z.iso.datetime(),
+    lastUsedAt: z.iso.datetime(),
+    synced: z.boolean()
 });
 
 export const zPasswordConfirmRequest = z.object({
@@ -380,6 +397,18 @@ export const zConfirmPasswordResetBody = zPasswordResetConfirmRequest;
  */
 export const zConfirmPasswordResetResponse = z.void();
 
+export const zPasskeyLoginBody = zPasskeyLoginRequest;
+
+/**
+ * OK
+ */
+export const zPasskeyLoginResponse = zUserResponse;
+
+/**
+ * OK
+ */
+export const zPasskeyOptionsResponse = z.record(z.string(), z.unknown());
+
 export const zLoginBody = zLoginRequest;
 
 /**
@@ -408,6 +437,25 @@ export const zCreate1Body = zProductRequest;
  * OK
  */
 export const zCreate1Response = zProductAdminResponse;
+
+/**
+ * OK
+ */
+export const zList2Response = z.array(zPasskeyResponse);
+
+export const zRegister1Body = zRegisterPasskeyRequest;
+
+/**
+ * Created
+ */
+export const zRegister1Response = zPasskeyResponse;
+
+export const zRegistrationOptionsBody = zPasswordConfirmRequest;
+
+/**
+ * OK
+ */
+export const zRegistrationOptionsResponse = z.record(z.string(), z.unknown());
 
 export const zSetupBody = zPasswordConfirmRequest;
 
@@ -456,7 +504,7 @@ export const zDeleteAccountResponse = z.void();
 /**
  * OK
  */
-export const zList2Response = z.array(zProductResponse);
+export const zList3Response = z.array(zProductResponse);
 
 /**
  * OK
@@ -473,7 +521,7 @@ export const zMeResponse = zUserResponse;
  */
 export const zCsrfResponse2 = zCsrfResponse;
 
-export const zList3Query = z.object({
+export const zList4Query = z.object({
     page: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
     size: z.int().gte(1).lte(100).nullish(),
     q: z.string().min(0).max(100).nullish(),
@@ -488,7 +536,7 @@ export const zList3Query = z.object({
 /**
  * OK
  */
-export const zList3Response = zPageResponseUserResponse;
+export const zList4Response = zPageResponseUserResponse;
 
 export const zGet2Path = z.object({
     id: z.uuid()
@@ -545,3 +593,12 @@ export const zEndSessionPath = z.object({
  * No Content
  */
 export const zEndSessionResponse = z.void();
+
+export const zDelete1Path = z.object({
+    id: z.string()
+});
+
+/**
+ * No Content
+ */
+export const zDelete1Response = z.void();

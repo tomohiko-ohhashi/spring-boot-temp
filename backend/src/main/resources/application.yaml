@@ -94,6 +94,10 @@ app:
     # production must set MFA_ENCRYPTION_KEY (Terraform keeps one in Secrets Manager).
     mfa-encryption-key: ${MFA_ENCRYPTION_KEY:local-development-only-mfa-key-do-not-use}
     mfa-issuer: ${APP_NAME:App}
+    # Passkeys belong to a domain (no scheme, no port) and are used from these origins. Locally
+    # that is http://localhost: browsers refuse passkeys on IP addresses such as 127.0.0.1.
+    passkey-rp-id: ${PASSKEY_RP_ID:localhost}
+    passkey-origins: ${PASSKEY_ORIGINS:http://localhost:${FRONTEND_PORT:3000}}
 
 management:
   endpoints:

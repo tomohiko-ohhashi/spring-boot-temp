@@ -63,6 +63,9 @@ resource "aws_ecs_task_definition" "backend" {
       { name = "APP_SECURITY_SECURE_COOKIES", value = tostring(local.https) },
       # Links in emails (password reset, email confirmation) point here.
       { name = "APP_BASE_URL", value = local.public_url },
+      # Passkeys belong to the site's host name and need HTTPS (a certificate or site_url).
+      { name = "PASSKEY_RP_ID", value = regex("^https?://([^/:]+)", local.public_url)[0] },
+      { name = "PASSKEY_ORIGINS", value = trimsuffix(local.public_url, "/") },
     ], local.mail_environment)
     secrets = concat([
       { name = "DB_PASSWORD", valueFrom = aws_secretsmanager_secret.db["app"].arn },

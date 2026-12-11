@@ -305,6 +305,16 @@ compose.yaml             local stack
   `MFA_ENCRYPTION_KEY` (Terraform keeps it in Secrets Manager; **never change it**, or users with
   two-factor on cannot log in). Turning it off needs the password; an admin can turn it off for a
   user who lost their phone, which also logs them out everywhere.
+- Passkeys (WebAuthn, Spring Security's `Webauthn4JRelyingPartyOperations` with the app's own
+  MyBatis tables `passkeys` / `passkey_users`): added from the account page (needs the password),
+  then "Log in with a passkey" on the login page. User verification (fingerprint, face, PIN) is
+  required, so a passkey login skips the password and the two-factor code. Discoverable
+  credentials: the login asks for no email, so it cannot be used to probe for accounts. Each
+  ceremony's challenge is kept in the session and works once. The relying party is
+  `PASSKEY_RP_ID` (a host name) used from `PASSKEY_ORIGINS`; locally that is
+  `http://localhost:<FRONTEND_PORT>`. **Browsers refuse passkeys on an IP address** such as
+  `http://127.0.0.1`, and on plain http other than localhost: open the app at `localhost` to try
+  them, and use HTTPS in production (Terraform passes the site's URL).
 - Devices: the account page lists every session of the user (browser, IP, last activity, taken
   from Spring Session) and logs out one device or all others. The API names a session by a hash
   of its id, so the session cookie value never appears in a response.
@@ -477,6 +487,12 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
   `MFA_ENCRYPTION_KEY` で AES-256-GCM の暗号にして保存します（本番は Terraform が Secrets Manager に
   置きます。**あとから変えないこと**。変えると2段階認証の人が全員ログインできなくなります）。
   解除は今のパスワードが要ります。スマホをなくした人は、管理者が解除できます（その人は全端末でログアウト）
+- パスキー：Account 画面で追加し（今のパスワードが要ります）、ログイン画面の「Log in with a passkey」で
+  入れます。指紋・顔・PIN の確認を必須にしているので、パスキーでのログインはパスワードも2段階認証の
+  コードも聞きません。メールアドレスを打たずに入るので、登録の有無も探れません。保存は自前の
+  `passkeys` / `passkey_users` 表（MyBatis）、検証は Spring Security の WebAuthn です。
+  **ブラウザは IP アドレス（`http://127.0.0.1` など）ではパスキーを使わせません**。手元で試すときは
+  `http://localhost:<FRONTEND_PORT>` で開いてください。本番は HTTPS が必要です
 - 「Devices」には、ログインしている端末（ブラウザ・IP・最後に使った時刻）が並び、1台ずつ、またはほかの全部を
   ログアウトできます。API では端末をセッション ID のハッシュで呼ぶので、Cookie の値は外に出ません
 - 本番は SMTP ならどのサービスでも使えます。AWS では `mail_domain` を入れると Amazon SES を用意し、

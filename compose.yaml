@@ -63,6 +63,8 @@ services:
       # Local: keep demo users and Swagger UI (the image defaults to the prod profile).
       SPRING_PROFILES_ACTIVE: default
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
+      # Email links and passkeys use the frontend's address on this machine.
+      FRONTEND_PORT: ${FRONTEND_PORT:-3000}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     depends_on:

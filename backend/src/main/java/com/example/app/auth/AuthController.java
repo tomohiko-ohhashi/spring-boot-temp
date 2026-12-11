@@ -13,10 +13,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.time.Clock;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.LockedException;
@@ -27,6 +29,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -52,6 +56,8 @@ public class AuthController {
   private final EmailVerificationService emailVerification;
   private final LoginThrottle loginThrottle;
   private final MfaService mfa;
+  private final PasskeyService passkeys;
+  private final UserDetailsService userDetailsService;
   private final UserMapper users;
   private final Clock clock;
   private final RolePermissions rolePermissions;
@@ -67,6 +73,8 @@ public class AuthController {
       EmailVerificationService emailVerification,
       LoginThrottle loginThrottle,
       MfaService mfa,
+      PasskeyService passkeys,
+      UserDetailsService userDetailsService,
       UserMapper users,
       RolePermissions rolePermissions,
       Clock clock) {
@@ -76,6 +84,8 @@ public class AuthController {
     this.emailVerification = emailVerification;
     this.loginThrottle = loginThrottle;
     this.mfa = mfa;
+    this.passkeys = passkeys;
+    this.userDetailsService = userDetailsService;
     this.users = users;
     this.rolePermissions = rolePermissions;
     this.clock = clock;
@@ -130,6 +140,56 @@ public class AuthController {
       HttpServletResponse response) {
     emailVerification.sendLink(registrationService.register(body));
     return login(new AuthDtos.LoginRequest(body.email(), body.password(), null), request, response);
+  }
+
+  @Operation(
+      summary = "Start logging in with a passkey",
+      description =
+          "Returns the options for navigator.credentials.get()"
+              + " (PublicKeyCredentialRequestOptionsJSON); then send the result to POST"
+              + " /api/auth/passkey.")
+  @PostMapping(ApiPaths.AUTH_PASSKEY_OPTIONS)
+  public Map<String, Object> passkeyOptions(
+      HttpServletRequest request, HttpServletResponse response) {
+    return passkeys.loginOptions(request, response);
+  }
+
+  @Operation(
+      summary = "Log in with a passkey",
+      description =
+          "No password or two-factor code: the passkey is something you have, unlocked with your"
+              + " fingerprint, face or PIN. 401 invalid-credentials when it is not accepted.")
+  @PostMapping(ApiPaths.AUTH_PASSKEY)
+  public UserResponse passkeyLogin(
+      @Valid @RequestBody PasskeyDtos.PasskeyLoginRequest body,
+      HttpServletRequest request,
+      HttpServletResponse response) {
+    UserDetails details;
+    try {
+      details =
+          userDetailsService.loadUserByUsername(
+              passkeys.authenticate(body.credential(), request, response));
+      new AccountStatusUserDetailsChecker().check(details);
+    } catch (AuthenticationException e) {
+      throw new PasskeyRejectedException(e);
+    }
+    if (!(details instanceof AppUserPrincipal principal)) {
+      throw new IllegalStateException("Unexpected principal");
+    }
+    loginThrottle.recordSuccess(principal.email(), request.getRemoteAddr());
+    startSession(
+        UsernamePasswordAuthenticationToken.authenticated(
+            principal, null, principal.getAuthorities()),
+        request,
+        response);
+    users.recordLogin(principal.id(), clock.instant());
+    return currentUser(principal);
+  }
+
+  @ExceptionHandler(PasskeyRejectedException.class)
+  ResponseEntity<ProblemDetail> handlePasskeyRejected(PasskeyRejectedException e) {
+    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+        .body(Problems.of(HttpStatus.UNAUTHORIZED, Problems.INVALID_CREDENTIALS, e.getMessage()));
   }
 
   @Operation(summary = "The logged-in user")
