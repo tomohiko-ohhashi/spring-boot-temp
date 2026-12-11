@@ -1,5 +1,7 @@
 package com.example.app.auth;
 
+import com.example.app.audit.AuditAction;
+import com.example.app.audit.AuditLog;
 import com.example.app.common.InvalidLinkException;
 import com.example.app.config.SecurityProperties;
 import com.example.app.mail.Mailer;
@@ -26,18 +28,21 @@ class EmailVerificationService {
   private final Mailer mailer;
   private final SecurityProperties properties;
   private final Clock clock;
+  private final AuditLog audit;
 
   EmailVerificationService(
       EmailTokens tokens,
       UserMapper users,
       Mailer mailer,
       SecurityProperties properties,
-      Clock clock) {
+      Clock clock,
+      AuditLog audit) {
     this.tokens = tokens;
     this.users = users;
     this.mailer = mailer;
     this.properties = properties;
     this.clock = clock;
+    this.audit = audit;
   }
 
   /**
@@ -83,5 +88,10 @@ class EmailVerificationService {
             .consume(token, EmailTokenPurpose.VERIFY_EMAIL)
             .orElseThrow(InvalidLinkException::new);
     users.markEmailVerified(userId, clock.instant());
+    audit
+        .event(AuditAction.EMAIL_CONFIRMED)
+        .actor(userId, users.findById(userId).map(User::email).orElse(null))
+        .target("user", userId)
+        .record();
   }
 }

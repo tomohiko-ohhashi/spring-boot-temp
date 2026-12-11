@@ -194,7 +194,7 @@ Code checks **permissions**, never role names. Each user has one role; the `role
 |---|---|
 | USER | (none: only their own data) |
 | SUPPORT | `USER_READ` |
-| ADMIN | `USER_READ`, `USER_WRITE`, `PRODUCT_WRITE`, `NOTICE_SEND` |
+| ADMIN | `USER_READ`, `USER_WRITE`, `PRODUCT_WRITE`, `NOTICE_SEND`, `AUDIT_READ` |
 
 ```java
 @RequirePermission(Permission.USER_WRITE)
@@ -398,6 +398,34 @@ atomic script using Valkey's clock). If Valkey is down, calls are let through ra
 `RateLimitIntegrationTest`. On AWS, the WAF's per-IP limits stop floods before they reach the
 app; these limits work on any cloud and know who is logged in.
 
+### Audit log
+
+Logins (and failed ones), changes people make to their own account, and everything admins do
+are written to `audit_events`: when, what, who, to what, from which IP and browser, and details
+such as a role before and after. Admins with `AUDIT_READ` read it at `/admin/audit`, filtered by
+action, email or dates; a user's admin page links to everything about that user.
+
+Record an event where the change is made, inside its transaction, so a change is never saved
+without its record and a rolled-back change leaves none:
+
+```java
+audit.event(AuditAction.USER_ROLE_CHANGED)
+    .target("user", user.id())
+    .detail("from", user.role())
+    .detail("to", role)
+    .record();
+```
+
+The actor is the logged-in user unless `.actor(...)` says otherwise; the IP and browser come from
+the current request. Details are read by people, so never put passwords, codes, tokens or message
+bodies in them. A new kind of event is a constant in `AuditAction` (and a label in
+`frontend/src/lib/audit.ts`).
+
+Rows are only ever added: a trigger refuses `UPDATE`, and there are no foreign keys, so the record
+outlives the user it mentions. A daily job deletes events older than `app.audit.retention`
+(400 days; check what your own rules require). Application logs are for finding bugs and are
+thrown away quickly; this table is for answering "who did this, and when?".
+
 ### Talking to other systems: calling an API, receiving webhooks
 
 Two samples show both directions, with the parts that are easy to get wrong.
@@ -505,6 +533,7 @@ backend/                 Spring Boot (Gradle Kotlin DSL)
   src/main/java/.../notification, .../push   the bell, and Web Push to browsers
   src/main/java/.../integration   calling another API (exchange rates), receiving a webhook
   src/main/java/.../ratelimit   per-user and per-IP rate limits in Valkey
+  src/main/java/.../audit   the audit log (who did what, append-only)
   src/main/java/.../graphql   GraphQL study sample (schema in resources/graphql)
   src/main/resources/db/migration   Flyway SQL (schema)
   src/main/resources/db/seed        demo users and products (local only)
@@ -556,6 +585,9 @@ compose.yaml             local stack
   AWS; the app knows the user, so it can be fair to an office behind one address and strict on
   the few calls that send email. A dozen lines of Lua in Valkey, which is already there, replace a
   rate limiting library.
+- **Audit log in its own table**: a row written in the same transaction as the change cannot
+  go missing, and SQL answers "everything this admin did last month" in a query. Shipping it to a
+  log service instead would tie it to one vendor and lose that guarantee.
 - **JSpecify null safety**: every package is `@NullMarked`, like Spring Framework 7 itself, so
   IntelliJ IDEA flags a possible `null` wherever one is not declared `@Nullable`.
 - **Static rendering + client data fetching**: pages prerender into a static shell (fast, cheap);
@@ -938,7 +970,7 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
 ### ロールと権限
 
 コードで見るのは**権限**で、ロールの名前は見ません。ユーザーはロールを1つ持ち、ロールごとの権限は
-`roles` と `role_permissions` の表にあります（USER：なし、SUPPORT：`USER_READ`、ADMIN：`USER_READ` `USER_WRITE` `PRODUCT_WRITE` `NOTICE_SEND`）。
+`roles` と `role_permissions` の表にあります（USER：なし、SUPPORT：`USER_READ`、ADMIN：`USER_READ` `USER_WRITE` `PRODUCT_WRITE` `NOTICE_SEND` `AUDIT_READ`）。
 API は `@RequirePermission(Permission.USER_WRITE)` のように守ります。
 
 - 権限を足す：`user/Permission.java` に定数 → マイグレーションで `role_permissions` に行を足す → API に `@RequirePermission`
@@ -1038,6 +1070,32 @@ public UserResponse register(...)
 断らずに通します。`RATE_LIMITS_ENABLED=false` で全部切れます。結合テストは切った状態で動かし、`RateLimitIntegrationTest`
 だけがつけて確かめます。AWS では WAF の IP ごとの制限が、大量のアクセスをアプリの手前で止めます。こちらはどのクラウドでも
 動き、だれがログインしているかも分かる制限です。
+
+### 監査ログ
+
+ログイン（失敗も）、本人が自分のアカウントを変えたこと、管理者がしたことは全部 `audit_events` に残ります。
+いつ・何を・だれが・何に・どの IP とブラウザから、それにロールの前と後のような中身です。
+`AUDIT_READ` を持つ管理者が `/admin/audit` で、操作の種類・メール・日付でしぼって見られます。
+管理画面のユーザーのページからは、その人に関係するものだけを開けます。
+
+変更をするその場所で、同じトランザクションの中で書きます。変更だけ残って記録がない、ということが起きません
+（取り消された変更は記録も残りません）：
+
+```java
+audit.event(AuditAction.USER_ROLE_CHANGED)
+    .target("user", user.id())
+    .detail("from", user.role())
+    .detail("to", role)
+    .record();
+```
+
+だれがやったかはログイン中のユーザー（`.actor(...)` で変えられます）、IP とブラウザはそのリクエストから取ります。
+中身は人が読むので、パスワード・コード・トークン・本文は入れません。新しい種類は `AuditAction` に定数を足し、
+`frontend/src/lib/audit.ts` に表示名を足します。
+
+行は足すだけです。`UPDATE` はトリガーが断り、外部キーもないので、ユーザーが消えても記録は残ります。
+`app.audit.retention`（400日。自分のところの決まりを確かめてください）より古いものは毎日のジョブで消します。
+アプリのログはバグ探し用ですぐ捨てるもの、こちらは「だれがいつやったか」に答えるためのものです。
 
 ### ほかのシステムとのつなぎ（API を呼ぶ・Webhook を受ける）
 

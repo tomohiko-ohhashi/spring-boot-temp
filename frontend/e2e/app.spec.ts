@@ -56,6 +56,33 @@ test("admin sees the user list; regular users do not see the Admin link", async 
   await expect(page.getByRole("cell", { name: "user@example.com" })).toBeVisible();
 });
 
+test("a failed login shows up in the audit log", async ({ page }) => {
+  const email = `nobody-${Date.now()}@example.com`;
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("not-the-password");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page.getByText("Invalid email or password.")).toBeVisible();
+
+  await page.getByLabel("Email").fill("admin@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("admin-password");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+  await page.getByRole("link", { name: "Admin", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Admin" })
+    .getByRole("link", { name: "Audit log" })
+    .click();
+  await page.getByLabel("Email starts with").fill(email);
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page).toHaveURL(/email=nobody-/);
+  const row = page.getByTestId("audit-row");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Login failed");
+  await expect(row).toContainText(`${email} (not logged in)`);
+  await expect(row).toContainText("reason: wrong-password");
+});
+
 test("the cart keeps what you add across reloads", async ({ page }) => {
   const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
   await page.goto("/register");

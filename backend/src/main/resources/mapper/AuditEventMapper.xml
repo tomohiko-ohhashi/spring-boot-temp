@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.audit.AuditEventMapper">
+
+  <insert id="insert">
+    INSERT INTO audit_events
+      (action, actor_id, actor_email, target_type, target_id, client_ip, user_agent, details)
+    VALUES
+      (#{action}, #{actorId}, #{actorEmail}, #{targetType}, #{targetId}, #{clientIp},
+       #{userAgent}, CAST(#{details} AS jsonb))
+  </insert>
+
+  <select id="findPage" resultType="com.example.app.audit.AuditEvent">
+    SELECT id, occurred_at, action, actor_id, actor_email, target_type, target_id, client_ip,
+           user_agent, details::text AS details
+    FROM audit_events
+    <where>
+      <if test="filter.action != null">
+        action = #{filter.action}
+      </if>
+      <if test="filter.user != null">
+        AND (actor_id = #{filter.user}
+             OR (target_type = 'user' AND target_id = CAST(#{filter.user} AS text)))
+      </if>
+      <if test="emailPrefix != null">
+        AND actor_email LIKE #{emailPrefix} || '%'
+      </if>
+      <if test="filter.from != null">
+        AND occurred_at &gt;= #{filter.from}
+      </if>
+      <if test="filter.to != null">
+        AND occurred_at &lt; #{filter.to}
+      </if>
+      <if test="afterOccurredAt != null">
+        AND (occurred_at, id) &lt; (#{afterOccurredAt}, #{afterId})
+      </if>
+    </where>
+    ORDER BY occurred_at DESC, id DESC
+    LIMIT #{limit}
+  </select>
+
+  <delete id="deleteOlderThan">
+    DELETE FROM audit_events WHERE occurred_at &lt; #{before}
+  </delete>
+</mapper>

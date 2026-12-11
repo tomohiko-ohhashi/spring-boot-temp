@@ -2,34 +2,41 @@
 
 ## Tables
 
-| Name                                                                          | Columns | Comment                                                                 | Type       |
-| ----------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------- | ---------- |
-| [public.roles](public.roles.md)                                               | 2       | Roles a user can have (one per user)                                    | BASE TABLE |
-| [public.role_permissions](public.role_permissions.md)                         | 2       | Which role has which permission (com.example.app.user.Permission)       | BASE TABLE |
-| [public.users](public.users.md)                                               | 11      | Application users (log in with email + password)                        | BASE TABLE |
-| [public.notes](public.notes.md)                                               | 7       | Sample feature: notes, visible only to their owner                      | BASE TABLE |
-| [public.spring_session](public.spring_session.md)                             | 7       | Spring Session JDBC: one row per HTTP session                           | BASE TABLE |
-| [public.spring_session_attributes](public.spring_session_attributes.md)       | 3       | Spring Session JDBC: serialized session attributes                      | BASE TABLE |
-| [public.login_attempts](public.login_attempts.md)                             | 5       | Failed logins per (email, client IP) for the lockout                    | BASE TABLE |
-| [public.products](public.products.md)                                         | 8       | Sample catalog for the cart (carts themselves live in Valkey)           | BASE TABLE |
-| [public.email_tokens](public.email_tokens.md)                                 | 6       | One-time links sent by email                                            | BASE TABLE |
-| [public.user_totp](public.user_totp.md)                                       | 5       | Authenticator app (TOTP) of a user                                      | BASE TABLE |
-| [public.user_backup_codes](public.user_backup_codes.md)                       | 3       | Backup codes for two-factor authentication                              | BASE TABLE |
-| [public.passkey_users](public.passkey_users.md)                               | 2       | WebAuthn user handle of a user with passkeys                            | BASE TABLE |
-| [public.passkeys](public.passkeys.md)                                         | 14      | Passkeys (WebAuthn credentials) users log in with                       | BASE TABLE |
-| [public.terms_acceptances](public.terms_acceptances.md)                       | 3       | Agreements to the terms of service and privacy policy                   | BASE TABLE |
-| [public.notifications](public.notifications.md)                               | 7       | In-app notifications, visible only to their user                        | BASE TABLE |
-| [public.note_attachments](public.note_attachments.md)                         | 8       | Files attached to notes; the content is in object storage               | BASE TABLE |
-| [public.shedlock](public.shedlock.md)                                         | 4       | Locks of scheduled jobs (ShedLock), one row per job                     | BASE TABLE |
-| [public.task_queue](public.task_queue.md)                                     | 8       | Background tasks; a row is deleted once its task succeeds               | BASE TABLE |
-| [public.batch_job_instance](public.batch_job_instance.md)                     | 4       | Spring Batch: one row per job and set of identifying parameters         | BASE TABLE |
-| [public.batch_job_execution](public.batch_job_execution.md)                   | 10      | Spring Batch: each run of a job instance, with its status and exit code | BASE TABLE |
-| [public.batch_job_execution_params](public.batch_job_execution_params.md)     | 5       | Spring Batch: the parameters of each run                                | BASE TABLE |
-| [public.batch_step_execution](public.batch_step_execution.md)                 | 19      | Spring Batch: each step of a run, with read/write/skip counts           | BASE TABLE |
-| [public.batch_step_execution_context](public.batch_step_execution_context.md) | 3       | Spring Batch: state a step saves to restart where it stopped            | BASE TABLE |
-| [public.batch_job_execution_context](public.batch_job_execution_context.md)   | 3       | Spring Batch: state a run saves to restart where it stopped             | BASE TABLE |
-| [public.push_subscriptions](public.push_subscriptions.md)                     | 10      | Browsers that get Web Push notifications for a user                     | BASE TABLE |
-| [public.webhook_events](public.webhook_events.md)                             | 4       | Webhook events already received (idempotency); kept for 30 days         | BASE TABLE |
+| Name                                                                          | Columns | Comment                                                                           | Type       |
+| ----------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------- | ---------- |
+| [public.roles](public.roles.md)                                               | 2       | Roles a user can have (one per user)                                              | BASE TABLE |
+| [public.role_permissions](public.role_permissions.md)                         | 2       | Which role has which permission (com.example.app.user.Permission)                 | BASE TABLE |
+| [public.users](public.users.md)                                               | 11      | Application users (log in with email + password)                                  | BASE TABLE |
+| [public.notes](public.notes.md)                                               | 7       | Sample feature: notes, visible only to their owner                                | BASE TABLE |
+| [public.spring_session](public.spring_session.md)                             | 7       | Spring Session JDBC: one row per HTTP session                                     | BASE TABLE |
+| [public.spring_session_attributes](public.spring_session_attributes.md)       | 3       | Spring Session JDBC: serialized session attributes                                | BASE TABLE |
+| [public.login_attempts](public.login_attempts.md)                             | 5       | Failed logins per (email, client IP) for the lockout                              | BASE TABLE |
+| [public.products](public.products.md)                                         | 8       | Sample catalog for the cart (carts themselves live in Valkey)                     | BASE TABLE |
+| [public.email_tokens](public.email_tokens.md)                                 | 6       | One-time links sent by email                                                      | BASE TABLE |
+| [public.user_totp](public.user_totp.md)                                       | 5       | Authenticator app (TOTP) of a user                                                | BASE TABLE |
+| [public.user_backup_codes](public.user_backup_codes.md)                       | 3       | Backup codes for two-factor authentication                                        | BASE TABLE |
+| [public.passkey_users](public.passkey_users.md)                               | 2       | WebAuthn user handle of a user with passkeys                                      | BASE TABLE |
+| [public.passkeys](public.passkeys.md)                                         | 14      | Passkeys (WebAuthn credentials) users log in with                                 | BASE TABLE |
+| [public.terms_acceptances](public.terms_acceptances.md)                       | 3       | Agreements to the terms of service and privacy policy                             | BASE TABLE |
+| [public.notifications](public.notifications.md)                               | 7       | In-app notifications, visible only to their user                                  | BASE TABLE |
+| [public.note_attachments](public.note_attachments.md)                         | 8       | Files attached to notes; the content is in object storage                         | BASE TABLE |
+| [public.shedlock](public.shedlock.md)                                         | 4       | Locks of scheduled jobs (ShedLock), one row per job                               | BASE TABLE |
+| [public.task_queue](public.task_queue.md)                                     | 8       | Background tasks; a row is deleted once its task succeeds                         | BASE TABLE |
+| [public.batch_job_instance](public.batch_job_instance.md)                     | 4       | Spring Batch: one row per job and set of identifying parameters                   | BASE TABLE |
+| [public.batch_job_execution](public.batch_job_execution.md)                   | 10      | Spring Batch: each run of a job instance, with its status and exit code           | BASE TABLE |
+| [public.batch_job_execution_params](public.batch_job_execution_params.md)     | 5       | Spring Batch: the parameters of each run                                          | BASE TABLE |
+| [public.batch_step_execution](public.batch_step_execution.md)                 | 19      | Spring Batch: each step of a run, with read/write/skip counts                     | BASE TABLE |
+| [public.batch_step_execution_context](public.batch_step_execution_context.md) | 3       | Spring Batch: state a step saves to restart where it stopped                      | BASE TABLE |
+| [public.batch_job_execution_context](public.batch_job_execution_context.md)   | 3       | Spring Batch: state a run saves to restart where it stopped                       | BASE TABLE |
+| [public.push_subscriptions](public.push_subscriptions.md)                     | 10      | Browsers that get Web Push notifications for a user                               | BASE TABLE |
+| [public.webhook_events](public.webhook_events.md)                             | 4       | Webhook events already received (idempotency); kept for 30 days                   | BASE TABLE |
+| [public.audit_events](public.audit_events.md)                                 | 10      | Audit log (com.example.app.audit): append-only, expired after app.audit.retention | BASE TABLE |
+
+## Stored procedures and functions
+
+| Name                          | ReturnType | Arguments | Type     |
+| ----------------------------- | ---------- | --------- | -------- |
+| public.audit_events_no_update | trigger    |           | FUNCTION |
 
 ## Relations
 
@@ -270,6 +277,18 @@ erDiagram
   varchar_200_ event_id
   varchar_100_ type
   timestamp_with_time_zone received_at
+}
+"public.audit_events" {
+  uuid id
+  timestamp_with_time_zone occurred_at
+  varchar_64_ action
+  uuid actor_id
+  varchar_254_ actor_email
+  varchar_32_ target_type
+  varchar_64_ target_id
+  varchar_45_ client_ip
+  varchar_300_ user_agent
+  jsonb details
 }
 ```
 

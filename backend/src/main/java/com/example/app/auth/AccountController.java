@@ -1,5 +1,7 @@
 package com.example.app.auth;
 
+import com.example.app.audit.AuditAction;
+import com.example.app.audit.AuditLog;
 import com.example.app.common.ApiPaths;
 import com.example.app.ratelimit.RateLimit;
 import com.example.app.user.RolePermissions;
@@ -35,12 +37,17 @@ public class AccountController {
   private final DeviceSessions deviceSessions;
   private final RolePermissions rolePermissions;
   private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
+  private final AuditLog audit;
 
   AccountController(
-      AccountService accounts, DeviceSessions deviceSessions, RolePermissions rolePermissions) {
+      AccountService accounts,
+      DeviceSessions deviceSessions,
+      RolePermissions rolePermissions,
+      AuditLog audit) {
     this.accounts = accounts;
     this.deviceSessions = deviceSessions;
     this.rolePermissions = rolePermissions;
+    this.audit = audit;
   }
 
   @Operation(summary = "Change the display name")
@@ -121,6 +128,7 @@ public class AccountController {
       @PathVariable String id,
       HttpServletRequest request) {
     deviceSessions.end(principal.email(), id, sessionId(request));
+    audit.event(AuditAction.SESSION_ENDED).target("user", principal.id()).record();
   }
 
   @Operation(summary = "Log out every other device")
@@ -129,6 +137,7 @@ public class AccountController {
   public void endOtherSessions(
       @AuthenticationPrincipal AppUserPrincipal principal, HttpServletRequest request) {
     deviceSessions.endAllExcept(principal.email(), sessionId(request));
+    audit.event(AuditAction.OTHER_SESSIONS_ENDED).target("user", principal.id()).record();
   }
 
   private static @Nullable String sessionId(HttpServletRequest request) {

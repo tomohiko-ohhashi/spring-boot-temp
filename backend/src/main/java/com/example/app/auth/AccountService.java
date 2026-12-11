@@ -1,5 +1,7 @@
 package com.example.app.auth;
 
+import com.example.app.audit.AuditAction;
+import com.example.app.audit.AuditLog;
 import com.example.app.auth.EmailTokenMapper.ConsumedToken;
 import com.example.app.common.ConflictException;
 import com.example.app.common.InvalidFieldException;
@@ -52,6 +54,7 @@ class AccountService {
   private final ApplicationEventPublisher events;
   private final SecurityProperties properties;
   private final Clock clock;
+  private final AuditLog audit;
 
   AccountService(
       UserMapper users,
@@ -64,7 +67,8 @@ class AccountService {
       DeviceSessions deviceSessions,
       ApplicationEventPublisher events,
       SecurityProperties properties,
-      Clock clock) {
+      Clock clock,
+      AuditLog audit) {
     this.users = users;
     this.tokens = tokens;
     this.mailer = mailer;
@@ -76,6 +80,7 @@ class AccountService {
     this.events = events;
     this.properties = properties;
     this.clock = clock;
+    this.audit = audit;
   }
 
   @Transactional
@@ -99,6 +104,7 @@ class AccountService {
     User user = passwordCheck.check(userId, request.currentPassword(), clientIp);
     users.changePassword(userId, passwordEncoder.encode(request.newPassword()), clock.instant());
     deviceSessions.endAllExcept(user.email(), currentSessionId);
+    audit.event(AuditAction.PASSWORD_CHANGED).target("user", userId).record();
     notifications.notify(
         userId,
         "Your password was changed",
@@ -178,6 +184,14 @@ class AccountService {
     }
     deviceSessions.endAllExcept(user.email(), null);
     loginThrottle.clearEmail(user.email());
+    // Confirmed from the emailed link, perhaps on a device where the user is not logged in.
+    audit
+        .event(AuditAction.EMAIL_CHANGED)
+        .actor(user.id(), user.email())
+        .target("user", user.id())
+        .detail("from", user.email())
+        .detail("to", newEmail)
+        .record();
     notifications.notify(
         user.id(),
         "Your email address was changed",
@@ -208,6 +222,11 @@ class AccountService {
           "You are the only admin. Make someone else an admin before deleting your account.");
     }
     users.delete(userId);
+    audit
+        .event(AuditAction.ACCOUNT_DELETED)
+        .target("user", userId)
+        .detail("email", user.email())
+        .record();
     loginThrottle.clearEmail(user.email());
     deviceSessions.endAllExcept(user.email(), null);
     // Listeners (the cart, ...) clean up after the transaction commits.

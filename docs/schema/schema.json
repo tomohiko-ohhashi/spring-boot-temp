@@ -3387,6 +3387,175 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.audit_events",
+      "type": "BASE TABLE",
+      "comment": "Audit log (com.example.app.audit): append-only, expired after app.audit.retention",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuidv7()"
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "action",
+          "type": "varchar(64)",
+          "nullable": false,
+          "comment": "Name of an AuditAction enum constant, e.g. LOGIN_FAILED"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": true,
+          "comment": "User who did it; NULL for someone not logged in (a failed login)"
+        },
+        {
+          "name": "actor_email",
+          "type": "varchar(254)",
+          "nullable": true,
+          "comment": "Email at the time (or as typed, for a failed login), lower-cased"
+        },
+        {
+          "name": "target_type",
+          "type": "varchar(32)",
+          "nullable": true,
+          "comment": "What it was done to: user, product, ..."
+        },
+        {
+          "name": "target_id",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "client_ip",
+          "type": "varchar(45)",
+          "nullable": true
+        },
+        {
+          "name": "user_agent",
+          "type": "varchar(300)",
+          "nullable": true
+        },
+        {
+          "name": "details",
+          "type": "jsonb",
+          "nullable": false,
+          "default": "'{}'::jsonb",
+          "comment": "Facts such as a role before and after; never secrets"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "audit_events_pkey",
+          "def": "CREATE UNIQUE INDEX audit_events_pkey ON public.audit_events USING btree (id)",
+          "table": "public.audit_events",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "audit_events_occurred_at_idx",
+          "def": "CREATE INDEX audit_events_occurred_at_idx ON public.audit_events USING btree (occurred_at DESC, id DESC)",
+          "table": "public.audit_events",
+          "columns": [
+            "occurred_at",
+            "id"
+          ]
+        },
+        {
+          "name": "audit_events_actor_id_idx",
+          "def": "CREATE INDEX audit_events_actor_id_idx ON public.audit_events USING btree (actor_id, occurred_at DESC)",
+          "table": "public.audit_events",
+          "columns": [
+            "actor_id",
+            "occurred_at"
+          ]
+        },
+        {
+          "name": "audit_events_target_idx",
+          "def": "CREATE INDEX audit_events_target_idx ON public.audit_events USING btree (target_type, target_id, occurred_at DESC)",
+          "table": "public.audit_events",
+          "columns": [
+            "target_type",
+            "target_id",
+            "occurred_at"
+          ]
+        },
+        {
+          "name": "audit_events_actor_email_idx",
+          "def": "CREATE INDEX audit_events_actor_email_idx ON public.audit_events USING btree (actor_email varchar_pattern_ops)",
+          "table": "public.audit_events",
+          "columns": [
+            "actor_email"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "audit_events_action_not_null",
+          "type": "n",
+          "def": "NOT NULL action",
+          "table": "public.audit_events",
+          "referenced_table": "",
+          "columns": [
+            "action"
+          ]
+        },
+        {
+          "name": "audit_events_details_not_null",
+          "type": "n",
+          "def": "NOT NULL details",
+          "table": "public.audit_events",
+          "referenced_table": "",
+          "columns": [
+            "details"
+          ]
+        },
+        {
+          "name": "audit_events_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.audit_events",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "audit_events_occurred_at_not_null",
+          "type": "n",
+          "def": "NOT NULL occurred_at",
+          "table": "public.audit_events",
+          "referenced_table": "",
+          "columns": [
+            "occurred_at"
+          ]
+        },
+        {
+          "name": "audit_events_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.audit_events",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "audit_events_no_update",
+          "def": "CREATE TRIGGER audit_events_no_update BEFORE UPDATE ON public.audit_events FOR EACH ROW EXECUTE FUNCTION audit_events_no_update()"
+        }
+      ]
     }
   ],
   "relations": [
@@ -3636,6 +3805,14 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    }
+  ],
+  "functions": [
+    {
+      "name": "public.audit_events_no_update",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
     }
   ],
   "driver": {

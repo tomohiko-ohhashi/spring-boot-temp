@@ -1,5 +1,7 @@
 package com.example.app.auth;
 
+import com.example.app.audit.AuditAction;
+import com.example.app.audit.AuditLog;
 import com.example.app.common.ConflictException;
 import com.example.app.notification.NotificationService;
 import com.example.app.terms.TermsService;
@@ -22,16 +24,19 @@ class RegistrationService {
   private final PasswordEncoder passwordEncoder;
   private final TermsService terms;
   private final NotificationService notifications;
+  private final AuditLog audit;
 
   RegistrationService(
       UserMapper users,
       PasswordEncoder passwordEncoder,
       TermsService terms,
-      NotificationService notifications) {
+      NotificationService notifications,
+      AuditLog audit) {
     this.users = users;
     this.passwordEncoder = passwordEncoder;
     this.terms = terms;
     this.notifications = notifications;
+    this.audit = audit;
   }
 
   /**
@@ -57,6 +62,11 @@ class RegistrationService {
       throw alreadyRegistered();
     }
     terms.acceptCurrent(user.id());
+    audit
+        .event(AuditAction.ACCOUNT_CREATED)
+        .actor(user.id(), user.email())
+        .target("user", user.id())
+        .record();
     notifications.notify(
         user.id(),
         "Welcome, " + user.displayName(),

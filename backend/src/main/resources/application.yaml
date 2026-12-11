@@ -169,6 +169,10 @@ app:
   cart:
     ttl: 7d # an untouched cart is dropped after this
     max-lines: 50
+  audit:
+    # Audit events (com.example.app.audit) are deleted after this. Long enough to look back over a
+    # year; check what your own rules require (PCI DSS: a year, some laws: longer).
+    retention: 400d
   rate-limits:
     # How often a user (or, before login, a client IP) may call the API, counted in Valkey across
     # all instances (com.example.app.ratelimit). "limit" calls may come at once; after that one

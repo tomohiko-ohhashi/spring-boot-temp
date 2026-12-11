@@ -1,5 +1,7 @@
 package com.example.app.notification;
 
+import com.example.app.audit.AuditAction;
+import com.example.app.audit.AuditLog;
 import com.example.app.common.Cursor;
 import com.example.app.common.CursorPage;
 import com.example.app.common.CursorQuery;
@@ -37,16 +39,19 @@ public class NotificationService {
   private final PushService push;
   private final Clock clock;
   private final Duration readRetention;
+  private final AuditLog audit;
 
   NotificationService(
       NotificationMapper notifications,
       PushService push,
       Clock clock,
-      @Value("${app.notifications.read-retention}") Duration readRetention) {
+      @Value("${app.notifications.read-retention}") Duration readRetention,
+      AuditLog audit) {
     this.notifications = notifications;
     this.push = push;
     this.clock = clock;
     this.readRetention = readRetention;
+    this.audit = audit;
   }
 
   /**
@@ -65,6 +70,11 @@ public class NotificationService {
   int notifyEveryone(String title, String body, @Nullable String link) {
     int count = notifications.insertForAllUsers(title, body, link);
     push.sendToEveryoneLater(pushMessage(title, body, link));
+    audit
+        .event(AuditAction.NOTICE_SENT)
+        .detail("title", title)
+        .detail("recipients", count)
+        .record();
     return count;
   }
 

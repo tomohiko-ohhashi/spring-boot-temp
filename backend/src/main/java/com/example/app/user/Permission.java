@@ -16,5 +16,7 @@ public enum Permission {
   /** Maintain the product catalog: see every product, add, edit, stop selling. */
   PRODUCT_WRITE,
   /** Send a notice to every user (it appears under their bell). */
-  NOTICE_SEND
+  NOTICE_SEND,
+  /** Read the audit log: who did what, when and from which IP address. */
+  AUDIT_READ
 }

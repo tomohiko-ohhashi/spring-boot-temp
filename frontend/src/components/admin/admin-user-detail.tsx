@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeftIcon, LaptopIcon } from "lucide-react";
+import { ArrowLeftIcon, LaptopIcon, ScrollTextIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -85,6 +85,15 @@ export function AdminUserDetail() {
               </div>
             ))}
           </dl>
+          {can(me, "AUDIT_READ") && (
+            <Link
+              href={`/admin/audit?user=${user.id}`}
+              className="mt-4 flex items-center gap-1 text-sm hover:underline"
+            >
+              <ScrollTextIcon className="size-4" aria-hidden />
+              Audit log for this user
+            </Link>
+          )}
         </CardContent>
       </Card>
 

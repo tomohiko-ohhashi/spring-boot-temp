@@ -1,5 +1,7 @@
 package com.example.app.auth;
 
+import com.example.app.audit.AuditAction;
+import com.example.app.audit.AuditLog;
 import com.example.app.common.InvalidLinkException;
 import com.example.app.config.SecurityProperties;
 import com.example.app.mail.Mailer;
@@ -31,6 +33,7 @@ public class PasswordResetService {
   private final LoginThrottle loginThrottle;
   private final SecurityProperties properties;
   private final Clock clock;
+  private final AuditLog audit;
 
   PasswordResetService(
       EmailTokens tokens,
@@ -40,7 +43,8 @@ public class PasswordResetService {
       DeviceSessions deviceSessions,
       LoginThrottle loginThrottle,
       SecurityProperties properties,
-      Clock clock) {
+      Clock clock,
+      AuditLog audit) {
     this.tokens = tokens;
     this.users = users;
     this.mailer = mailer;
@@ -49,6 +53,7 @@ public class PasswordResetService {
     this.loginThrottle = loginThrottle;
     this.properties = properties;
     this.clock = clock;
+    this.audit = audit;
   }
 
   /** Emails a reset link if the address belongs to an enabled account. Otherwise does nothing. */
@@ -108,5 +113,10 @@ public class PasswordResetService {
     tokens.revokeEmailVerification(userId);
     loginThrottle.clearEmail(user.email());
     deviceSessions.endAllExcept(user.email(), null);
+    audit
+        .event(AuditAction.PASSWORD_RESET)
+        .actor(user.id(), user.email())
+        .target("user", user.id())
+        .record();
   }
 }
