@@ -44,6 +44,8 @@ spring:
 app:
   security:
     secure-cookies: true
+    # Required: no default in production (see infra/terraform/app/mfa.tf).
+    mfa-encryption-key: ${MFA_ENCRYPTION_KEY}
 
 springdoc:
   api-docs:

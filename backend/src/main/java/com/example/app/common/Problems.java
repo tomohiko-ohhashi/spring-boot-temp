@@ -24,6 +24,12 @@ public final class Problems {
   /** Wrong email or password (the same for both, so accounts cannot be probed). */
   public static final String INVALID_CREDENTIALS = "invalid-credentials";
 
+  /**
+   * The email and password were right, and the account has two-factor authentication on: send the
+   * login again with {@code code}.
+   */
+  public static final String MFA_REQUIRED = "mfa-required";
+
   /** Logged in, but not allowed to do this. */
   public static final String FORBIDDEN = "forbidden";
 

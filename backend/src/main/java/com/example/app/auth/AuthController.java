@@ -13,6 +13,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.time.Clock;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -50,6 +51,7 @@ public class AuthController {
   private final RegistrationService registrationService;
   private final EmailVerificationService emailVerification;
   private final LoginThrottle loginThrottle;
+  private final MfaService mfa;
   private final UserMapper users;
   private final Clock clock;
   private final RolePermissions rolePermissions;
@@ -64,6 +66,7 @@ public class AuthController {
       RegistrationService registrationService,
       EmailVerificationService emailVerification,
       LoginThrottle loginThrottle,
+      MfaService mfa,
       UserMapper users,
       RolePermissions rolePermissions,
       Clock clock) {
@@ -72,6 +75,7 @@ public class AuthController {
     this.registrationService = registrationService;
     this.emailVerification = emailVerification;
     this.loginThrottle = loginThrottle;
+    this.mfa = mfa;
     this.users = users;
     this.rolePermissions = rolePermissions;
     this.clock = clock;
@@ -83,7 +87,11 @@ public class AuthController {
     return new AuthDtos.CsrfResponse(token.getHeaderName(), token.getToken());
   }
 
-  @Operation(summary = "Log in with email and password")
+  @Operation(
+      summary = "Log in with email and password",
+      description =
+          "With two-factor authentication on, the first try answers 401 mfa-required; send the"
+              + " same request again with code. A wrong code is 400 validation-failed on code.")
   @PostMapping(ApiPaths.AUTH_LOGIN)
   public UserResponse login(
       @Valid @RequestBody AuthDtos.LoginRequest body,
@@ -103,11 +111,12 @@ public class AuthController {
       loginThrottle.recordFailure(email, clientIp);
       throw e;
     }
-    loginThrottle.recordSuccess(email, clientIp);
-    startSession(authentication, request, response);
     if (!(authentication.getPrincipal() instanceof AppUserPrincipal principal)) {
       throw new IllegalStateException("Unexpected principal after login");
     }
+    checkSecondFactor(principal, body.code(), email, clientIp);
+    loginThrottle.recordSuccess(email, clientIp);
+    startSession(authentication, request, response);
     users.recordLogin(principal.id(), clock.instant());
     return currentUser(principal);
   }
@@ -120,7 +129,7 @@ public class AuthController {
       HttpServletRequest request,
       HttpServletResponse response) {
     emailVerification.sendLink(registrationService.register(body));
-    return login(new AuthDtos.LoginRequest(body.email(), body.password()), request, response);
+    return login(new AuthDtos.LoginRequest(body.email(), body.password(), null), request, response);
   }
 
   @Operation(summary = "The logged-in user")
@@ -149,6 +158,30 @@ public class AuthController {
                 HttpStatus.UNAUTHORIZED,
                 Problems.INVALID_CREDENTIALS,
                 "Invalid email or password."));
+  }
+
+  /**
+   * With two-factor authentication on, a right password is not enough: no session starts until a
+   * code is sent too. A wrong code counts as a failed login.
+   */
+  private void checkSecondFactor(
+      AppUserPrincipal principal, @Nullable String code, String email, String clientIp) {
+    if (!mfa.isEnabled(principal.id())) {
+      return;
+    }
+    if (code == null || code.isBlank()) {
+      throw new MfaRequiredException();
+    }
+    if (!mfa.verifyLogin(principal.id(), code)) {
+      loginThrottle.recordFailure(email, clientIp);
+      throw MfaService.wrongCode();
+    }
+  }
+
+  @ExceptionHandler(MfaRequiredException.class)
+  ResponseEntity<ProblemDetail> handleMfaRequired(MfaRequiredException e) {
+    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+        .body(Problems.of(HttpStatus.UNAUTHORIZED, Problems.MFA_REQUIRED, e.getMessage()));
   }
 
   private void startSession(

@@ -67,6 +67,7 @@ resource "aws_ecs_task_definition" "backend" {
     secrets = concat([
       { name = "DB_PASSWORD", valueFrom = aws_secretsmanager_secret.db["app"].arn },
       { name = "DB_MIGRATION_PASSWORD", valueFrom = aws_secretsmanager_secret.db["master"].arn },
+      { name = "MFA_ENCRYPTION_KEY", valueFrom = aws_secretsmanager_secret.mfa_key.arn },
     ], local.mail_secrets)
     # Tomcat needs a writable temp directory even with a read-only root filesystem.
     mountPoints      = [{ sourceVolume = "tmp", containerPath = "/tmp" }]

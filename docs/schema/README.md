@@ -13,6 +13,8 @@
 | [public.login_attempts](public.login_attempts.md)                       | 5       | Failed logins per (email, client IP) for the lockout              | BASE TABLE |
 | [public.products](public.products.md)                                   | 8       | Sample catalog for the cart (carts themselves live in Valkey)     | BASE TABLE |
 | [public.email_tokens](public.email_tokens.md)                           | 6       | One-time links sent by email                                      | BASE TABLE |
+| [public.user_totp](public.user_totp.md)                                 | 5       | Authenticator app (TOTP) of a user                                | BASE TABLE |
+| [public.user_backup_codes](public.user_backup_codes.md)                 | 3       | Backup codes for two-factor authentication                        | BASE TABLE |
 
 ## Relations
 
@@ -24,6 +26,8 @@ erDiagram
 "public.notes" }o--|| "public.users" : "FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE"
 "public.spring_session_attributes" }o--|| "public.spring_session" : "FOREIGN KEY (session_primary_id) REFERENCES spring_session(primary_id) ON DELETE CASCADE"
 "public.email_tokens" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+"public.user_totp" |o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+"public.user_backup_codes" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 
 "public.roles" {
   varchar_16_ name
@@ -93,6 +97,18 @@ erDiagram
   varchar_254_ new_email
   timestamp_with_time_zone expires_at
   timestamp_with_time_zone created_at
+}
+"public.user_totp" {
+  uuid user_id FK
+  bytea secret
+  timestamp_with_time_zone enabled_at
+  bigint last_used_step
+  timestamp_with_time_zone created_at
+}
+"public.user_backup_codes" {
+  uuid user_id FK
+  bytea code_hash
+  timestamp_with_time_zone used_at
 }
 ```
 

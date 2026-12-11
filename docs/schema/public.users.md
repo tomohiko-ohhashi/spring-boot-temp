@@ -6,19 +6,19 @@ Application users (log in with email + password)
 
 ## Columns
 
-| Name              | Type                     | Default                   | Nullable | Children                                                                      | Parents                         | Comment                                                |
-| ----------------- | ------------------------ | ------------------------- | -------- | ----------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------ |
-| id                | uuid                     | uuidv7()                  | false    | [public.notes](public.notes.md) [public.email_tokens](public.email_tokens.md) |                                 |                                                        |
-| email             | varchar(254)             |                           | false    |                                                                               |                                 | Stored lower-cased; unique regardless of case          |
-| display_name      | varchar(100)             |                           | false    |                                                                               |                                 |                                                        |
-| password_hash     | varchar(255)             |                           | false    |                                                                               |                                 | DelegatingPasswordEncoder format, e.g. {bcrypt}...     |
-| role              | varchar(16)              | 'USER'::character varying | false    |                                                                               | [public.roles](public.roles.md) | One of roles.name                                      |
-| enabled           | boolean                  | true                      | false    |                                                                               |                                 | false: an admin disabled the account; it cannot log in |
-| email_verified_at | timestamp with time zone |                           | true     |                                                                               |                                 | NULL until the confirmation link is opened             |
-| last_login_at     | timestamp with time zone |                           | true     |                                                                               |                                 | Last successful password login; NULL if never          |
-| created_at        | timestamp with time zone | now()                     | false    |                                                                               |                                 |                                                        |
-| updated_at        | timestamp with time zone | now()                     | false    |                                                                               |                                 |                                                        |
-| version           | bigint                   | 0                         | false    |                                                                               |                                 | Optimistic locking counter                             |
+| Name              | Type                     | Default                   | Nullable | Children                                                                                                                                                                      | Parents                         | Comment                                                |
+| ----------------- | ------------------------ | ------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------ |
+| id                | uuid                     | uuidv7()                  | false    | [public.notes](public.notes.md) [public.email_tokens](public.email_tokens.md) [public.user_totp](public.user_totp.md) [public.user_backup_codes](public.user_backup_codes.md) |                                 |                                                        |
+| email             | varchar(254)             |                           | false    |                                                                                                                                                                               |                                 | Stored lower-cased; unique regardless of case          |
+| display_name      | varchar(100)             |                           | false    |                                                                                                                                                                               |                                 |                                                        |
+| password_hash     | varchar(255)             |                           | false    |                                                                                                                                                                               |                                 | DelegatingPasswordEncoder format, e.g. {bcrypt}...     |
+| role              | varchar(16)              | 'USER'::character varying | false    |                                                                                                                                                                               | [public.roles](public.roles.md) | One of roles.name                                      |
+| enabled           | boolean                  | true                      | false    |                                                                                                                                                                               |                                 | false: an admin disabled the account; it cannot log in |
+| email_verified_at | timestamp with time zone |                           | true     |                                                                                                                                                                               |                                 | NULL until the confirmation link is opened             |
+| last_login_at     | timestamp with time zone |                           | true     |                                                                                                                                                                               |                                 | Last successful password login; NULL if never          |
+| created_at        | timestamp with time zone | now()                     | false    |                                                                                                                                                                               |                                 |                                                        |
+| updated_at        | timestamp with time zone | now()                     | false    |                                                                                                                                                                               |                                 |                                                        |
+| version           | bigint                   | 0                         | false    |                                                                                                                                                                               |                                 | Optimistic locking counter                             |
 
 ## Constraints
 
@@ -50,6 +50,8 @@ erDiagram
 
 "public.notes" }o--|| "public.users" : "FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE"
 "public.email_tokens" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+"public.user_totp" |o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+"public.user_backup_codes" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 "public.users" }o--|| "public.roles" : "FOREIGN KEY (role) REFERENCES roles(name)"
 
 "public.users" {
@@ -81,6 +83,18 @@ erDiagram
   varchar_254_ new_email
   timestamp_with_time_zone expires_at
   timestamp_with_time_zone created_at
+}
+"public.user_totp" {
+  uuid user_id FK
+  bytea secret
+  timestamp_with_time_zone enabled_at
+  bigint last_used_step
+  timestamp_with_time_zone created_at
+}
+"public.user_backup_codes" {
+  uuid user_id FK
+  bytea code_hash
+  timestamp_with_time_zone used_at
 }
 "public.roles" {
   varchar_16_ name
