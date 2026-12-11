@@ -1,6 +1,7 @@
 package com.example.app.product;
 
 import com.example.app.common.ConflictException;
+import com.example.app.common.LikePatterns;
 import com.example.app.common.NotFoundException;
 import java.time.Clock;
 import java.util.List;
@@ -9,7 +10,6 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 /**
  * Catalog maintenance. Products are never deleted: stopping sales ({@code active = false}) keeps
@@ -28,12 +28,12 @@ class ProductAdminService {
 
   @Transactional(readOnly = true)
   List<Product> search(@Nullable String query, int limit, long offset) {
-    return products.findPage(likePattern(query), limit, offset);
+    return products.findPage(LikePatterns.contains(query), limit, offset);
   }
 
   @Transactional(readOnly = true)
   long count(@Nullable String query) {
-    return products.count(likePattern(query));
+    return products.count(LikePatterns.contains(query));
   }
 
   @Transactional
@@ -72,13 +72,5 @@ class ProductAdminService {
 
   private static ConflictException skuTaken(String sku) {
     return new ConflictException("The SKU " + sku + " is already used.");
-  }
-
-  /** The search text as a LIKE pattern part, with LIKE's own wildcards taken literally. */
-  private static @Nullable String likePattern(@Nullable String query) {
-    if (!StringUtils.hasText(query)) {
-      return null;
-    }
-    return query.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
 }

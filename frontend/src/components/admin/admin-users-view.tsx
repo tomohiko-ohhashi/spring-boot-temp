@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -19,6 +21,7 @@ import { ApiError } from "@/lib/api/problem";
 import { can } from "@/lib/permissions";
 import {
   type User,
+  type UserFilter,
   useAdminRoles,
   useAdminUsers,
   useChangeUserRole,
@@ -29,7 +32,8 @@ import { roleLabel } from "@/lib/roles";
 
 export function AdminUsersView() {
   const [page, setPage] = useState(0);
-  const users = useAdminUsers(page);
+  const [filter, setFilter] = useState<UserFilter>({ q: "", role: "", enabled: "" });
+  const users = useAdminUsers(filter, page);
   const { data: me } = useCurrentUser();
   const canWrite = can(me, "USER_WRITE");
 
@@ -52,8 +56,16 @@ export function AdminUsersView() {
           You can look at users. Changing roles needs the USER_WRITE permission.
         </p>
       )}
+      <UserFilterForm
+        onSearch={(next) => {
+          setFilter(next);
+          setPage(0);
+        }}
+      />
       {users.isPending ? (
         <Skeleton className="h-48" />
+      ) : users.data.content.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No user matches.</p>
       ) : (
         <Table>
           <TableHeader>
@@ -62,7 +74,7 @@ export function AdminUsersView() {
               <TableHead>Email</TableHead>
               <TableHead>Role</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="text-right">Joined</TableHead>
+              <TableHead className="text-right">Last login</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -101,7 +113,11 @@ function UserRow({ user, editable }: { user: User; editable: boolean }) {
   return (
     <TableRow>
       <TableCell className="font-medium">{user.displayName}</TableCell>
-      <TableCell>{user.email}</TableCell>
+      <TableCell>
+        <Link href={`/admin/users/${user.id}`} className="underline-offset-4 hover:underline">
+          {user.email}
+        </Link>
+      </TableCell>
       <TableCell>
         {editable && roles.data ? (
           <select
@@ -149,10 +165,58 @@ function UserRow({ user, editable }: { user: User; editable: boolean }) {
           )}
         </div>
       </TableCell>
-      <TableCell className="text-right">{new Date(user.createdAt).toLocaleDateString()}</TableCell>
+      <TableCell className="text-right">
+        {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : "Never"}
+      </TableCell>
     </TableRow>
   );
 }
+
+/** Search by email or name, and narrow down by role and status. */
+function UserFilterForm({ onSearch }: { onSearch: (filter: UserFilter) => void }) {
+  const roles = useAdminRoles();
+  return (
+    <form
+      role="search"
+      className="flex flex-wrap gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        onSearch({
+          q: String(form.get("q")).trim(),
+          role: String(form.get("role")) as UserFilter["role"],
+          enabled: String(form.get("enabled")) as UserFilter["enabled"],
+        });
+      }}
+    >
+      <Input
+        name="q"
+        type="search"
+        aria-label="Search email or name"
+        placeholder="Email or name"
+        className="w-56"
+      />
+      <select name="role" aria-label="Role" className={selectClass} defaultValue="">
+        <option value="">Every role</option>
+        {roles.data?.map((role) => (
+          <option key={role.name} value={role.name}>
+            {roleLabel(role.name)}
+          </option>
+        ))}
+      </select>
+      <select name="enabled" aria-label="Status" className={selectClass} defaultValue="">
+        <option value="">Any status</option>
+        <option value="true">Active</option>
+        <option value="false">Disabled</option>
+      </select>
+      <Button type="submit" variant="outline">
+        Search
+      </Button>
+    </form>
+  );
+}
+
+const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
 function RolesCard() {
   const roles = useAdminRoles();

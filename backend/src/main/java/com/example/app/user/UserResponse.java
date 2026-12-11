@@ -4,12 +4,14 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Public view of a user. Never exposes the password hash or lock state.
  *
  * @param emailVerified whether the user opened the confirmation link sent to {@code email}
  * @param enabled false when an admin disabled the account
+ * @param lastLoginAt the last successful login, if any
  * @param permissions what the user's role may do; the frontend hides what is not allowed (the
  *     backend still checks every call)
  */
@@ -21,6 +23,7 @@ public record UserResponse(
     List<Permission> permissions,
     boolean emailVerified,
     boolean enabled,
+    @Nullable Instant lastLoginAt,
     Instant createdAt) {
 
   public static UserResponse from(User user, Set<Permission> permissions) {
@@ -32,6 +35,7 @@ public record UserResponse(
         permissions.stream().sorted().toList(),
         user.emailVerifiedAt() != null,
         user.enabled(),
+        user.lastLoginAt(),
         user.createdAt());
   }
 }

@@ -49,6 +49,7 @@ erDiagram
   varchar_16_ role FK
   boolean enabled
   timestamp_with_time_zone email_verified_at
+  timestamp_with_time_zone last_login_at
   timestamp_with_time_zone created_at
   timestamp_with_time_zone updated_at
   bigint version

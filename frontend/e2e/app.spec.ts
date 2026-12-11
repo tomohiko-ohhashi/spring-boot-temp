@@ -212,12 +212,12 @@ test("support can look at users; an admin can change roles", async ({ page }) =>
   await expect(page).toHaveURL(/\/notes$/);
   await page.getByRole("link", { name: "Admin", exact: true }).click();
   await expect(page.getByRole("cell", { name: email })).toBeVisible();
-  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await expect(page.getByRole("table").getByRole("combobox")).toHaveCount(0);
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
 
-  await page.getByLabel("Email").fill("admin@example.com");
+  await page.getByLabel("Email", { exact: true }).fill("admin@example.com");
   await page.getByLabel("Password").fill("admin-password");
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/(notes|admin)$/);
@@ -265,4 +265,41 @@ test("an admin adds a product, then stops selling it", async ({ page }) => {
   await page.getByRole("link", { name: "Shop", exact: true }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Coffee mug" })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
+});
+
+test("an admin finds a user, emails a reset link and logs them out everywhere", async ({
+  page,
+  browser,
+}) => {
+  const email = `e2e-find-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const other = await browser.newContext();
+  const userPage = await other.newPage();
+  await userPage.goto("/register");
+  await userPage.getByLabel("Name").fill("Findable");
+  await userPage.getByLabel("Email").fill(email);
+  await userPage.getByLabel("Password").fill("correct-horse-battery");
+  await userPage.getByRole("button", { name: "Create account" }).click();
+  await expect(userPage).toHaveURL(/\/notes$/);
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("admin@example.com");
+  await page.getByLabel("Password").fill("admin-password");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+  await page.goto("/admin");
+  await page.getByLabel("Search email or name").fill(email);
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("link", { name: email }).click();
+
+  await expect(page.getByRole("heading", { name: "Findable" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Devices" }).getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("button", { name: "Email a password reset link" }).click();
+  await expect(page.getByText(`A reset link was emailed to ${email}.`)).toBeVisible();
+  await page.getByRole("button", { name: "Log out everywhere" }).click();
+  await expect(page.getByText(`${email} was logged out everywhere.`)).toBeVisible();
+  await expect(page.getByText("Not logged in anywhere.")).toBeVisible();
+
+  await userPage.reload();
+  await expect(userPage).toHaveURL(/\/login/);
+  await other.close();
 });

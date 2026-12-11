@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.jspecify.annotations.Nullable;
 
 /** SQL lives in resources/mapper/UserMapper.xml. */
 @Mapper
@@ -58,7 +59,19 @@ public interface UserMapper {
   Optional<User> updateEnabled(
       @Param("id") UUID id, @Param("enabled") boolean enabled, @Param("now") Instant now);
 
-  List<User> findPage(@Param("limit") int limit, @Param("offset") long offset);
+  /** Remembers a successful login, shown to admins. */
+  void recordLogin(@Param("id") UUID id, @Param("now") Instant now);
 
-  long count();
+  List<User> findPage(
+      @Param("search") UserFilter search, @Param("limit") int limit, @Param("offset") long offset);
+
+  long count(@Param("search") UserFilter search);
+
+  /**
+   * Which users to list; null fields do not filter.
+   *
+   * @param query part of the email or name, as a LIKE pattern part with {@code %} and {@code _}
+   *     escaped
+   */
+  record UserFilter(@Nullable String query, @Nullable Role role, @Nullable Boolean enabled) {}
 }

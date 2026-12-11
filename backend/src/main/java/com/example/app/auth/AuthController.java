@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.time.Clock;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -50,6 +51,7 @@ public class AuthController {
   private final EmailVerificationService emailVerification;
   private final LoginThrottle loginThrottle;
   private final UserMapper users;
+  private final Clock clock;
   private final RolePermissions rolePermissions;
   private final SecurityContextRepository contextRepository =
       new HttpSessionSecurityContextRepository();
@@ -63,7 +65,8 @@ public class AuthController {
       EmailVerificationService emailVerification,
       LoginThrottle loginThrottle,
       UserMapper users,
-      RolePermissions rolePermissions) {
+      RolePermissions rolePermissions,
+      Clock clock) {
     this.authenticationManager = authenticationManager;
     this.sessionStrategy = sessionStrategy;
     this.registrationService = registrationService;
@@ -71,6 +74,7 @@ public class AuthController {
     this.loginThrottle = loginThrottle;
     this.users = users;
     this.rolePermissions = rolePermissions;
+    this.clock = clock;
   }
 
   @Operation(summary = "Issue a CSRF token (also set as the XSRF-TOKEN cookie)")
@@ -104,6 +108,7 @@ public class AuthController {
     if (!(authentication.getPrincipal() instanceof AppUserPrincipal principal)) {
       throw new IllegalStateException("Unexpected principal after login");
     }
+    users.recordLogin(principal.id(), clock.instant());
     return currentUser(principal);
   }
 

@@ -15,6 +15,7 @@ Application users (log in with email + password)
 | role              | varchar(16)              | 'USER'::character varying | false    |                                                                               | [public.roles](public.roles.md) | One of roles.name                                      |
 | enabled           | boolean                  | true                      | false    |                                                                               |                                 | false: an admin disabled the account; it cannot log in |
 | email_verified_at | timestamp with time zone |                           | true     |                                                                               |                                 | NULL until the confirmation link is opened             |
+| last_login_at     | timestamp with time zone |                           | true     |                                                                               |                                 | Last successful password login; NULL if never          |
 | created_at        | timestamp with time zone | now()                     | false    |                                                                               |                                 |                                                        |
 | updated_at        | timestamp with time zone | now()                     | false    |                                                                               |                                 |                                                        |
 | version           | bigint                   | 0                         | false    |                                                                               |                                 | Optimistic locking counter                             |
@@ -59,6 +60,7 @@ erDiagram
   varchar_16_ role FK
   boolean enabled
   timestamp_with_time_zone email_verified_at
+  timestamp_with_time_zone last_login_at
   timestamp_with_time_zone created_at
   timestamp_with_time_zone updated_at
   bigint version

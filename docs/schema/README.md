@@ -6,7 +6,7 @@
 | ----------------------------------------------------------------------- | ------- | ----------------------------------------------------------------- | ---------- |
 | [public.roles](public.roles.md)                                         | 2       | Roles a user can have (one per user)                              | BASE TABLE |
 | [public.role_permissions](public.role_permissions.md)                   | 2       | Which role has which permission (com.example.app.user.Permission) | BASE TABLE |
-| [public.users](public.users.md)                                         | 10      | Application users (log in with email + password)                  | BASE TABLE |
+| [public.users](public.users.md)                                         | 11      | Application users (log in with email + password)                  | BASE TABLE |
 | [public.notes](public.notes.md)                                         | 7       | Sample feature: notes, visible only to their owner                | BASE TABLE |
 | [public.spring_session](public.spring_session.md)                       | 7       | Spring Session JDBC: one row per HTTP session                     | BASE TABLE |
 | [public.spring_session_attributes](public.spring_session_attributes.md) | 3       | Spring Session JDBC: serialized session attributes                | BASE TABLE |
@@ -41,6 +41,7 @@ erDiagram
   varchar_16_ role FK
   boolean enabled
   timestamp_with_time_zone email_verified_at
+  timestamp_with_time_zone last_login_at
   timestamp_with_time_zone created_at
   timestamp_with_time_zone updated_at
   bigint version

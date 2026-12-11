@@ -257,6 +257,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/users/{id}/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a user a password reset link
+         * @description Admins never set passwords; the user picks one through the link. 409 for a disabled user or yourself, 429 when a link was sent a moment ago.
+         */
+        post: operations["sendPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/products": {
         parameters: {
             query?: never;
@@ -411,8 +431,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** All users, newest first */
+        /** Users, newest first; q matches email or name, role and enabled filter */
         get: operations["list_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One user with their logged-in devices */
+        get: operations["get_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -451,6 +488,26 @@ export interface paths {
         post?: never;
         /** Log out every other device */
         delete: operations["endOtherSessions"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Log a user out everywhere
+         * @description For a lost device or a suspected break-in. Not yourself.
+         */
+        delete: operations["endSessions"];
         options?: never;
         head?: never;
         patch?: never;
@@ -537,6 +594,8 @@ export interface components {
             permissions: ("USER_READ" | "USER_WRITE" | "PRODUCT_WRITE")[];
             emailVerified: boolean;
             enabled: boolean;
+            /** Format: date-time */
+            lastLoginAt: string;
             /** Format: date-time */
             createdAt: string;
         };
@@ -645,6 +704,20 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        SessionResponse: {
+            id: string;
+            current: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastActiveAt: string;
+            userAgent: string;
+            ipAddress: string;
+        };
+        UserDetailResponse: {
+            user: components["schemas"]["UserResponse"];
+            sessions: components["schemas"]["SessionResponse"][];
+        };
         RoleResponse: {
             /** @enum {string} */
             name: "USER" | "SUPPORT" | "ADMIN";
@@ -661,16 +734,6 @@ export interface components {
             totalElements: number;
             /** Format: int32 */
             totalPages: number;
-        };
-        SessionResponse: {
-            id: string;
-            current: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            lastActiveAt: string;
-            userAgent: string;
-            ipAddress: string;
         };
         /** @description RFC 9457 problem details. Switch on `type`, show `detail`. */
         Problem: {
@@ -1440,6 +1503,44 @@ export interface operations {
             };
         };
     };
+    sendPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_1: {
         parameters: {
             query?: {
@@ -1837,6 +1938,9 @@ export interface operations {
             query?: {
                 page?: number | null;
                 size?: number | null;
+                q?: string | null;
+                role?: "USER" | "SUPPORT" | "ADMIN" | null;
+                enabled?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -1851,6 +1955,46 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResponseUserResponse"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UserDetailResponse"];
                 };
             };
             /** @description Client error */
@@ -1954,6 +2098,44 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    endSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;

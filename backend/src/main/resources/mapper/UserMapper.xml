@@ -4,8 +4,8 @@
 
   <!-- Columns map to the User record by name (map-underscore-to-camel-case). -->
   <sql id="columns">
-    id, email, display_name, password_hash, role, enabled, email_verified_at, created_at, updated_at,
-    version
+    id, email, display_name, password_hash, role, enabled, email_verified_at, last_login_at,
+    created_at, updated_at, version
   </sql>
 
   <select id="findById" resultType="com.example.app.user.User">
@@ -85,14 +85,31 @@
     RETURNING <include refid="columns"/>
   </select>
 
+  <!-- Not a change the user made, so updated_at and version stay as they are. -->
+  <update id="recordLogin">
+    UPDATE users SET last_login_at = #{now} WHERE id = #{id}
+  </update>
+
+  <!-- query is a LIKE pattern part with % and _ already escaped. -->
+  <sql id="matches">
+    <where>
+      <if test="search.query != null">
+        (email ILIKE '%' || #{search.query} || '%' OR display_name ILIKE '%' || #{search.query} || '%')
+      </if>
+      <if test="search.role != null">AND role = #{search.role}</if>
+      <if test="search.enabled != null">AND enabled = #{search.enabled}</if>
+    </where>
+  </sql>
+
   <select id="findPage" resultType="com.example.app.user.User">
     SELECT <include refid="columns"/>
     FROM users
+    <include refid="matches"/>
     ORDER BY created_at DESC, id DESC
     LIMIT #{limit} OFFSET #{offset}
   </select>
 
   <select id="count" resultType="long">
-    SELECT count(*) FROM users
+    SELECT count(*) FROM users <include refid="matches"/>
   </select>
 </mapper>

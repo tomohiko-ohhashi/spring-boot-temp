@@ -184,6 +184,12 @@
           "comment": "NULL until the confirmation link is opened"
         },
         {
+          "name": "last_login_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "Last successful password login; NULL if never"
+        },
+        {
           "name": "created_at",
           "type": "timestamp with time zone",
           "nullable": false,
