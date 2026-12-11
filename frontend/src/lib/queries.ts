@@ -33,6 +33,7 @@ export type AdminProduct = components["schemas"]["ProductAdminResponse"];
 export type ProductInput = components["schemas"]["ProductRequest"];
 export type AppNotification = components["schemas"]["NotificationResponse"];
 export type Attachment = components["schemas"]["AttachmentResponse"];
+export type AdminSetting = components["schemas"]["SettingResponse"];
 
 export const queryKeys = {
   me: ["me"] as const,
@@ -43,6 +44,8 @@ export const queryKeys = {
   adminRoles: ["admin", "roles"] as const,
   adminProducts: (q: string, page: number) => ["admin", "products", q, page] as const,
   auditEvents: (filter: AuditFilter) => ["admin", "audit-events", filter] as const,
+  adminSettings: ["admin", "settings"] as const,
+  publicSettings: ["settings", "public"] as const,
   cart: ["cart"] as const,
   exchangeRates: ["exchange-rates"] as const,
   sessions: ["account", "sessions"] as const,
@@ -857,4 +860,69 @@ export async function syncPushSubscription(userId: string): Promise<void> {
   if (!serverKey) return;
   if (!madeWithKey(subscription, serverKey)) subscription = await subscribe(serverKey, userId);
   await savePushSubscription(subscription);
+}
+
+/**
+ * Sign-up open and the announcement, for every page with or without login. Changes reach open
+ * pages within a few minutes, or at once on the admin's own.
+ */
+export function usePublicSettings() {
+  return useQuery({
+    queryKey: queryKeys.publicSettings,
+    queryFn: async () => unwrap(await api.GET("/api/settings/public")),
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+  });
+}
+
+/** Every setting with its value and default (needs SETTINGS_WRITE). */
+export function useAdminSettings() {
+  return useQuery({
+    queryKey: queryKeys.adminSettings,
+    queryFn: async () => unwrap(await api.GET("/api/admin/settings")),
+  });
+}
+
+function useInvalidateSettings() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminSettings }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.publicSettings }),
+    ]);
+}
+
+/** Send the version that was shown (null at the default); 409 means someone else saved first. */
+export function useChangeSetting() {
+  const invalidate = useInvalidateSettings();
+  return useMutation({
+    mutationFn: async ({
+      key,
+      ...body
+    }: {
+      key: string;
+      value: string;
+      version: number | null;
+    }) => {
+      validate(v.zSettingChangeRequest, body);
+      return unwrap(
+        await api.PUT("/api/admin/settings/{key}", { params: { path: { key } }, body }),
+      );
+    },
+    onSettled: invalidate,
+  });
+}
+
+/** Back to the default; 409 when someone else saved first. */
+export function useResetSetting() {
+  const invalidate = useInvalidateSettings();
+  return useMutation({
+    mutationFn: async ({ key, version }: { key: string; version: number }) =>
+      unwrap(
+        await api.DELETE("/api/admin/settings/{key}", {
+          params: { path: { key }, query: { version } },
+        }),
+      ),
+    onSettled: invalidate,
+  });
 }

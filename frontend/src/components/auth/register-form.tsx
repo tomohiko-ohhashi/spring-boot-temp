@@ -10,7 +10,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/forms/password-input";
 import { ApiError } from "@/lib/api/problem";
-import { useRegister } from "@/lib/queries";
+import { usePublicSettings, useRegister } from "@/lib/queries";
 import { offerToSavePassword } from "@/lib/save-password";
 import { useHydrated } from "@/lib/use-hydrated";
 
@@ -20,6 +20,7 @@ export function RegisterForm() {
   const register = useRegister();
   const [error, setError] = useState<ApiError | Error>();
   const [acceptTerms, setAcceptTerms] = useState(false);
+  const settings = usePublicSettings();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,6 +41,20 @@ export function RegisterForm() {
   const fieldError = (name: string) =>
     error instanceof ApiError ? error.fieldError(name) : undefined;
   const generalError = error && !(error instanceof ApiError && error.problem.errors);
+
+  if (settings.data?.signUpOpen === false) {
+    return (
+      <Alert>
+        <AlertDescription>
+          Sign-up is closed for now. If you already have an account,{" "}
+          <Link href="/login" className="underline underline-offset-4">
+            log in
+          </Link>
+          .
+        </AlertDescription>
+      </Alert>
+    );
+  }
 
   return (
     <form method="post" onSubmit={onSubmit} noValidate>

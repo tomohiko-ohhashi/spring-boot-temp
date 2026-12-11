@@ -6,11 +6,10 @@ import org.springframework.util.unit.DataSize;
 
 /**
  * Attachment limits ({@code app.attachments.*}). The frontend reads them from the list response, so
- * they are only set here.
+ * they are only set here. How many files a note may have is a setting admins change on screen
+ * ({@link com.example.app.settings.Setting#ATTACHMENTS_PER_NOTE}).
  *
  * @param maxSize the largest file; spring.servlet.multipart.max-file-size must not be smaller
- * @param maxPerNote how many files one note may have
  */
 @ConfigurationProperties("app.attachments")
-public record AttachmentProperties(
-    @DefaultValue("10MB") DataSize maxSize, @DefaultValue("10") int maxPerNote) {}
+public record AttachmentProperties(@DefaultValue("10MB") DataSize maxSize) {}

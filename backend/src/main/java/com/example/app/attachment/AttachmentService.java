@@ -7,6 +7,8 @@ import com.example.app.common.InvalidFieldException;
 import com.example.app.common.NotFoundException;
 import com.example.app.note.NoteDeletedEvent;
 import com.example.app.note.NoteService;
+import com.example.app.settings.Setting;
+import com.example.app.settings.Settings;
 import com.example.app.storage.ObjectStorage;
 import com.example.app.storage.StorageCleanup;
 import com.example.app.user.UserDeletedEvent;
@@ -44,6 +46,7 @@ public class AttachmentService {
   private final StorageCleanup cleanup;
   private final AttachmentProperties properties;
   private final TransactionTemplate transaction;
+  private final Settings settings;
 
   AttachmentService(
       AttachmentMapper attachments,
@@ -51,13 +54,15 @@ public class AttachmentService {
       ObjectStorage storage,
       StorageCleanup cleanup,
       AttachmentProperties properties,
-      TransactionTemplate transaction) {
+      TransactionTemplate transaction,
+      Settings settings) {
     this.attachments = attachments;
     this.notes = notes;
     this.storage = storage;
     this.cleanup = cleanup;
     this.properties = properties;
     this.transaction = transaction;
+    this.settings = settings;
   }
 
   @Transactional(readOnly = true)
@@ -66,7 +71,7 @@ public class AttachmentService {
     return new AttachmentListResponse(
         attachments.findByNote(noteId, ownerId).stream().map(AttachmentResponse::from).toList(),
         properties.maxSize().toBytes(),
-        properties.maxPerNote(),
+        settings.number(Setting.ATTACHMENTS_PER_NOTE),
         FileTypes.EXTENSIONS);
   }
 
@@ -150,9 +155,9 @@ public class AttachmentService {
   }
 
   private void checkRoom(UUID noteId) {
-    if (attachments.countByNote(noteId) >= properties.maxPerNote()) {
-      throw new ConflictException(
-          "A note can have up to " + properties.maxPerNote() + " attachments.");
+    int max = settings.number(Setting.ATTACHMENTS_PER_NOTE);
+    if (attachments.countByNote(noteId) >= max) {
+      throw new ConflictException("A note can have up to " + max + " attachments.");
     }
   }
 

@@ -66,7 +66,7 @@ public class SecurityConfig {
       ApplicationEventPublisher events,
       AuditLog audit) {
     http.authorizeHttpRequests(auth ->
-            auth.requestMatchers(HttpMethod.GET, ApiPaths.AUTH_CSRF)
+            auth.requestMatchers(HttpMethod.GET, ApiPaths.AUTH_CSRF, ApiPaths.SETTINGS_PUBLIC)
                 .permitAll()
                 .requestMatchers(
                     HttpMethod.POST,

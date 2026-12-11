@@ -135,7 +135,7 @@ app:
     create-bucket: true
   attachments:
     max-size: ${ATTACHMENT_MAX_SIZE:10MB}
-    max-per-note: 10
+    # Files per note is a setting admins change on screen (settings.Setting).
   notifications:
     read-retention: 90d # read notifications are deleted after this (unread ones stay)
   exchange-rates:

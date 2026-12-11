@@ -194,7 +194,7 @@ Code checks **permissions**, never role names. Each user has one role; the `role
 |---|---|
 | USER | (none: only their own data) |
 | SUPPORT | `USER_READ` |
-| ADMIN | `USER_READ`, `USER_WRITE`, `PRODUCT_WRITE`, `NOTICE_SEND`, `AUDIT_READ` |
+| ADMIN | `USER_READ`, `USER_WRITE`, `PRODUCT_WRITE`, `NOTICE_SEND`, `AUDIT_READ`, `SETTINGS_WRITE` |
 
 ```java
 @RequirePermission(Permission.USER_WRITE)
@@ -294,7 +294,7 @@ thumbnails; other files download.
 | Upload | `POST /api/notes/{noteId}/attachments`, multipart, field `file`. The file goes through the backend, so the bucket stays private and no CORS or extra CSP is needed |
 | Download | `GET /api/notes/{noteId}/attachments/{id}` streams it back after the owner check. Images open in the browser, everything else downloads (`Content-Disposition`); `nosniff` and the API's CSP stop a file from running as a page |
 | Types | Only `png jpg jpeg gif webp pdf txt csv md`, by extension, and the first bytes must match (a page renamed to `cat.png` is refused). The content type sent back comes from this list, never from the browser. No SVG or HTML: they can carry scripts |
-| Limits | 10 MB per file (`ATTACHMENT_MAX_SIZE`) and 10 files per note (`app.attachments.max-per-note`); the page checks both before sending, and the API answers 413 / 409 |
+| Limits | 10 MB per file (`ATTACHMENT_MAX_SIZE`) and 10 files per note (the `notes.attachments-per-note` setting); the page checks both before sending, and the API answers 413 / 409 |
 | Cleanup | Deleting an attachment, a note or an account deletes the files too, through the task queue (retried until storage answers). The nightly `orphanFiles` batch job sweeps up anything left over |
 | Backups | On AWS the bucket keeps old versions for `storage_noncurrent_days` (30), so a deleted or overwritten file can be brought back; with `backup_copy_region` every file is also replicated to a bucket there |
 
@@ -426,6 +426,37 @@ outlives the user it mentions. A daily job deletes events older than `app.audit.
 (400 days; check what your own rules require). Application logs are for finding bugs and are
 thrown away quickly; this table is for answering "who did this, and when?".
 
+### Settings admins change on screen
+
+Some things should change without a deploy. Admins with `SETTINGS_WRITE` change them at
+`/admin/settings`:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `sign-up.open` | on | Off: registering answers 403 and the sign-up page says sign-up is closed |
+| `announcement` | empty | One line at the top of every page, such as planned maintenance |
+| `notes.attachments-per-note` | 10 | How many files one note may have |
+
+Each setting is a constant in `settings/Setting.java` with its type (on/off, a whole number, one
+line of text), default and description; the table `app_settings` holds only values that differ
+from the default, so adding a setting needs no migration. Read one anywhere:
+
+```java
+if (!settings.isOn(Setting.SIGN_UP_OPEN)) {
+  throw new ForbiddenException("Sign-up is closed for now.");
+}
+int max = settings.number(Setting.ATTACHMENTS_PER_NOTE);
+```
+
+Values are kept in memory and read again every 30 seconds, so reading a setting on every request
+costs nothing; the instance that saved a change uses it at once, the others within 30 seconds.
+Saving sends the version that was shown, so two admins cannot overwrite each other (409), and
+every change goes to the audit log with the value before and after. `GET /api/settings/public`
+gives pages the announcement and whether sign-up is open, before login too.
+
+Keep what differs between environments (URLs, sizes of servers) and anything secret in
+`application.yaml` and environment variables: a setting is for what an admin decides.
+
 ### Talking to other systems: calling an API, receiving webhooks
 
 Two samples show both directions, with the parts that are easy to get wrong.
@@ -534,6 +565,7 @@ backend/                 Spring Boot (Gradle Kotlin DSL)
   src/main/java/.../integration   calling another API (exchange rates), receiving a webhook
   src/main/java/.../ratelimit   per-user and per-IP rate limits in Valkey
   src/main/java/.../audit   the audit log (who did what, append-only)
+  src/main/java/.../settings   settings admins change on screen
   src/main/java/.../graphql   GraphQL study sample (schema in resources/graphql)
   src/main/resources/db/migration   Flyway SQL (schema)
   src/main/resources/db/seed        demo users and products (local only)
@@ -970,7 +1002,7 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
 ### ロールと権限
 
 コードで見るのは**権限**で、ロールの名前は見ません。ユーザーはロールを1つ持ち、ロールごとの権限は
-`roles` と `role_permissions` の表にあります（USER：なし、SUPPORT：`USER_READ`、ADMIN：`USER_READ` `USER_WRITE` `PRODUCT_WRITE` `NOTICE_SEND` `AUDIT_READ`）。
+`roles` と `role_permissions` の表にあります（USER：なし、SUPPORT：`USER_READ`、ADMIN：`USER_READ` `USER_WRITE` `PRODUCT_WRITE` `NOTICE_SEND` `AUDIT_READ` `SETTINGS_WRITE`）。
 API は `@RequirePermission(Permission.USER_WRITE)` のように守ります。
 
 - 権限を足す：`user/Permission.java` に定数 → マイグレーションで `role_permissions` に行を足す → API に `@RequirePermission`
@@ -1005,7 +1037,7 @@ Admin のメニューは権限で見られる画面だけ出します（`fronten
 | 上げる | `POST /api/notes/{noteId}/attachments`（multipart、項目名 `file`）。バックエンドを通すので、バケットは非公開のまま、CORS も CSP の追加も要りません |
 | 落とす | `GET /api/notes/{noteId}/attachments/{id}`。持ち主か確かめてから流します。画像はブラウザで開き、ほかはダウンロード（`Content-Disposition`）。`nosniff` と API の CSP で、ファイルがページとして動くのを止めます |
 | 種類 | `png jpg jpeg gif webp pdf txt csv md` だけ。拡張子に加えて先頭のバイトも見ます（`cat.png` に名前を変えた HTML は断る）。返す種類はこの表から決め、ブラウザが言ってきたものは使いません。SVG・HTML は中にスクリプトを入れられるので入れていません |
-| 上限 | 1つ 10MB（`ATTACHMENT_MAX_SIZE`）、メモ1つに10個（`app.attachments.max-per-note`）。画面でも送る前に確かめ、API は 413・409 を返します |
+| 上限 | 1つ 10MB（`ATTACHMENT_MAX_SIZE`）、メモ1つに10個（設定 `notes.attachments-per-note`）。画面でも送る前に確かめ、API は 413・409 を返します |
 | 後片づけ | 添付・メモ・アカウントを消すと、ファイルもタスクキューで消します（ストレージが答えるまでやり直す）。取り残しは毎晩のバッチ `orphanFiles` が掃除します |
 | バックアップ | AWS ではバケットが古い版を `storage_noncurrent_days`（30）日残すので、消したり上書きしたりしたファイルも戻せます。`backup_copy_region` を入れると、別リージョンのバケットにも写します |
 
@@ -1096,6 +1128,27 @@ audit.event(AuditAction.USER_ROLE_CHANGED)
 行は足すだけです。`UPDATE` はトリガーが断り、外部キーもないので、ユーザーが消えても記録は残ります。
 `app.audit.retention`（400日。自分のところの決まりを確かめてください）より古いものは毎日のジョブで消します。
 アプリのログはバグ探し用ですぐ捨てるもの、こちらは「だれがいつやったか」に答えるためのものです。
+
+### 画面で変える設定
+
+デプロイせずに変えたいものは、`SETTINGS_WRITE` を持つ管理者が `/admin/settings` で変えられます。
+
+| 設定 | はじめ | 何が変わるか |
+|---|---|---|
+| `sign-up.open` | オン | オフ：新規登録は 403 になり、登録の画面に「Sign-up is closed」と出ます |
+| `announcement` | 空 | 全ページのいちばん上に出す1行（メンテナンスのお知らせなど） |
+| `notes.attachments-per-note` | 10 | メモ1つにつけられるファイルの数 |
+
+設定は `settings/Setting.java` の定数1つ（型〔オン／オフ・整数・1行の文〕、はじめの値、説明）です。
+`app_settings` の表には、はじめの値から変えたものだけが入るので、設定を足すのにマイグレーションは要りません。
+使うときは `settings.isOn(Setting.SIGN_UP_OPEN)` や `settings.number(Setting.ATTACHMENTS_PER_NOTE)` で読みます。
+
+値はメモリに持ち、30秒ごとに読み直すので、毎回のリクエストで読んでも重くありません。保存した台ではすぐ、
+ほかの台でも30秒以内に変わります。保存のときは画面に出ていた版を送るので、2人の管理者が上書きし合うことはなく（409）、
+変更は前と後の値つきで監査ログに残ります。`GET /api/settings/public` は、ログイン前の画面にもお知らせと登録できるかを返します。
+
+環境ごとにちがうもの（URL・サーバーの大きさ）や秘密は、これまでどおり `application.yaml` と環境変数に置きます。
+設定は「管理者が決めること」のためのものです。
 
 ### ほかのシステムとのつなぎ（API を呼ぶ・Webhook を受ける）
 

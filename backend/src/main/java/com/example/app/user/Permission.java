@@ -18,5 +18,7 @@ public enum Permission {
   /** Send a notice to every user (it appears under their bell). */
   NOTICE_SEND,
   /** Read the audit log: who did what, when and from which IP address. */
-  AUDIT_READ
+  AUDIT_READ,
+  /** Change the settings on the settings screen (sign-up open, announcement, limits). */
+  SETTINGS_WRITE
 }

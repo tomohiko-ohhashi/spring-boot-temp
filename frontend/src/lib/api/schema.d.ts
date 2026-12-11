@@ -96,6 +96,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/settings/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a setting
+         * @description 400 when the value does not fit the setting; 409 when someone else saved first. Other instances use the new value within 30 seconds.
+         */
+        put: operations["changeSetting"];
+        post?: never;
+        /**
+         * Put a setting back to its default
+         * @description 409 when someone else saved first.
+         */
+        delete: operations["resetSetting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/products/{id}": {
         parameters: {
             query?: never;
@@ -687,6 +711,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether sign-up is open, and the announcement to show (no login needed) */
+        get: operations["publicSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/push/key": {
         parameters: {
             query?: never;
@@ -866,6 +907,23 @@ export interface paths {
         };
         /** One user with their logged-in devices */
         get: operations["get_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every setting with its value and default */
+        get: operations["settings"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1094,7 +1152,7 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             role: "USER" | "SUPPORT" | "ADMIN";
-            permissions: ("USER_READ" | "USER_WRITE" | "PRODUCT_WRITE" | "NOTICE_SEND" | "AUDIT_READ")[];
+            permissions: ("USER_READ" | "USER_WRITE" | "PRODUCT_WRITE" | "NOTICE_SEND" | "AUDIT_READ" | "SETTINGS_WRITE")[];
             emailVerified: boolean;
             enabled: boolean;
             /** Format: date-time */
@@ -1104,6 +1162,30 @@ export interface components {
         };
         SetEnabledRequest: {
             enabled?: boolean;
+        };
+        SettingChangeRequest: {
+            value: string;
+            /** Format: int64 */
+            version?: number | null;
+        };
+        SettingResponse: {
+            key: string;
+            /** @enum {string} */
+            type: "BOOLEAN" | "INTEGER" | "TEXT";
+            description: string;
+            value: string;
+            defaultValue: string;
+            /** Format: int64 */
+            version: number | null;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
+            /** Format: int32 */
+            min: number | null;
+            /** Format: int32 */
+            max: number | null;
+            /** Format: int32 */
+            maxLength: number | null;
         };
         ProductUpdateRequest: {
             sku: string;
@@ -1247,6 +1329,10 @@ export interface components {
         DeleteAccountRequest: {
             currentPassword: string;
         };
+        PublicSettingsResponse: {
+            signUpOpen: boolean;
+            announcement: string;
+        };
         PushKeyResponse: {
             publicKey: string;
         };
@@ -1331,7 +1417,7 @@ export interface components {
             /** @enum {string} */
             name: "USER" | "SUPPORT" | "ADMIN";
             description: string;
-            permissions: ("USER_READ" | "USER_WRITE" | "PRODUCT_WRITE" | "NOTICE_SEND" | "AUDIT_READ")[];
+            permissions: ("USER_READ" | "USER_WRITE" | "PRODUCT_WRITE" | "NOTICE_SEND" | "AUDIT_READ" | "SETTINGS_WRITE")[];
         };
         PageResponseProductAdminResponse: {
             content: components["schemas"]["ProductAdminResponse"][];
@@ -1350,7 +1436,7 @@ export interface components {
             /** Format: date-time */
             occurredAt: string;
             /** @enum {string} */
-            action: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "ACCOUNT_CREATED" | "EMAIL_CONFIRMED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "EMAIL_CHANGED" | "ACCOUNT_DELETED" | "MFA_ENABLED" | "MFA_DISABLED" | "BACKUP_CODES_REPLACED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "SESSION_ENDED" | "OTHER_SESSIONS_ENDED" | "USER_ROLE_CHANGED" | "USER_ENABLED" | "USER_DISABLED" | "USER_SESSIONS_ENDED" | "USER_MFA_RESET" | "USER_PASSWORD_RESET_SENT" | "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "NOTICE_SENT";
+            action: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "ACCOUNT_CREATED" | "EMAIL_CONFIRMED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "EMAIL_CHANGED" | "ACCOUNT_DELETED" | "MFA_ENABLED" | "MFA_DISABLED" | "BACKUP_CODES_REPLACED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "SESSION_ENDED" | "OTHER_SESSIONS_ENDED" | "USER_ROLE_CHANGED" | "USER_ENABLED" | "USER_DISABLED" | "USER_SESSIONS_ENDED" | "USER_MFA_RESET" | "USER_PASSWORD_RESET_SENT" | "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "NOTICE_SENT" | "SETTING_CHANGED" | "SETTING_RESET";
             /** Format: uuid */
             actorId: string | null;
             actorEmail: string | null;
@@ -1716,6 +1802,92 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changeSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SettingResponse"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resetSetting: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SettingResponse"];
                 };
             };
             /** @description Client error */
@@ -3204,6 +3376,44 @@ export interface operations {
             };
         };
     };
+    publicSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicSettingsResponse"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     pushKey: {
         parameters: {
             query?: never;
@@ -3713,6 +3923,44 @@ export interface operations {
             };
         };
     };
+    settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SettingResponse"][];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     roles: {
         parameters: {
             query?: never;
@@ -3754,7 +4002,7 @@ export interface operations {
     listAuditEvents: {
         parameters: {
             query?: {
-                action?: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "ACCOUNT_CREATED" | "EMAIL_CONFIRMED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "EMAIL_CHANGED" | "ACCOUNT_DELETED" | "MFA_ENABLED" | "MFA_DISABLED" | "BACKUP_CODES_REPLACED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "SESSION_ENDED" | "OTHER_SESSIONS_ENDED" | "USER_ROLE_CHANGED" | "USER_ENABLED" | "USER_DISABLED" | "USER_SESSIONS_ENDED" | "USER_MFA_RESET" | "USER_PASSWORD_RESET_SENT" | "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "NOTICE_SENT" | null;
+                action?: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "ACCOUNT_CREATED" | "EMAIL_CONFIRMED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "EMAIL_CHANGED" | "ACCOUNT_DELETED" | "MFA_ENABLED" | "MFA_DISABLED" | "BACKUP_CODES_REPLACED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "SESSION_ENDED" | "OTHER_SESSIONS_ENDED" | "USER_ROLE_CHANGED" | "USER_ENABLED" | "USER_DISABLED" | "USER_SESSIONS_ENDED" | "USER_MFA_RESET" | "USER_PASSWORD_RESET_SENT" | "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "NOTICE_SENT" | "SETTING_CHANGED" | "SETTING_RESET" | null;
                 user?: string | null;
                 email?: string | null;
                 from?: string | null;
