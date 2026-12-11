@@ -3,6 +3,8 @@ package com.example.app.auth;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.time.Instant;
+import org.jspecify.annotations.Nullable;
 
 /** Request bodies of {@link AccountController}. */
 public final class AccountDtos {
@@ -20,4 +22,20 @@ public final class AccountDtos {
   public record ConfirmEmailChangeRequest(@NotBlank @Size(max = 100) String token) {}
 
   public record DeleteAccountRequest(@NotBlank String currentPassword) {}
+
+  /**
+   * One device the user is logged in on.
+   *
+   * @param id a stable handle for the session (not the session id itself)
+   * @param current whether this is the session making the request
+   * @param userAgent the browser's User-Agent at login, if it sent one
+   * @param ipAddress the client IP at login
+   */
+  public record SessionResponse(
+      String id,
+      boolean current,
+      Instant createdAt,
+      Instant lastActiveAt,
+      @Nullable String userAgent,
+      @Nullable String ipAddress) {}
 }

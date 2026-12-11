@@ -8,10 +8,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,10 +29,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class AccountController {
 
   private final AccountService accounts;
+  private final DeviceSessions deviceSessions;
   private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
-  AccountController(AccountService accounts) {
+  AccountController(AccountService accounts, DeviceSessions deviceSessions) {
     this.accounts = accounts;
+    this.deviceSessions = deviceSessions;
   }
 
   @Operation(summary = "Change the display name")
@@ -47,9 +54,7 @@ public class AccountController {
       @AuthenticationPrincipal AppUserPrincipal principal,
       @Valid @RequestBody AccountDtos.ChangePasswordRequest body,
       HttpServletRequest request) {
-    HttpSession session = request.getSession(false);
-    accounts.changePassword(
-        principal.id(), body, request.getRemoteAddr(), session == null ? null : session.getId());
+    accounts.changePassword(principal.id(), body, request.getRemoteAddr(), sessionId(request));
   }
 
   @Operation(
@@ -89,5 +94,37 @@ public class AccountController {
       HttpServletResponse response) {
     accounts.deleteAccount(principal.id(), body, request.getRemoteAddr());
     logoutHandler.logout(request, response, SecurityContextHolder.getContext().getAuthentication());
+  }
+
+  @Operation(summary = "Devices the user is logged in on, most recently active first")
+  @GetMapping(ApiPaths.ACCOUNT_SESSIONS)
+  public List<AccountDtos.SessionResponse> sessions(
+      @AuthenticationPrincipal AppUserPrincipal principal, HttpServletRequest request) {
+    return deviceSessions.list(principal.email(), sessionId(request));
+  }
+
+  @Operation(
+      summary = "Log out another device",
+      description = "404 for the current session (use log out) and for unknown ids.")
+  @DeleteMapping(ApiPaths.ACCOUNT_SESSION)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void endSession(
+      @AuthenticationPrincipal AppUserPrincipal principal,
+      @PathVariable String id,
+      HttpServletRequest request) {
+    deviceSessions.end(principal.email(), id, sessionId(request));
+  }
+
+  @Operation(summary = "Log out every other device")
+  @DeleteMapping(ApiPaths.ACCOUNT_SESSIONS)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void endOtherSessions(
+      @AuthenticationPrincipal AppUserPrincipal principal, HttpServletRequest request) {
+    deviceSessions.endAllExcept(principal.email(), sessionId(request));
+  }
+
+  private static @Nullable String sessionId(HttpServletRequest request) {
+    HttpSession session = request.getSession(false);
+    return session == null ? null : session.getId();
   }
 }

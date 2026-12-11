@@ -149,6 +149,7 @@ public class AuthController {
     context.setAuthentication(authentication);
     contextHolder.setContext(context);
     contextRepository.saveContext(context, request, response);
+    DeviceSessions.describe(request.getSession(), request);
     // The CSRF token was rotated; touch the new one so this response already sets the cookie.
     if (request.getAttribute(CsrfToken.class.getName()) instanceof CsrfToken csrfToken) {
       csrfToken.getToken();

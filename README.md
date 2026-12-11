@@ -233,6 +233,9 @@ compose.yaml             local stack
   is told and every device is logged out. Deleting removes the user's rows (`ON DELETE CASCADE`)
   and publishes `UserDeletedEvent` so other stores (the Valkey cart) clean up too; the last
   admin cannot delete themselves.
+- Devices: the account page lists every session of the user (browser, IP, last activity, taken
+  from Spring Session) and logs out one device or all others. The API names a session by a hash
+  of its id, so the session cookie value never appears in a response.
 - Every query is scoped by the owner (`WHERE owner_id = ...`), so ids cannot be probed (404).
 - RFC 9457 problem details; internal errors never leak.
 - Headers: strict CSP for the API, CSP/`X-Frame-Options`/`Referrer-Policy` etc. for pages.
@@ -392,6 +395,8 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
   切りかわると古いアドレスにお知らせが届き、すべての端末でログアウトします
 - 退会すると、その人の行は `ON DELETE CASCADE` で消え、`UserDeletedEvent` を受けて Valkey のカートも消えます。
   最後の管理者は退会できません
+- 「Devices」には、ログインしている端末（ブラウザ・IP・最後に使った時刻）が並び、1台ずつ、またはほかの全部を
+  ログアウトできます。API では端末をセッション ID のハッシュで呼ぶので、Cookie の値は外に出ません
 - 本番は SMTP ならどのサービスでも使えます。AWS では `mail_domain` を入れると Amazon SES を用意し、
   DNS に入れる DKIM のレコードを `mail_dns_records` に出します。新しい SES は送り先が確認済みの
   アドレスだけ（サンドボックス）なので、公開前に本番利用を申請します
