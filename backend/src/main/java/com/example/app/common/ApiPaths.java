@@ -19,6 +19,10 @@ public final class ApiPaths {
   public static final String AUTH_REGISTER = AUTH + "/register";
   public static final String AUTH_LOGOUT = AUTH + "/logout";
   public static final String AUTH_ME = AUTH + "/me";
+  public static final String AUTH_VERIFY_EMAIL = AUTH + "/verify-email";
+  public static final String AUTH_VERIFY_EMAIL_RESEND = AUTH_VERIFY_EMAIL + "/resend";
+  public static final String AUTH_PASSWORD_RESET = AUTH + "/password-reset";
+  public static final String AUTH_PASSWORD_RESET_CONFIRM = AUTH_PASSWORD_RESET + "/confirm";
 
   public static final String NOTES = API + "/notes";
   public static final String PRODUCTS = API + "/products";

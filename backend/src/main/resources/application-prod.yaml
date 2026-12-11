@@ -26,6 +26,17 @@ spring:
           refresh:
             adaptive: true
             period: 60s
+  mail:
+    # Any SMTP service; Terraform sets these for Amazon SES when mail_domain is set. Without
+    # MAIL_HOST, emails are dropped with a log line (see Mailer).
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
   docker:
     compose:
       enabled: false

@@ -124,3 +124,15 @@ variable "cache_max_ecpu_per_second" {
   type        = number
   default     = 5000
 }
+
+variable "site_url" {
+  description = "The address users open, e.g. https://app.example.com, when your own DNS name points at the load balancer. Links in emails use it. Defaults to the load balancer's own name."
+  type        = string
+  default     = null
+}
+
+variable "mail_domain" {
+  description = "Send email (password reset, email confirmation) through Amazon SES from no-reply@<this domain>. See mail.tf for the DNS records and the SES sandbox. Unset: no email is sent."
+  type        = string
+  default     = null
+}

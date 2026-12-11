@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { linkInLatestEmail } from "./mailbox";
 
 test("sign up, write a note, edit it, delete it, log out", async ({ page }) => {
   const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
@@ -67,4 +68,43 @@ test("the cart keeps what you add across reloads", async ({ page }) => {
 
   await page.getByRole("button", { name: "Remove Coffee mug" }).click();
   await expect(page.getByText("Your cart is empty.")).toBeVisible();
+});
+
+test("confirm the email address, then reset a forgotten password", async ({ page, request }) => {
+  const email = `e2e-reset-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Forgetful");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("Confirm your email address")).toBeVisible();
+
+  await page.goto(await linkInLatestEmail(request, email));
+  await expect(page.getByText("Your email address is confirmed.")).toBeVisible();
+  // The token is removed from the address bar once read.
+  await expect(page).toHaveURL(/\/verify-email$/);
+  await page.goto("/notes");
+  await expect(page.getByRole("heading", { name: "Notes" })).toBeVisible();
+  await expect(page.getByText("Confirm your email address")).toBeHidden();
+
+  await page.getByRole("button", { name: "Log out" }).click();
+  await page.getByRole("link", { name: "Forgot your password?" }).click();
+  await expect(page.getByRole("button", { name: "Send reset link" })).toBeVisible();
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByText("a link to reset the password is on its way")).toBeVisible();
+
+  await page.goto(await linkInLatestEmail(request, email));
+  await page.getByLabel("New password", { exact: true }).fill("a-brand-new-password");
+  await page.getByLabel("Repeat the new password").fill("a-brand-new-password");
+  await page.getByRole("button", { name: "Set new password" }).click();
+  await expect(page.getByText("Your password was changed")).toBeVisible();
+
+  await page.getByRole("link", { name: "Log in", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("a-brand-new-password");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
 });

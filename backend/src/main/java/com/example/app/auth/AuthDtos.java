@@ -16,5 +16,13 @@ public final class AuthDtos {
       @NotBlank @Size(min = 12, max = 128) String password,
       @NotBlank @Size(max = 100) String displayName) {}
 
+  public record VerifyEmailRequest(@NotBlank @Size(max = 100) String token) {}
+
+  public record PasswordResetRequest(@NotBlank @Email @Size(max = 254) String email) {}
+
+  public record PasswordResetConfirmRequest(
+      @NotBlank @Size(max = 100) String token,
+      @NotBlank @Size(min = 12, max = 128) String newPassword) {}
+
   public record CsrfResponse(String headerName, String token) {}
 }

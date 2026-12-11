@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { LogOutIcon } from "lucide-react";
+import { VerifyEmailBanner } from "@/components/account/verify-email-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -81,7 +82,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           navigation (dropping them breaks that check). The page stays hidden until the user is
           known, and the effect above sends a logged-out visitor to /login.
         */}
-        <div hidden={!user}>{children}</div>
+        <div hidden={!user}>
+          {user && <VerifyEmailBanner user={user} />}
+          {children}
+        </div>
         {!user && <Skeleton className="h-48" />}
       </main>
     </div>

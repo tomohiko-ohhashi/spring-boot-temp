@@ -1,14 +1,17 @@
 package com.example.app;
 
+import com.example.app.support.Mailbox;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * Real PostgreSQL 18 and Valkey in Docker for tests: the same engines and migrations as production.
+ * Real PostgreSQL 18, Valkey and Mailpit in Docker for tests: the same engines and migrations as
+ * production, and emails that tests can open.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
@@ -25,5 +28,27 @@ public class TestcontainersConfiguration {
   GenericContainer<?> valkeyContainer() {
     return new GenericContainer<>(DockerImageName.parse("valkey/valkey:9.1-alpine"))
         .withExposedPorts(6379);
+  }
+
+  @Bean
+  @SuppressWarnings("resource")
+  GenericContainer<?> mailpitContainer() {
+    return new GenericContainer<>(DockerImageName.parse("axllent/mailpit:v1.35"))
+        .withExposedPorts(1025, 8025);
+  }
+
+  /** Spring Boot has no service connection for SMTP, so point spring.mail at Mailpit by hand. */
+  @Bean
+  DynamicPropertyRegistrar mailProperties(GenericContainer<?> mailpitContainer) {
+    return registry -> {
+      registry.add("spring.mail.host", mailpitContainer::getHost);
+      registry.add("spring.mail.port", () -> mailpitContainer.getMappedPort(1025));
+    };
+  }
+
+  @Bean
+  Mailbox mailbox(GenericContainer<?> mailpitContainer) {
+    return new Mailbox(
+        "http://" + mailpitContainer.getHost() + ":" + mailpitContainer.getMappedPort(8025));
   }
 }

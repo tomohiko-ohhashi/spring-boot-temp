@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.auth.EmailTokenMapper">
+
+  <!-- One statement, so two requests at once cannot both pass the cooldown check. -->
+  <insert id="issue">
+    INSERT INTO email_tokens AS t (token_hash, user_id, purpose, expires_at, created_at)
+    VALUES (#{tokenHash}, #{userId}, #{purpose}, #{expiresAt}, #{now})
+    ON CONFLICT (user_id, purpose) DO UPDATE SET
+      token_hash = excluded.token_hash,
+      expires_at = excluded.expires_at,
+      created_at = excluded.created_at
+    WHERE t.created_at &lt;= #{cooldownStart}
+  </insert>
+
+  <select id="consume" resultType="java.util.UUID" flushCache="true" useCache="false">
+    DELETE FROM email_tokens
+    WHERE token_hash = #{tokenHash} AND purpose = #{purpose} AND expires_at &gt; #{now}
+    RETURNING user_id
+  </select>
+
+  <delete id="deleteFor">
+    DELETE FROM email_tokens WHERE user_id = #{userId} AND purpose = #{purpose}
+  </delete>
+
+  <delete id="deleteExpired">
+    DELETE FROM email_tokens WHERE expires_at &lt;= #{now}
+  </delete>
+</mapper>

@@ -26,6 +26,10 @@
       last_failed_at = #{now}
   </insert>
 
+  <delete id="clearEmail">
+    DELETE FROM login_attempts WHERE email = #{email}
+  </delete>
+
   <delete id="clear">
     DELETE FROM login_attempts WHERE email = #{email} AND client_ip = #{clientIp}
   </delete>

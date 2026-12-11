@@ -48,6 +48,11 @@ class LoginThrottle {
     attempts.clear(normalize(email), clientIp);
   }
 
+  /** Lifts every lock on this email, after its owner proved control of it (password reset). */
+  void clearEmail(String email) {
+    attempts.clearEmail(normalize(email));
+  }
+
   /** Forgets failures (and expired locks) older than a day. */
   @Scheduled(cron = "0 17 * * * *")
   void deleteOldAttempts() {

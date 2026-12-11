@@ -17,7 +17,7 @@ resource "aws_cloudwatch_log_group" "app" {
 }
 
 locals {
-  public_url = "${local.https ? "https" : "http"}://${aws_lb.main.dns_name}"
+  public_url = coalesce(var.site_url, "${local.https ? "https" : "http"}://${aws_lb.main.dns_name}")
 
   log_configuration = {
     for service in ["backend", "frontend"] : service => {
@@ -51,7 +51,7 @@ resource "aws_ecs_task_definition" "backend" {
     essential              = true
     readonlyRootFilesystem = true
     portMappings           = [{ containerPort = 8080, protocol = "tcp" }]
-    environment = [
+    environment = concat([
       { name = "SPRING_PROFILES_ACTIVE", value = "prod" },
       { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.main.address}:${aws_db_instance.main.port}/${aws_db_instance.main.db_name}?sslmode=require" },
       { name = "DB_USERNAME", value = "app_runtime" },
@@ -59,11 +59,13 @@ resource "aws_ecs_task_definition" "backend" {
       { name = "CACHE_ENDPOINT", value = local.cache_endpoint },
       # Secure cookies need HTTPS; without a certificate they would never be sent back.
       { name = "APP_SECURITY_SECURE_COOKIES", value = tostring(local.https) },
-    ]
-    secrets = [
+      # Links in emails (password reset, email confirmation) point here.
+      { name = "APP_BASE_URL", value = local.public_url },
+    ], local.mail_environment)
+    secrets = concat([
       { name = "DB_PASSWORD", valueFrom = aws_secretsmanager_secret.db["app"].arn },
       { name = "DB_MIGRATION_PASSWORD", valueFrom = aws_secretsmanager_secret.db["master"].arn },
-    ]
+    ], local.mail_secrets)
     # Tomcat needs a writable temp directory even with a read-only root filesystem.
     mountPoints      = [{ sourceVolume = "tmp", containerPath = "/tmp" }]
     logConfiguration = local.log_configuration["backend"]

@@ -4,7 +4,8 @@
 
   <!-- Columns map to the User record by name (map-underscore-to-camel-case). -->
   <sql id="columns">
-    id, email, display_name, password_hash, role, enabled, created_at, updated_at, version
+    id, email, display_name, password_hash, role, enabled, email_verified_at, created_at, updated_at,
+    version
   </sql>
 
   <select id="findById" resultType="com.example.app.user.User">
@@ -25,6 +26,21 @@
     VALUES (#{email}, #{displayName}, #{passwordHash}, #{role})
     RETURNING <include refid="columns"/>
   </select>
+
+  <update id="markEmailVerified">
+    UPDATE users
+    SET email_verified_at = #{now}, updated_at = #{now}, version = version + 1
+    WHERE id = #{id} AND email_verified_at IS NULL
+  </update>
+
+  <update id="updatePassword">
+    UPDATE users
+    SET password_hash = #{passwordHash},
+        email_verified_at = coalesce(email_verified_at, #{now}),
+        updated_at = #{now},
+        version = version + 1
+    WHERE id = #{id}
+  </update>
 
   <select id="findPage" resultType="com.example.app.user.User">
     SELECT <include refid="columns"/>

@@ -1,0 +1,72 @@
+package com.example.app.auth;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+
+/**
+ * One-time tokens for links sent by email. A token is 256 random bits (43 URL-safe characters);
+ * only its SHA-256 hash is stored, and using it deletes it.
+ */
+@Service
+class EmailTokens {
+
+  private static final SecureRandom RANDOM = new SecureRandom();
+
+  private final EmailTokenMapper tokens;
+  private final Clock clock;
+
+  EmailTokens(EmailTokenMapper tokens, Clock clock) {
+    this.tokens = tokens;
+    this.clock = clock;
+  }
+
+  /**
+   * Creates a token, replacing the user's previous one for this purpose.
+   *
+   * @return the token to put in the link, or empty if the previous one is younger than {@code
+   *     cooldown}
+   */
+  Optional<String> issue(UUID userId, EmailTokenPurpose purpose, Duration ttl, Duration cooldown) {
+    byte[] bytes = new byte[32];
+    RANDOM.nextBytes(bytes);
+    String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    Instant now = clock.instant();
+    int stored =
+        tokens.issue(userId, purpose, hash(token), now.plus(ttl), now, now.minus(cooldown));
+    return stored == 1 ? Optional.of(token) : Optional.empty();
+  }
+
+  /** Uses up a token. Empty if it is unknown, already used, expired or for another purpose. */
+  Optional<UUID> consume(String token, EmailTokenPurpose purpose) {
+    return tokens.consume(hash(token), purpose, clock.instant());
+  }
+
+  /** Cancels the user's pending email confirmation link, if any. */
+  void revokeEmailVerification(UUID userId) {
+    tokens.deleteFor(userId, EmailTokenPurpose.VERIFY_EMAIL);
+  }
+
+  /** Expired tokens are never used again; drop them once an hour. */
+  @Scheduled(cron = "0 23 * * * *")
+  void deleteExpired() {
+    tokens.deleteExpired(clock.instant());
+  }
+
+  private static byte[] hash(String token) {
+    try {
+      return MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.US_ASCII));
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-256 is always available", e);
+    }
+  }
+}

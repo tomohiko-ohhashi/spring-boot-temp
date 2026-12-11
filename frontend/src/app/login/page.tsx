@@ -20,6 +20,14 @@ export default function LoginPage() {
       }
     >
       <LoginForm />
+      <p className="mt-4 text-center text-sm">
+        <Link
+          href="/forgot-password"
+          className="text-muted-foreground underline underline-offset-4"
+        >
+          Forgot your password?
+        </Link>
+      </p>
     </AuthCard>
   );
 }
