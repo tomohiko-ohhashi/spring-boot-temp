@@ -29,6 +29,9 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.security:spring-security-webauthn") // passkeys
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-client") // social login
+    implementation("org.apache.commons:commons-csv:1.14.1") // product CSV import and export
+    // commons-csv's classes carry SpotBugs annotations; without them javac warns (and -Werror fails).
+    compileOnly("com.github.spotbugs:spotbugs-annotations:4.10.5")
     implementation("org.springframework.boot:spring-boot-starter-session-jdbc")
     implementation("org.mybatis.spring.boot:mybatis-spring-boot-starter:4.1.0")
     implementation("org.springframework.boot:spring-boot-starter-flyway")

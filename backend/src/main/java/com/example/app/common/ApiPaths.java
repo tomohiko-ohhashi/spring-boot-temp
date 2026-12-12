@@ -124,6 +124,7 @@ public final class ApiPaths {
   public static final String ADMIN_ROLES = ADMIN + "/roles";
   public static final String ADMIN_PRODUCTS = ADMIN + "/products";
   public static final String ADMIN_PRODUCT = ADMIN_PRODUCTS + "/{id}";
+  public static final String ADMIN_PRODUCTS_CSV = ADMIN_PRODUCTS + "/csv";
   public static final String ADMIN_NOTICES = ADMIN + "/notices";
   public static final String ADMIN_AUDIT_EVENTS = ADMIN + "/audit-events";
   public static final String ADMIN_SETTINGS = ADMIN + "/settings";

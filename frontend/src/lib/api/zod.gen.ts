@@ -199,6 +199,23 @@ export const zProductRequest = z.object({
     active: z.boolean().optional()
 });
 
+export const zProductImportError = z.object({
+    line: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }).optional(),
+    sku: z.string().optional(),
+    field: z.string().optional(),
+    message: z.string().optional()
+});
+
+export const zProductImportResponse = z.object({
+    rows: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    created: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    updated: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    unchanged: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    errorCount: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    errors: z.array(zProductImportError),
+    applied: z.boolean()
+});
+
 export const zNoticeRequest = z.object({
     title: z.string().min(1).max(200),
     body: z.string().min(0).max(2000),
@@ -404,6 +421,8 @@ export const zAuditEventResponse = z.object({
         'USER_PASSWORD_RESET_SENT',
         'PRODUCT_CREATED',
         'PRODUCT_UPDATED',
+        'PRODUCTS_EXPORTED',
+        'PRODUCTS_IMPORTED',
         'NOTICE_SENT',
         'SETTING_CHANGED',
         'SETTING_RESET'
@@ -741,6 +760,24 @@ export const zCreate1Body = zProductRequest;
  */
 export const zCreate1Response = zProductAdminResponse;
 
+/**
+ * OK
+ */
+export const zExportProductsResponse = z.string();
+
+export const zImportProductsBody = z.object({
+    file: z.string()
+});
+
+export const zImportProductsQuery = z.object({
+    dryRun: z.boolean().optional().default(false)
+});
+
+/**
+ * OK
+ */
+export const zImportProductsResponse = zProductImportResponse;
+
 export const zSendNoticeBody = zNoticeRequest;
 
 /**
@@ -979,6 +1016,8 @@ export const zListAuditEventsQuery = z.object({
         'USER_PASSWORD_RESET_SENT',
         'PRODUCT_CREATED',
         'PRODUCT_UPDATED',
+        'PRODUCTS_EXPORTED',
+        'PRODUCTS_IMPORTED',
         'NOTICE_SENT',
         'SETTING_CHANGED',
         'SETTING_RESET'

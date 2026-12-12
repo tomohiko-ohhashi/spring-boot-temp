@@ -529,6 +529,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/products/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every product as CSV
+         * @description Columns sku,name,price,active; UTF-8 with a byte order mark so Excel reads it. The same file can be edited and imported back.
+         */
+        get: operations["exportProducts"];
+        put?: never;
+        /**
+         * Add and change products from a CSV file
+         * @description Multipart field file, in the export's format (UTF-8 or Shift_JIS). New SKUs are added, changed ones updated, missing ones left alone. All or nothing: with any error nothing is saved and the answer lists the lines to fix. dryRun=true only checks. 400 when the file as a whole cannot be read (errors.file).
+         */
+        post: operations["importProducts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/notices": {
         parameters: {
             query?: never;
@@ -1388,6 +1412,27 @@ export interface components {
             price?: number;
             active?: boolean;
         };
+        ProductImportError: {
+            /** Format: int64 */
+            line?: number;
+            sku?: string;
+            field?: string;
+            message?: string;
+        };
+        ProductImportResponse: {
+            /** Format: int32 */
+            rows: number;
+            /** Format: int32 */
+            created: number;
+            /** Format: int32 */
+            updated: number;
+            /** Format: int32 */
+            unchanged: number;
+            /** Format: int32 */
+            errorCount: number;
+            errors: components["schemas"]["ProductImportError"][];
+            applied: boolean;
+        };
         NoticeRequest: {
             title: string;
             body: string;
@@ -1555,7 +1600,7 @@ export interface components {
             /** Format: date-time */
             occurredAt: string;
             /** @enum {string} */
-            action: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "ACCOUNT_CREATED" | "EMAIL_CONFIRMED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "EMAIL_CHANGED" | "ACCOUNT_DELETED" | "MFA_ENABLED" | "MFA_DISABLED" | "BACKUP_CODES_REPLACED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "SOCIAL_LOGIN_LINKED" | "SOCIAL_LOGIN_UNLINKED" | "SESSION_ENDED" | "OTHER_SESSIONS_ENDED" | "USER_ROLE_CHANGED" | "USER_ENABLED" | "USER_DISABLED" | "USER_SESSIONS_ENDED" | "USER_MFA_RESET" | "USER_PASSWORD_RESET_SENT" | "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "NOTICE_SENT" | "SETTING_CHANGED" | "SETTING_RESET";
+            action: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "ACCOUNT_CREATED" | "EMAIL_CONFIRMED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "EMAIL_CHANGED" | "ACCOUNT_DELETED" | "MFA_ENABLED" | "MFA_DISABLED" | "BACKUP_CODES_REPLACED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "SOCIAL_LOGIN_LINKED" | "SOCIAL_LOGIN_UNLINKED" | "SESSION_ENDED" | "OTHER_SESSIONS_ENDED" | "USER_ROLE_CHANGED" | "USER_ENABLED" | "USER_DISABLED" | "USER_SESSIONS_ENDED" | "USER_MFA_RESET" | "USER_PASSWORD_RESET_SENT" | "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "PRODUCTS_EXPORTED" | "PRODUCTS_IMPORTED" | "NOTICE_SENT" | "SETTING_CHANGED" | "SETTING_RESET";
             /** Format: uuid */
             actorId: string | null;
             actorEmail: string | null;
@@ -3059,6 +3104,91 @@ export interface operations {
             };
         };
     };
+    exportProducts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    importProducts: {
+        parameters: {
+            query?: {
+                dryRun?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductImportResponse"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     sendNotice: {
         parameters: {
             query?: never;
@@ -4331,7 +4461,7 @@ export interface operations {
     listAuditEvents: {
         parameters: {
             query?: {
-                action?: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "ACCOUNT_CREATED" | "EMAIL_CONFIRMED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "EMAIL_CHANGED" | "ACCOUNT_DELETED" | "MFA_ENABLED" | "MFA_DISABLED" | "BACKUP_CODES_REPLACED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "SOCIAL_LOGIN_LINKED" | "SOCIAL_LOGIN_UNLINKED" | "SESSION_ENDED" | "OTHER_SESSIONS_ENDED" | "USER_ROLE_CHANGED" | "USER_ENABLED" | "USER_DISABLED" | "USER_SESSIONS_ENDED" | "USER_MFA_RESET" | "USER_PASSWORD_RESET_SENT" | "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "NOTICE_SENT" | "SETTING_CHANGED" | "SETTING_RESET" | null;
+                action?: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "ACCOUNT_CREATED" | "EMAIL_CONFIRMED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "EMAIL_CHANGED" | "ACCOUNT_DELETED" | "MFA_ENABLED" | "MFA_DISABLED" | "BACKUP_CODES_REPLACED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "SOCIAL_LOGIN_LINKED" | "SOCIAL_LOGIN_UNLINKED" | "SESSION_ENDED" | "OTHER_SESSIONS_ENDED" | "USER_ROLE_CHANGED" | "USER_ENABLED" | "USER_DISABLED" | "USER_SESSIONS_ENDED" | "USER_MFA_RESET" | "USER_PASSWORD_RESET_SENT" | "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "PRODUCTS_EXPORTED" | "PRODUCTS_IMPORTED" | "NOTICE_SENT" | "SETTING_CHANGED" | "SETTING_RESET" | null;
                 user?: string | null;
                 email?: string | null;
                 from?: string | null;

@@ -22,6 +22,7 @@ Terraform for AWS. Clone it and start building features on day one.
 | API docs | springdoc-openapi (OpenAPI 3.1, Swagger UI) | 3.2.1 |
 | File storage | Any S3-compatible store through AWS SDK for Java v2 (Amazon S3 on AWS, SeaweedFS locally) | 2.60 / SeaweedFS 4.57 |
 | Background work | ShedLock (scheduled jobs), a task queue in PostgreSQL, Spring Batch | 7.12 / – / 6.1 |
+| CSV import and export | Apache Commons CSV (UTF-8 or Shift_JIS in, UTF-8 for Excel out) | 1.14 |
 | Social login | Spring Security OAuth 2.0 Client (Google, GitHub, any OpenID Connect provider; a mock one locally) | – / mock-oauth2-server 8.0 |
 | Push notifications | Web Push (RFC 8030 / 8291 / 8292) written with the JDK's own crypto, no library | – |
 | Calling other services | HTTP interface clients on `RestClient` (JDK HttpClient), Spring Framework's `@Retryable` | – |
@@ -233,6 +234,21 @@ everyone's access at once.
   silently overwriting their change.
 - **Unique codes** come from a database constraint; a duplicate SKU is a 409, not a 500.
 - Search escapes `%` and `_`, so they match themselves.
+- **CSV export and import** (`product.ProductCsv`, `ProductCsvService`): "Export CSV" downloads
+  every product as `sku,name,price,active`, streamed from a MyBatis `Cursor` (no matter how many
+  rows, memory stays flat), UTF-8 with a byte order mark so Excel opens it. Edit it and "Import CSV"
+  it back:
+  - Picking a file first sends it with `dryRun=true`: the screen shows how many products would be
+    added, changed and left as they are, or a table of lines to fix. Only then can it be imported.
+  - Each line is checked by the same annotations as the form (`ProductRequest`), plus numbers,
+    true/false and SKUs that appear twice. One bad line and nothing is saved (one transaction);
+    up to 5,000 lines per file.
+  - New SKUs are added, changed ones updated; products missing from the file stay as they are (an
+    import never deletes or stops selling anything by leaving it out).
+  - Files saved by Excel in Japanese are Shift_JIS: anything that is not valid UTF-8 is read as
+    Windows-31J. Cells starting with `=`, `+`, `-` or `@` are written with a leading `'` so a
+    spreadsheet does not run them as formulas (CSV injection), and the `'` is removed on import.
+  - Both are in the audit log (`PRODUCTS_EXPORTED`, `PRODUCTS_IMPORTED` with the counts).
 
 The Admin menu shows only the screens the user's permissions allow (`adminSections` in
 `frontend/src/lib/permissions.ts`); add a screen there and in `app/[lang]/(app)/admin/`.
@@ -1204,6 +1220,19 @@ API は `@RequirePermission(Permission.USER_WRITE)` のように守ります。
   あいだにほかの人が保存していたら何も変えずに 409 を返します（だまって上書きしない）
 - **コードの重複**は DB の一意制約で止め、500 ではなく 409 を返します
 - 検索の `%` `_` は文字そのものとして探します
+- **CSV の書き出しと取りこみ**（`product.ProductCsv`・`ProductCsvService`）：「Export CSV」で全商品を
+  `sku,name,price,active` の CSV にします。MyBatis の `Cursor` で流すので、何行あってもメモリは増えません。
+  Excel で開けるよう、UTF-8 に BOM をつけます。直して「Import CSV」で戻せます
+  - ファイルを選ぶと、まず `dryRun=true` で送ります。追加・変更・そのままの数か、直す行の表が出て、
+    それから取りこめます
+  - 1行ずつ、フォームと同じ注釈（`ProductRequest`）と、数字・true/false・同じ SKU が2回ないかを確かめます。
+    1行でもまちがいがあれば何も保存しません（1つのトランザクション）。1ファイル 5,000 行まで
+  - 新しい SKU は追加、ちがうものは変更します。ファイルにない商品はそのままです（書かなかったからといって、
+    消したり販売を止めたりはしません）
+  - 日本語の Excel で保存した CSV は Shift_JIS です。UTF-8 として読めないときは Windows-31J で読みます。
+    `=` `+` `-` `@` で始まるセルは、表計算ソフトが式として動かさないよう頭に `'` をつけて書き出し
+    （CSV インジェクション対策）、取りこむときに外します
+  - どちらも監査ログに残ります（`PRODUCTS_EXPORTED`、`PRODUCTS_IMPORTED` は件数つき）
 
 Admin のメニューは権限で見られる画面だけ出します（`frontend/src/lib/permissions.ts` の `adminSections`）。
 画面を足すときはここと `app/[lang]/(app)/admin/` に足します。
