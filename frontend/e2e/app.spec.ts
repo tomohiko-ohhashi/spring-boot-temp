@@ -729,6 +729,10 @@ test("turn push notifications on and off; logging out turns them off", async ({ 
         return true;
       },
     });
+    // The headless shell (what `npx playwright install chromium` gets, as in CI) still reports
+    // notifications as denied after grantPermissions, so the permission is played too.
+    Object.defineProperty(Notification, "permission", { get: () => "granted" });
+    Notification.requestPermission = async () => "granted";
     PushManager.prototype.getSubscription = async function () {
       const stored = localStorage.getItem(STORE);
       return stored ? (asSubscription(JSON.parse(stored)) as unknown as PushSubscription) : null;
