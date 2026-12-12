@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!--/* The frame around every email. Email clients ignore <style> blocks and most modern CSS, so
+     everything is a table with inline styles. Keep it that way. */-->
+<html lang="en" data-th-lang="${#locale.language}" data-th-fragment="layout(content)">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title data-th-text="${subject}">Subject</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f4f5;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+         style="background-color:#f4f4f5;">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+               style="max-width:560px;">
+          <tr>
+            <td style="padding:0 8px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Hiragino Sans','Noto Sans JP',sans-serif;font-size:18px;font-weight:600;color:#18181b;">
+              <a data-th-href="${siteUrl}" data-th-text="${appName}"
+                 style="color:#18181b;text-decoration:none;">App</a>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#ffffff;border:1px solid #e4e4e7;border-radius:12px;padding:32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Hiragino Sans','Noto Sans JP',sans-serif;font-size:15px;line-height:1.6;color:#27272a;">
+              <div data-th-replace="${content}">Body</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Hiragino Sans','Noto Sans JP',sans-serif;font-size:12px;line-height:1.5;color:#71717a;">
+              <span data-th-text="#{mail.footer(${to}, ${appName})}">This email was sent to
+                you@example.com because it is the address of your App account.</span>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

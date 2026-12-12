@@ -5,6 +5,20 @@ region      = "ap-northeast-1"
 
 # certificate_arn   = "arn:aws:acm:ap-northeast-1:123456789012:certificate/..."
 # github_repository = "your-name/your-repo"
+# site_url          = "https://app.example.com"
+# mail_domain       = "example.com"  # email through Amazon SES (see mail.tf)
+# social_login      = { google_client_id = "....apps.googleusercontent.com" }  # see social.tf
 
 # Cheaper sandbox: allow `terraform destroy` without manual steps.
 # deletion_protection = false
+
+# Backups (see backup.tf and "Backups and restore" in the README).
+# db_backup_retention_days      = 14
+# backup_monthly_retention_days = 365
+# backup_copy_region            = "ap-northeast-3" # Osaka (snapshots, secrets and files)
+# storage_noncurrent_days       = 30               # keep overwritten/deleted files this long
+# backup_vault_lock             = true
+
+# Monitoring (see monitoring.tf and "Monitoring" in the README).
+# alarm_email                  = "ops@example.com" # confirm the email AWS sends
+# tracing_sampling_probability = 0.1               # share of requests traced into X-Ray

@@ -4,10 +4,13 @@ import java.net.CookieManager;
 import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpClient;
+import org.jspecify.annotations.Nullable;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -23,6 +26,7 @@ public final class ApiClient {
   private final CookieManager cookies = new CookieManager();
   private final RestClient rest;
   private final String baseUrl;
+  private @Nullable String acceptLanguage;
 
   public ApiClient(int port) {
     this(port, null);
@@ -43,9 +47,21 @@ public final class ApiClient {
                 headers.set("X-Forwarded-For", clientIp);
               }
             })
+            .requestInterceptor((request, body, execution) -> {
+              if (acceptLanguage != null) {
+                request.getHeaders().set(HttpHeaders.ACCEPT_LANGUAGE, acceptLanguage);
+              }
+              return execution.execute(request, body);
+            })
             .requestFactory(new JdkClientHttpRequestFactory(http))
             .defaultStatusHandler(status -> true, (request, response) -> {})
             .build();
+  }
+
+  /** Sends this Accept-Language from now on, as the frontend does with the page's language. */
+  public ApiClient acceptLanguage(String value) {
+    this.acceptLanguage = value;
+    return this;
   }
 
   public Response get(String path) {
@@ -62,6 +78,33 @@ public final class ApiClient {
 
   public Response delete(String path) {
     return send(HttpMethod.DELETE, path, null, true);
+  }
+
+  /** Posts one file as the multipart field {@code file}, like a browser form. */
+  public Response upload(String path, String fileName, byte[] content) {
+    MultipartBodyBuilder parts = new MultipartBodyBuilder();
+    parts.part("file", new ByteArrayResource(content)).filename(fileName);
+    if (cookie("XSRF-TOKEN") == null) {
+      get("/api/auth/csrf");
+    }
+    return rest.post()
+        .uri(path)
+        .header("X-XSRF-TOKEN", cookie("XSRF-TOKEN"))
+        .contentType(MediaType.MULTIPART_FORM_DATA)
+        .body(parts.build())
+        .exchange((req, res) -> {
+          String text = new String(res.getBody().readAllBytes());
+          return new Response(res.getStatusCode().value(), res.getHeaders(), text);
+        });
+  }
+
+  /** A GET whose body is kept as bytes (files). */
+  public Download download(String path) {
+    return rest.get()
+        .uri(path)
+        .exchange((req, res) ->
+            new Download(
+                res.getStatusCode().value(), res.getHeaders(), res.getBody().readAllBytes()));
   }
 
   /** Sends a write without the CSRF header, to prove it is rejected. */
@@ -99,6 +142,8 @@ public final class ApiClient {
   }
 
   public record Credentials(String email, String password) {}
+
+  public record Download(int status, HttpHeaders headers, byte[] body) {}
 
   public record Response(int status, HttpHeaders headers, String body) {
     public JsonNode json() {

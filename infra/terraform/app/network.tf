@@ -1,6 +1,9 @@
 # VPC across two AZs: public subnets for the load balancer and NAT, private subnets for
 # ECS tasks and the database (no public IPs).
 
+# No VPC flow logs: they cost per GB, and the ALB access logs (monitoring.tf) cover the traffic
+# that matters. Add an aws_flow_log if you need to audit traffic inside the VPC.
+#trivy:ignore:AWS-0178
 resource "aws_vpc" "main" {
   cidr_block           = var.vpc_cidr
   enable_dns_support   = true
@@ -132,8 +135,10 @@ resource "aws_vpc_security_group_ingress_rule" "tasks_from_alb" {
   to_port                      = 8080
 }
 
+# Pull images from ECR, write logs, read secrets, reach the database and the cache, and call out
+# to push services and the partners in integration/ (their addresses are not known in advance).
+#trivy:ignore:AWS-0104
 resource "aws_vpc_security_group_egress_rule" "tasks_all" {
-  # Pull images from ECR, write logs, read secrets, reach the database.
   security_group_id = aws_security_group.tasks.id
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "-1"

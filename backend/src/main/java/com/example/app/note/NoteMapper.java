@@ -1,10 +1,12 @@
 package com.example.app.note;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.jspecify.annotations.Nullable;
 
 /**
  * SQL lives in resources/mapper/NoteMapper.xml. Every statement is scoped by {@code ownerId}, so a
@@ -13,10 +15,19 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface NoteMapper {
 
+  /**
+   * Newest first. With {@code afterUpdatedAt}/{@code afterId} (the last row of the previous page)
+   * it continues right after that row, through the (owner_id, updated_at, id) index. With a search,
+   * {@code query} (a LIKE pattern) matches the title or body and {@code words} (the same text as
+   * typed) also finds titles with a similar word.
+   */
   List<Note> findPageByOwner(
-      @Param("ownerId") UUID ownerId, @Param("limit") int limit, @Param("offset") long offset);
-
-  long countByOwner(UUID ownerId);
+      @Param("ownerId") UUID ownerId,
+      @Param("query") @Nullable String query,
+      @Param("words") @Nullable String words,
+      @Param("afterUpdatedAt") @Nullable Instant afterUpdatedAt,
+      @Param("afterId") @Nullable UUID afterId,
+      @Param("limit") int limit);
 
   Optional<Note> findByIdAndOwner(@Param("id") UUID id, @Param("ownerId") UUID ownerId);
 

@@ -83,7 +83,12 @@ data "aws_iam_policy_document" "github_deploy" {
 
   # Each deploy registers a task definition revision pinned to the commit's images.
   statement {
-    actions   = ["ecs:DescribeTaskDefinition", "ecs:RegisterTaskDefinition", "ecs:TagResource"]
+    actions = [
+      "ecs:DescribeTaskDefinition",
+      "ecs:RegisterTaskDefinition",
+      "ecs:TagResource",
+      "ecs:ListTaskDefinitionFamilies", # finds the batch jobs' families
+    ]
     resources = ["*"] # these actions do not support resource-level permissions
   }
 

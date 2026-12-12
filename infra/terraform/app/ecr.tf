@@ -1,8 +1,10 @@
+# Tags stay mutable: "latest" moves, and re-running a deploy pushes the same commit tag again.
+#trivy:ignore:AWS-0031
 resource "aws_ecr_repository" "app" {
   for_each = toset(["backend", "frontend"])
 
   name                 = "${local.prefix}-${each.key}"
-  image_tag_mutability = "MUTABLE" # "latest" moves; deploys also push an immutable git-SHA tag
+  image_tag_mutability = "MUTABLE"
   force_delete         = !var.deletion_protection
 
   image_scanning_configuration {

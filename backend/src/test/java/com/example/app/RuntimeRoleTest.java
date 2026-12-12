@@ -54,6 +54,9 @@ class RuntimeRoleTest {
 
   @Autowired JdbcClient jdbc;
 
+  @Value("${app.terms.version}")
+  String termsVersion;
+
   @Value("${local.server.port}")
   int port;
 
@@ -91,7 +94,9 @@ class RuntimeRoleTest {
     Flyway.configure()
         .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
         .locations("classpath:db/migration", "classpath:db/roles", "classpath:db/seed")
-        .placeholders(Map.of("app_user", APP_USER, "app_password", newPassword))
+        .placeholders(
+            Map.of(
+                "app_user", APP_USER, "app_password", newPassword, "terms_version", termsVersion))
         .load()
         .migrate();
 
@@ -107,7 +112,9 @@ class RuntimeRoleTest {
     Flyway.configure()
         .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
         .locations("classpath:db/migration", "classpath:db/roles", "classpath:db/seed")
-        .placeholders(Map.of("app_user", APP_USER, "app_password", APP_PASSWORD))
+        .placeholders(
+            Map.of(
+                "app_user", APP_USER, "app_password", APP_PASSWORD, "terms_version", termsVersion))
         .load()
         .migrate();
   }

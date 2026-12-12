@@ -1,0 +1,8 @@
+[(#{mail.hello(${name})})]
+
+[(#{mail.verifyEmail.textIntro})]
+
+[(${link})]
+
+[(#{mail.verifyEmail.expiry(${expiresIn})})]
+[# th:insert="~{mail/footer.txt}" /]

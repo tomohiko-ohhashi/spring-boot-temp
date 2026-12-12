@@ -1,5 +1,13 @@
 package com.example.app.config;
 
+import com.example.app.audit.AuditAction;
+import com.example.app.audit.AuditLog;
+import com.example.app.auth.AppUserPrincipal;
+import com.example.app.auth.DeviceSessions;
+import com.example.app.auth.SessionsEndedEvent;
+import com.example.app.auth.SocialLogin;
+import com.example.app.common.ApiPaths;
+import jakarta.servlet.http.HttpSession;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -14,11 +22,13 @@ import org.springframework.security.authentication.dao.DaoAuthenticationProvider
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.core.annotation.AnnotationTemplateExpressionDefaults;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.CompositeSessionAuthenticationStrategy;
@@ -37,6 +47,8 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
  *       SameSite=Lax cookie. No tokens are ever exposed to JavaScript.
  *   <li>CSRF: double-submit cookie ({@code XSRF-TOKEN} cookie → {@code X-XSRF-TOKEN} header).
  *   <li>Session fixation: the session id changes and the CSRF token rotates on login.
+ *   <li>Social login: OAuth 2.0 / OpenID Connect, ending in the same kind of session ({@code
+ *       SocialLogin}).
  *   <li>Brute force: repeated failures lock out that email from that client IP ({@code
  *       app.security.*}, {@code LoginThrottle}).
  * </ul>
@@ -45,36 +57,88 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 @EnableMethodSecurity
 public class SecurityConfig {
 
+  /** Lets {@code @RequirePermission(Permission.X)} expand to {@code hasAuthority('X')}. */
+  @Bean
+  static AnnotationTemplateExpressionDefaults annotationTemplateExpressionDefaults() {
+    return new AnnotationTemplateExpressionDefaults();
+  }
+
   @Bean
   SecurityFilterChain securityFilterChain(
-      HttpSecurity http, CookieCsrfTokenRepository csrfTokenRepository) throws Exception {
+      HttpSecurity http,
+      CookieCsrfTokenRepository csrfTokenRepository,
+      ProblemResponseWriter problemResponses,
+      ApplicationEventPublisher events,
+      AuditLog audit,
+      SocialLogin socialLogin) {
     http.authorizeHttpRequests(auth ->
-            auth.requestMatchers(HttpMethod.GET, "/api/auth/csrf")
+            auth.requestMatchers(
+                    HttpMethod.GET,
+                    ApiPaths.AUTH_CSRF,
+                    ApiPaths.SETTINGS_PUBLIC,
+                    ApiPaths.AUTH_SOCIAL,
+                    ApiPaths.AUTH_SOCIAL_START + "/*",
+                    ApiPaths.AUTH_SOCIAL_CALLBACK + "/*")
                 .permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register")
+                .requestMatchers(
+                    HttpMethod.POST,
+                    ApiPaths.AUTH_LOGIN,
+                    ApiPaths.AUTH_REGISTER,
+                    ApiPaths.AUTH_VERIFY_EMAIL,
+                    ApiPaths.AUTH_PASSWORD_RESET,
+                    ApiPaths.AUTH_PASSWORD_RESET_CONFIRM,
+                    ApiPaths.AUTH_PASSKEY_OPTIONS,
+                    ApiPaths.AUTH_PASSKEY,
+                    ApiPaths.AUTH_SOCIAL_CODE,
+                    ApiPaths.ACCOUNT_EMAIL_CONFIRM)
                 .permitAll()
-                .requestMatchers("/actuator/health/**", "/actuator/info")
+                .requestMatchers(ApiPaths.HEALTH + "/**", ApiPaths.ACTUATOR_INFO)
                 .permitAll()
-                .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
+                // Webhooks authenticate with a signature over the body (integration.webhook).
+                .requestMatchers(HttpMethod.POST, ApiPaths.WEBHOOKS + "/**")
                 .permitAll()
-                .requestMatchers("/error")
+                .requestMatchers(
+                    ApiPaths.OPENAPI_DOCS + "/**",
+                    ApiPaths.SWAGGER_UI + "/**",
+                    ApiPaths.SWAGGER_UI_HTML)
+                .permitAll()
+                .requestMatchers(ApiPaths.ERROR)
                 .permitAll()
                 .anyRequest()
                 .authenticated())
-        .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
+        .csrf(csrf ->
+            csrf.spa()
+                .csrfTokenRepository(csrfTokenRepository)
+                // Called by servers, not browsers: no cookies to ride on, and the signature
+                // already proves the sender.
+                .ignoringRequestMatchers(ApiPaths.WEBHOOKS + "/**"))
         .formLogin(AbstractHttpConfigurer::disable)
+        // Google, GitHub, OpenID Connect (auth.SocialLogin).
+        .oauth2Login(socialLogin::configure)
         .httpBasic(AbstractHttpConfigurer::disable)
         .logout(logout ->
             logout
-                .logoutUrl("/api/auth/logout")
+                .logoutUrl(ApiPaths.AUTH_LOGOUT)
+                // Runs before the session is invalidated: tells features tied to this device.
+                .addLogoutHandler((request, response, authentication) -> {
+                  if (authentication != null
+                      && authentication.getPrincipal() instanceof AppUserPrincipal user) {
+                    audit.event(AuditAction.LOGOUT).actor(user.id(), user.email()).record();
+                  }
+                  HttpSession session = request.getSession(false);
+                  if (session != null) {
+                    events.publishEvent(
+                        new SessionsEndedEvent(List.of(DeviceSessions.handle(session.getId()))));
+                  }
+                })
                 .logoutSuccessHandler(
                     new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
-        .exceptionHandling(
-            ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+        .exceptionHandling(ex ->
+            ex.authenticationEntryPoint(problemResponses).accessDeniedHandler(problemResponses))
         .headers(headers ->
             headers.addHeaderWriter(
                 new DelegatingRequestMatcherHeaderWriter(
-                    PathPatternRequestMatcher.withDefaults().matcher("/api/**"),
+                    PathPatternRequestMatcher.withDefaults().matcher(ApiPaths.API + "/**"),
                     new StaticHeadersWriter(
                         "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"))));
     return http.build();
@@ -103,7 +167,16 @@ public class SecurityConfig {
       UserDetailsService userDetailsService,
       PasswordEncoder passwordEncoder,
       AuthenticationEventPublisher eventPublisher) {
-    DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+    // An account without a password (made with a social login) cannot log in with one: it looks
+    // like an unknown email, so nobody learns which accounts have none.
+    DaoAuthenticationProvider provider =
+        new DaoAuthenticationProvider(username -> {
+          UserDetails user = userDetailsService.loadUserByUsername(username);
+          if (user.getPassword() == null) {
+            throw new UsernameNotFoundException("No password set");
+          }
+          return user;
+        });
     provider.setPasswordEncoder(passwordEncoder);
     ProviderManager manager = new ProviderManager(provider);
     manager.setAuthenticationEventPublisher(eventPublisher);

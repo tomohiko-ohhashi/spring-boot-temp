@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.attachment.AttachmentMapper">
+
+  <sql id="columns">
+    id, note_id, owner_id, file_name, content_type, size_bytes, object_key, created_at
+  </sql>
+
+  <select id="findByNote" resultType="com.example.app.attachment.Attachment">
+    SELECT <include refid="columns"/>
+    FROM note_attachments
+    WHERE note_id = #{noteId} AND owner_id = #{ownerId}
+    ORDER BY created_at, id
+  </select>
+
+  <select id="find" resultType="com.example.app.attachment.Attachment">
+    SELECT <include refid="columns"/>
+    FROM note_attachments
+    WHERE id = #{id} AND note_id = #{noteId} AND owner_id = #{ownerId}
+  </select>
+
+  <!-- Locks the note until the transaction ends, so two uploads cannot both pass the limit. -->
+  <select id="lockNote" resultType="boolean">
+    SELECT true FROM notes WHERE id = #{noteId} AND owner_id = #{ownerId} FOR UPDATE
+  </select>
+
+  <select id="countByNote" resultType="int">
+    SELECT count(*) FROM note_attachments WHERE note_id = #{noteId}
+  </select>
+
+  <select id="insert" resultType="com.example.app.attachment.Attachment" flushCache="true"
+      useCache="false">
+    INSERT INTO note_attachments
+      (id, note_id, owner_id, file_name, content_type, size_bytes, object_key)
+    VALUES
+      (#{id}, #{noteId}, #{ownerId}, #{fileName}, #{contentType}, #{sizeBytes}, #{objectKey})
+    RETURNING <include refid="columns"/>
+  </select>
+
+  <select id="findExistingObjectKeys" resultType="string">
+    SELECT object_key FROM note_attachments
+    WHERE object_key IN
+    <foreach collection="keys" item="key" open="(" separator="," close=")">#{key}</foreach>
+  </select>
+
+  <select id="delete" resultType="string" flushCache="true" useCache="false">
+    DELETE FROM note_attachments
+    WHERE id = #{id} AND note_id = #{noteId} AND owner_id = #{ownerId}
+    RETURNING object_key
+  </select>
+</mapper>

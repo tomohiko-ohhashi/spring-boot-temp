@@ -5,8 +5,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Locks out password guessing per (email, client IP) after {@code app.security.max-failed-logins}
@@ -34,6 +37,11 @@ class LoginThrottle {
     return attempts.isLocked(normalize(email), clientIp, clock.instant());
   }
 
+  /**
+   * Counts a wrong password. Runs in its own transaction, so the failure sticks even when the
+   * caller's transaction rolls back because of it (a wrong current password on the account page).
+   */
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
   void recordFailure(String email, String clientIp) {
     Instant now = clock.instant();
     attempts.recordFailure(
@@ -48,8 +56,14 @@ class LoginThrottle {
     attempts.clear(normalize(email), clientIp);
   }
 
+  /** Lifts every lock on this email, after its owner proved control of it (password reset). */
+  void clearEmail(String email) {
+    attempts.clearEmail(normalize(email));
+  }
+
   /** Forgets failures (and expired locks) older than a day. */
   @Scheduled(cron = "0 17 * * * *")
+  @SchedulerLock(name = "login-attempt-cleanup")
   void deleteOldAttempts() {
     attempts.deleteOlderThan(clock.instant().minus(Duration.ofDays(1)));
   }

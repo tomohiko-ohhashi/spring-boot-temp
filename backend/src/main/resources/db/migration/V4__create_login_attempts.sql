@@ -13,3 +13,6 @@ CREATE TABLE login_attempts (
 
 -- For the hourly cleanup of old rows.
 CREATE INDEX login_attempts_last_failed_at_idx ON login_attempts (last_failed_at);
+
+COMMENT ON TABLE login_attempts IS 'Failed logins per (email, client IP) for the lockout';
+COMMENT ON COLUMN login_attempts.locked_until IS 'Logins from this pair are refused until then';

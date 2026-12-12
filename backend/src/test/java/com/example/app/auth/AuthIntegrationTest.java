@@ -60,7 +60,15 @@ class AuthIntegrationTest {
     var response =
         client.post(
             "/api/auth/register",
-            Map.of("email", email, "password", "correct-horse-battery", "displayName", "New"));
+            Map.of(
+                "email",
+                email,
+                "password",
+                "correct-horse-battery",
+                "displayName",
+                "New",
+                "acceptTerms",
+                true));
     assertThat(response.status()).isEqualTo(201);
     assertThat(client.get("/api/auth/me").json().get("email").asString()).isEqualTo(email);
 
@@ -69,17 +77,30 @@ class AuthIntegrationTest {
             .post(
                 "/api/auth/register",
                 Map.of(
-                    "email", email.toUpperCase(),
-                    "password", "correct-horse-battery",
-                    "displayName", "Dup"));
+                    "email",
+                    email.toUpperCase(),
+                    "password",
+                    "correct-horse-battery",
+                    "displayName",
+                    "Dup",
+                    "acceptTerms",
+                    true));
     assertThat(duplicate.status()).isEqualTo(409);
   }
 
   @Test
   void simultaneousRegistrationsWithTheSameEmailConflictInsteadOfFailing() throws Exception {
     String email = "race-" + UUID.randomUUID() + "@example.com";
-    Map<String, String> body =
-        Map.of("email", email, "password", "correct-horse-battery", "displayName", "Race");
+    Map<String, Object> body =
+        Map.of(
+            "email",
+            email,
+            "password",
+            "correct-horse-battery",
+            "displayName",
+            "Race",
+            "acceptTerms",
+            true);
     List<ApiClient> clients = IntStream.range(0, 8).mapToObj(i -> new ApiClient(port)).toList();
     clients.forEach(c -> c.get("/api/auth/csrf"));
 
@@ -109,7 +130,15 @@ class AuthIntegrationTest {
     var response =
         client.post(
             "/api/auth/register",
-            Map.of("email", "weak@example.com", "password", "short", "displayName", "Weak"));
+            Map.of(
+                "email",
+                "weak@example.com",
+                "password",
+                "short",
+                "displayName",
+                "Weak",
+                "acceptTerms",
+                true));
     assertThat(response.status()).isEqualTo(400);
     assertThat(response.json().get("errors").has("password")).isTrue();
   }
@@ -136,7 +165,15 @@ class AuthIntegrationTest {
     String email = "lock-" + UUID.randomUUID() + "@example.com";
     client.post(
         "/api/auth/register",
-        Map.of("email", email, "password", "correct-horse-battery", "displayName", "Lock"));
+        Map.of(
+            "email",
+            email,
+            "password",
+            "correct-horse-battery",
+            "displayName",
+            "Lock",
+            "acceptTerms",
+            true));
 
     ApiClient attacker = new ApiClient(port, "203.0.113.7");
     for (int i = 0; i < 5; i++) {
@@ -162,7 +199,8 @@ class AuthIntegrationTest {
 
   @Test
   void spoofedForwardedForDoesNotDodgeTheLockout() {
-    // A client may send its own X-Forwarded-For; the load balancer appends the real address, and
+    // A client may send its own X-Forwarded-For; the load balancer appends the real address,
+    // and
     // the backend takes the rightmost untrusted entry.
     String email = "spoof-" + UUID.randomUUID() + "@example.com";
     for (int i = 0; i < 5; i++) {

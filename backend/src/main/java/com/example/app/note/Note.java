@@ -11,4 +11,5 @@ public record Note(
     String body,
     Instant createdAt,
     Instant updatedAt,
-    long version) {}
+    long version,
+    int attachmentCount) {}

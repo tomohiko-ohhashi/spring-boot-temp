@@ -1,0 +1,4343 @@
+{
+  "name": "app",
+  "tables": [
+    {
+      "name": "public.roles",
+      "type": "BASE TABLE",
+      "comment": "Roles a user can have (one per user)",
+      "columns": [
+        {
+          "name": "name",
+          "type": "varchar(16)",
+          "nullable": false
+        },
+        {
+          "name": "description",
+          "type": "varchar(200)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "roles_pkey",
+          "def": "CREATE UNIQUE INDEX roles_pkey ON public.roles USING btree (name)",
+          "table": "public.roles",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "roles_description_not_null",
+          "type": "n",
+          "def": "NOT NULL description",
+          "table": "public.roles",
+          "referenced_table": "",
+          "columns": [
+            "description"
+          ]
+        },
+        {
+          "name": "roles_name_not_null",
+          "type": "n",
+          "def": "NOT NULL name",
+          "table": "public.roles",
+          "referenced_table": "",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "roles_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (name)",
+          "table": "public.roles",
+          "referenced_table": "",
+          "columns": [
+            "name"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.role_permissions",
+      "type": "BASE TABLE",
+      "comment": "Which role has which permission (com.example.app.user.Permission)",
+      "columns": [
+        {
+          "name": "role",
+          "type": "varchar(16)",
+          "nullable": false
+        },
+        {
+          "name": "permission",
+          "type": "varchar(64)",
+          "nullable": false,
+          "comment": "Name of a Permission enum constant, e.g. USER_WRITE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "role_permissions_pkey",
+          "def": "CREATE UNIQUE INDEX role_permissions_pkey ON public.role_permissions USING btree (role, permission)",
+          "table": "public.role_permissions",
+          "columns": [
+            "role",
+            "permission"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "role_permissions_permission_not_null",
+          "type": "n",
+          "def": "NOT NULL permission",
+          "table": "public.role_permissions",
+          "referenced_table": "",
+          "columns": [
+            "permission"
+          ]
+        },
+        {
+          "name": "role_permissions_role_not_null",
+          "type": "n",
+          "def": "NOT NULL role",
+          "table": "public.role_permissions",
+          "referenced_table": "",
+          "columns": [
+            "role"
+          ]
+        },
+        {
+          "name": "role_permissions_role_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (role) REFERENCES roles(name) ON DELETE CASCADE",
+          "table": "public.role_permissions",
+          "referenced_table": "public.roles",
+          "columns": [
+            "role"
+          ],
+          "referenced_columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "role_permissions_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (role, permission)",
+          "table": "public.role_permissions",
+          "referenced_table": "",
+          "columns": [
+            "role",
+            "permission"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.users",
+      "type": "BASE TABLE",
+      "comment": "Application users (log in with email + password, a passkey or a social login)",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuidv7()"
+        },
+        {
+          "name": "email",
+          "type": "varchar(254)",
+          "nullable": false,
+          "comment": "Stored lower-cased; unique regardless of case"
+        },
+        {
+          "name": "display_name",
+          "type": "varchar(100)",
+          "nullable": false
+        },
+        {
+          "name": "password_hash",
+          "type": "varchar(255)",
+          "nullable": true,
+          "comment": "DelegatingPasswordEncoder format, e.g. {bcrypt}...; NULL: no password (social login only)"
+        },
+        {
+          "name": "role",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default": "'USER'::character varying",
+          "comment": "One of roles.name"
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true",
+          "comment": "false: an admin disabled the account; it cannot log in"
+        },
+        {
+          "name": "locale",
+          "type": "varchar(8)",
+          "nullable": false,
+          "default": "'en'::character varying",
+          "comment": "Language of the app and of emails: en or ja (Languages.java)"
+        },
+        {
+          "name": "email_verified_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "NULL until the confirmation link is opened"
+        },
+        {
+          "name": "last_login_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "Last successful login (any method); NULL if never"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default": "0",
+          "comment": "Optimistic locking counter"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_pkey",
+          "def": "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)",
+          "table": "public.users",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "users_email_key",
+          "def": "CREATE UNIQUE INDEX users_email_key ON public.users USING btree (lower((email)::text))",
+          "table": "public.users",
+          "columns": [
+            "lower"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "users_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "users_display_name_not_null",
+          "type": "n",
+          "def": "NOT NULL display_name",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "display_name"
+          ]
+        },
+        {
+          "name": "users_email_not_null",
+          "type": "n",
+          "def": "NOT NULL email",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "email"
+          ]
+        },
+        {
+          "name": "users_enabled_not_null",
+          "type": "n",
+          "def": "NOT NULL enabled",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "enabled"
+          ]
+        },
+        {
+          "name": "users_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "users_locale_not_null",
+          "type": "n",
+          "def": "NOT NULL locale",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "locale"
+          ]
+        },
+        {
+          "name": "users_role_not_null",
+          "type": "n",
+          "def": "NOT NULL role",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "role"
+          ]
+        },
+        {
+          "name": "users_updated_at_not_null",
+          "type": "n",
+          "def": "NOT NULL updated_at",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "updated_at"
+          ]
+        },
+        {
+          "name": "users_version_not_null",
+          "type": "n",
+          "def": "NOT NULL version",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "version"
+          ]
+        },
+        {
+          "name": "users_role_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (role) REFERENCES roles(name)",
+          "table": "public.users",
+          "referenced_table": "public.roles",
+          "columns": [
+            "role"
+          ],
+          "referenced_columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "users_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.notes",
+      "type": "BASE TABLE",
+      "comment": "Sample feature: notes, visible only to their owner",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuidv7()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "varchar(200)",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false,
+          "default": "''::text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default": "0",
+          "comment": "Optimistic locking counter (409 on a stale update)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_pkey",
+          "def": "CREATE UNIQUE INDEX notes_pkey ON public.notes USING btree (id)",
+          "table": "public.notes",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "notes_owner_id_updated_at_idx",
+          "def": "CREATE INDEX notes_owner_id_updated_at_idx ON public.notes USING btree (owner_id, updated_at DESC, id DESC)",
+          "table": "public.notes",
+          "columns": [
+            "owner_id",
+            "updated_at",
+            "id"
+          ]
+        },
+        {
+          "name": "notes_title_trgm_idx",
+          "def": "CREATE INDEX notes_title_trgm_idx ON public.notes USING gin (title gin_trgm_ops)",
+          "table": "public.notes",
+          "columns": [
+            "title"
+          ]
+        },
+        {
+          "name": "notes_body_trgm_idx",
+          "def": "CREATE INDEX notes_body_trgm_idx ON public.notes USING gin (body gin_trgm_ops)",
+          "table": "public.notes",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "notes_body_not_null",
+          "type": "n",
+          "def": "NOT NULL body",
+          "table": "public.notes",
+          "referenced_table": "",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "notes_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.notes",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "notes_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.notes",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "notes_owner_id_not_null",
+          "type": "n",
+          "def": "NOT NULL owner_id",
+          "table": "public.notes",
+          "referenced_table": "",
+          "columns": [
+            "owner_id"
+          ]
+        },
+        {
+          "name": "notes_title_not_null",
+          "type": "n",
+          "def": "NOT NULL title",
+          "table": "public.notes",
+          "referenced_table": "",
+          "columns": [
+            "title"
+          ]
+        },
+        {
+          "name": "notes_updated_at_not_null",
+          "type": "n",
+          "def": "NOT NULL updated_at",
+          "table": "public.notes",
+          "referenced_table": "",
+          "columns": [
+            "updated_at"
+          ]
+        },
+        {
+          "name": "notes_version_not_null",
+          "type": "n",
+          "def": "NOT NULL version",
+          "table": "public.notes",
+          "referenced_table": "",
+          "columns": [
+            "version"
+          ]
+        },
+        {
+          "name": "notes_owner_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.notes",
+          "referenced_table": "public.users",
+          "columns": [
+            "owner_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "notes_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.notes",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.spring_session",
+      "type": "BASE TABLE",
+      "comment": "Spring Session JDBC: one row per HTTP session",
+      "columns": [
+        {
+          "name": "primary_id",
+          "type": "character(36)",
+          "nullable": false
+        },
+        {
+          "name": "session_id",
+          "type": "character(36)",
+          "nullable": false
+        },
+        {
+          "name": "creation_time",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "last_access_time",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "max_inactive_interval",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "expiry_time",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "principal_name",
+          "type": "varchar(100)",
+          "nullable": true,
+          "comment": "Login name (email) of the user, for \"log out everywhere\""
+        }
+      ],
+      "indexes": [
+        {
+          "name": "spring_session_pk",
+          "def": "CREATE UNIQUE INDEX spring_session_pk ON public.spring_session USING btree (primary_id)",
+          "table": "public.spring_session",
+          "columns": [
+            "primary_id"
+          ]
+        },
+        {
+          "name": "spring_session_ix1",
+          "def": "CREATE UNIQUE INDEX spring_session_ix1 ON public.spring_session USING btree (session_id)",
+          "table": "public.spring_session",
+          "columns": [
+            "session_id"
+          ]
+        },
+        {
+          "name": "spring_session_ix2",
+          "def": "CREATE INDEX spring_session_ix2 ON public.spring_session USING btree (expiry_time)",
+          "table": "public.spring_session",
+          "columns": [
+            "expiry_time"
+          ]
+        },
+        {
+          "name": "spring_session_ix3",
+          "def": "CREATE INDEX spring_session_ix3 ON public.spring_session USING btree (principal_name)",
+          "table": "public.spring_session",
+          "columns": [
+            "principal_name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "spring_session_creation_time_not_null",
+          "type": "n",
+          "def": "NOT NULL creation_time",
+          "table": "public.spring_session",
+          "referenced_table": "",
+          "columns": [
+            "creation_time"
+          ]
+        },
+        {
+          "name": "spring_session_expiry_time_not_null",
+          "type": "n",
+          "def": "NOT NULL expiry_time",
+          "table": "public.spring_session",
+          "referenced_table": "",
+          "columns": [
+            "expiry_time"
+          ]
+        },
+        {
+          "name": "spring_session_last_access_time_not_null",
+          "type": "n",
+          "def": "NOT NULL last_access_time",
+          "table": "public.spring_session",
+          "referenced_table": "",
+          "columns": [
+            "last_access_time"
+          ]
+        },
+        {
+          "name": "spring_session_max_inactive_interval_not_null",
+          "type": "n",
+          "def": "NOT NULL max_inactive_interval",
+          "table": "public.spring_session",
+          "referenced_table": "",
+          "columns": [
+            "max_inactive_interval"
+          ]
+        },
+        {
+          "name": "spring_session_primary_id_not_null",
+          "type": "n",
+          "def": "NOT NULL primary_id",
+          "table": "public.spring_session",
+          "referenced_table": "",
+          "columns": [
+            "primary_id"
+          ]
+        },
+        {
+          "name": "spring_session_session_id_not_null",
+          "type": "n",
+          "def": "NOT NULL session_id",
+          "table": "public.spring_session",
+          "referenced_table": "",
+          "columns": [
+            "session_id"
+          ]
+        },
+        {
+          "name": "spring_session_pk",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (primary_id)",
+          "table": "public.spring_session",
+          "referenced_table": "",
+          "columns": [
+            "primary_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.spring_session_attributes",
+      "type": "BASE TABLE",
+      "comment": "Spring Session JDBC: serialized session attributes",
+      "columns": [
+        {
+          "name": "session_primary_id",
+          "type": "character(36)",
+          "nullable": false
+        },
+        {
+          "name": "attribute_name",
+          "type": "varchar(200)",
+          "nullable": false
+        },
+        {
+          "name": "attribute_bytes",
+          "type": "bytea",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "spring_session_attributes_pk",
+          "def": "CREATE UNIQUE INDEX spring_session_attributes_pk ON public.spring_session_attributes USING btree (session_primary_id, attribute_name)",
+          "table": "public.spring_session_attributes",
+          "columns": [
+            "session_primary_id",
+            "attribute_name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "spring_session_attributes_attribute_bytes_not_null",
+          "type": "n",
+          "def": "NOT NULL attribute_bytes",
+          "table": "public.spring_session_attributes",
+          "referenced_table": "",
+          "columns": [
+            "attribute_bytes"
+          ]
+        },
+        {
+          "name": "spring_session_attributes_attribute_name_not_null",
+          "type": "n",
+          "def": "NOT NULL attribute_name",
+          "table": "public.spring_session_attributes",
+          "referenced_table": "",
+          "columns": [
+            "attribute_name"
+          ]
+        },
+        {
+          "name": "spring_session_attributes_session_primary_id_not_null",
+          "type": "n",
+          "def": "NOT NULL session_primary_id",
+          "table": "public.spring_session_attributes",
+          "referenced_table": "",
+          "columns": [
+            "session_primary_id"
+          ]
+        },
+        {
+          "name": "spring_session_attributes_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (session_primary_id) REFERENCES spring_session(primary_id) ON DELETE CASCADE",
+          "table": "public.spring_session_attributes",
+          "referenced_table": "public.spring_session",
+          "columns": [
+            "session_primary_id"
+          ],
+          "referenced_columns": [
+            "primary_id"
+          ]
+        },
+        {
+          "name": "spring_session_attributes_pk",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (session_primary_id, attribute_name)",
+          "table": "public.spring_session_attributes",
+          "referenced_table": "",
+          "columns": [
+            "session_primary_id",
+            "attribute_name"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.login_attempts",
+      "type": "BASE TABLE",
+      "comment": "Failed logins per (email, client IP) for the lockout",
+      "columns": [
+        {
+          "name": "email",
+          "type": "varchar(254)",
+          "nullable": false
+        },
+        {
+          "name": "client_ip",
+          "type": "varchar(45)",
+          "nullable": false
+        },
+        {
+          "name": "failed_count",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "locked_until",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "Logins from this pair are refused until then"
+        },
+        {
+          "name": "last_failed_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "login_attempts_pkey",
+          "def": "CREATE UNIQUE INDEX login_attempts_pkey ON public.login_attempts USING btree (email, client_ip)",
+          "table": "public.login_attempts",
+          "columns": [
+            "email",
+            "client_ip"
+          ]
+        },
+        {
+          "name": "login_attempts_last_failed_at_idx",
+          "def": "CREATE INDEX login_attempts_last_failed_at_idx ON public.login_attempts USING btree (last_failed_at)",
+          "table": "public.login_attempts",
+          "columns": [
+            "last_failed_at"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "login_attempts_client_ip_not_null",
+          "type": "n",
+          "def": "NOT NULL client_ip",
+          "table": "public.login_attempts",
+          "referenced_table": "",
+          "columns": [
+            "client_ip"
+          ]
+        },
+        {
+          "name": "login_attempts_email_not_null",
+          "type": "n",
+          "def": "NOT NULL email",
+          "table": "public.login_attempts",
+          "referenced_table": "",
+          "columns": [
+            "email"
+          ]
+        },
+        {
+          "name": "login_attempts_failed_count_not_null",
+          "type": "n",
+          "def": "NOT NULL failed_count",
+          "table": "public.login_attempts",
+          "referenced_table": "",
+          "columns": [
+            "failed_count"
+          ]
+        },
+        {
+          "name": "login_attempts_last_failed_at_not_null",
+          "type": "n",
+          "def": "NOT NULL last_failed_at",
+          "table": "public.login_attempts",
+          "referenced_table": "",
+          "columns": [
+            "last_failed_at"
+          ]
+        },
+        {
+          "name": "login_attempts_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (email, client_ip)",
+          "table": "public.login_attempts",
+          "referenced_table": "",
+          "columns": [
+            "email",
+            "client_ip"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.products",
+      "type": "BASE TABLE",
+      "comment": "Sample catalog for the cart (carts themselves live in Valkey)",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuidv7()"
+        },
+        {
+          "name": "sku",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "varchar(200)",
+          "nullable": false
+        },
+        {
+          "name": "price",
+          "type": "integer",
+          "nullable": false,
+          "comment": "In the smallest currency unit (yen, cents)"
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true",
+          "comment": "false: no longer for sale (products are never deleted)"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default": "0",
+          "comment": "Optimistic locking counter"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "products_pkey",
+          "def": "CREATE UNIQUE INDEX products_pkey ON public.products USING btree (id)",
+          "table": "public.products",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "products_sku_key",
+          "def": "CREATE UNIQUE INDEX products_sku_key ON public.products USING btree (sku)",
+          "table": "public.products",
+          "columns": [
+            "sku"
+          ]
+        },
+        {
+          "name": "products_sku_trgm_idx",
+          "def": "CREATE INDEX products_sku_trgm_idx ON public.products USING gin (sku gin_trgm_ops)",
+          "table": "public.products",
+          "columns": [
+            "sku"
+          ]
+        },
+        {
+          "name": "products_name_trgm_idx",
+          "def": "CREATE INDEX products_name_trgm_idx ON public.products USING gin (name gin_trgm_ops)",
+          "table": "public.products",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "products_active_not_null",
+          "type": "n",
+          "def": "NOT NULL active",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "active"
+          ]
+        },
+        {
+          "name": "products_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "products_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "products_name_not_null",
+          "type": "n",
+          "def": "NOT NULL name",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "products_price_check",
+          "type": "CHECK",
+          "def": "CHECK ((price \u003e= 0))",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "price"
+          ]
+        },
+        {
+          "name": "products_price_not_null",
+          "type": "n",
+          "def": "NOT NULL price",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "price"
+          ]
+        },
+        {
+          "name": "products_sku_not_null",
+          "type": "n",
+          "def": "NOT NULL sku",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "sku"
+          ]
+        },
+        {
+          "name": "products_updated_at_not_null",
+          "type": "n",
+          "def": "NOT NULL updated_at",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "updated_at"
+          ]
+        },
+        {
+          "name": "products_version_not_null",
+          "type": "n",
+          "def": "NOT NULL version",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "version"
+          ]
+        },
+        {
+          "name": "products_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "products_sku_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (sku)",
+          "table": "public.products",
+          "referenced_table": "",
+          "columns": [
+            "sku"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.email_tokens",
+      "type": "BASE TABLE",
+      "comment": "One-time links sent by email",
+      "columns": [
+        {
+          "name": "token_hash",
+          "type": "bytea",
+          "nullable": false,
+          "comment": "SHA-256 of the token in the link"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "purpose",
+          "type": "varchar(32)",
+          "nullable": false,
+          "comment": "VERIFY_EMAIL, RESET_PASSWORD or CHANGE_EMAIL"
+        },
+        {
+          "name": "new_email",
+          "type": "varchar(254)",
+          "nullable": true,
+          "comment": "CHANGE_EMAIL only: the address the link was sent to"
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "email_tokens_pkey",
+          "def": "CREATE UNIQUE INDEX email_tokens_pkey ON public.email_tokens USING btree (token_hash)",
+          "table": "public.email_tokens",
+          "columns": [
+            "token_hash"
+          ]
+        },
+        {
+          "name": "email_tokens_user_purpose_key",
+          "def": "CREATE UNIQUE INDEX email_tokens_user_purpose_key ON public.email_tokens USING btree (user_id, purpose)",
+          "table": "public.email_tokens",
+          "columns": [
+            "user_id",
+            "purpose"
+          ]
+        },
+        {
+          "name": "email_tokens_expires_at_idx",
+          "def": "CREATE INDEX email_tokens_expires_at_idx ON public.email_tokens USING btree (expires_at)",
+          "table": "public.email_tokens",
+          "columns": [
+            "expires_at"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "email_tokens_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "email_tokens_expires_at_not_null",
+          "type": "n",
+          "def": "NOT NULL expires_at",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "expires_at"
+          ]
+        },
+        {
+          "name": "email_tokens_new_email_check",
+          "type": "CHECK",
+          "def": "CHECK ((((purpose)::text = 'CHANGE_EMAIL'::text) = (new_email IS NOT NULL)))",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "purpose",
+            "new_email"
+          ]
+        },
+        {
+          "name": "email_tokens_purpose_check",
+          "type": "CHECK",
+          "def": "CHECK (((purpose)::text = ANY ((ARRAY['VERIFY_EMAIL'::character varying, 'RESET_PASSWORD'::character varying, 'CHANGE_EMAIL'::character varying])::text[])))",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "purpose"
+          ]
+        },
+        {
+          "name": "email_tokens_purpose_not_null",
+          "type": "n",
+          "def": "NOT NULL purpose",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "purpose"
+          ]
+        },
+        {
+          "name": "email_tokens_token_hash_not_null",
+          "type": "n",
+          "def": "NOT NULL token_hash",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "token_hash"
+          ]
+        },
+        {
+          "name": "email_tokens_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "email_tokens_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.email_tokens",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "email_tokens_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (token_hash)",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "token_hash"
+          ]
+        },
+        {
+          "name": "email_tokens_user_purpose_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_id, purpose)",
+          "table": "public.email_tokens",
+          "referenced_table": "",
+          "columns": [
+            "user_id",
+            "purpose"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.user_totp",
+      "type": "BASE TABLE",
+      "comment": "Authenticator app (TOTP) of a user",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "secret",
+          "type": "bytea",
+          "nullable": false,
+          "comment": "AES-256-GCM encrypted shared secret: 12-byte nonce, then ciphertext and tag"
+        },
+        {
+          "name": "enabled_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "When two-factor authentication was turned on; NULL during setup"
+        },
+        {
+          "name": "last_used_step",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "Unix time / 30 of the last accepted code (replay protection)"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "user_totp_pkey",
+          "def": "CREATE UNIQUE INDEX user_totp_pkey ON public.user_totp USING btree (user_id)",
+          "table": "public.user_totp",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "user_totp_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.user_totp",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "user_totp_secret_not_null",
+          "type": "n",
+          "def": "NOT NULL secret",
+          "table": "public.user_totp",
+          "referenced_table": "",
+          "columns": [
+            "secret"
+          ]
+        },
+        {
+          "name": "user_totp_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.user_totp",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "user_totp_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.user_totp",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "user_totp_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "public.user_totp",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.user_backup_codes",
+      "type": "BASE TABLE",
+      "comment": "Backup codes for two-factor authentication",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "code_hash",
+          "type": "bytea",
+          "nullable": false,
+          "comment": "SHA-256 of the code (lowercase, without dashes)"
+        },
+        {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "When the code was used; each works once"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "user_backup_codes_pkey",
+          "def": "CREATE UNIQUE INDEX user_backup_codes_pkey ON public.user_backup_codes USING btree (user_id, code_hash)",
+          "table": "public.user_backup_codes",
+          "columns": [
+            "user_id",
+            "code_hash"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "user_backup_codes_code_hash_not_null",
+          "type": "n",
+          "def": "NOT NULL code_hash",
+          "table": "public.user_backup_codes",
+          "referenced_table": "",
+          "columns": [
+            "code_hash"
+          ]
+        },
+        {
+          "name": "user_backup_codes_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.user_backup_codes",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "user_backup_codes_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.user_backup_codes",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "user_backup_codes_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id, code_hash)",
+          "table": "public.user_backup_codes",
+          "referenced_table": "",
+          "columns": [
+            "user_id",
+            "code_hash"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.passkey_users",
+      "type": "BASE TABLE",
+      "comment": "WebAuthn user handle of a user with passkeys",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "user_handle",
+          "type": "bytea",
+          "nullable": false,
+          "comment": "Random id stored on the authenticator (user.id in WebAuthn)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "passkey_users_pkey",
+          "def": "CREATE UNIQUE INDEX passkey_users_pkey ON public.passkey_users USING btree (user_id)",
+          "table": "public.passkey_users",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "passkey_users_user_handle_key",
+          "def": "CREATE UNIQUE INDEX passkey_users_user_handle_key ON public.passkey_users USING btree (user_handle)",
+          "table": "public.passkey_users",
+          "columns": [
+            "user_handle"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "passkey_users_user_handle_not_null",
+          "type": "n",
+          "def": "NOT NULL user_handle",
+          "table": "public.passkey_users",
+          "referenced_table": "",
+          "columns": [
+            "user_handle"
+          ]
+        },
+        {
+          "name": "passkey_users_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.passkey_users",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "passkey_users_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.passkey_users",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "passkey_users_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "public.passkey_users",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "passkey_users_user_handle_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_handle)",
+          "table": "public.passkey_users",
+          "referenced_table": "",
+          "columns": [
+            "user_handle"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.passkeys",
+      "type": "BASE TABLE",
+      "comment": "Passkeys (WebAuthn credentials) users log in with",
+      "columns": [
+        {
+          "name": "credential_id",
+          "type": "bytea",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "public_key",
+          "type": "bytea",
+          "nullable": false,
+          "comment": "COSE public key; the private key never leaves the authenticator"
+        },
+        {
+          "name": "signature_count",
+          "type": "bigint",
+          "nullable": false,
+          "comment": "Counter from the authenticator (0 for synced passkeys)"
+        },
+        {
+          "name": "uv_initialized",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "backup_eligible",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "backup_state",
+          "type": "boolean",
+          "nullable": false,
+          "comment": "Whether the passkey is synced to other devices (iCloud Keychain, Google Password Manager...)"
+        },
+        {
+          "name": "transports",
+          "type": "varchar(200)",
+          "nullable": false
+        },
+        {
+          "name": "credential_type",
+          "type": "varchar(32)",
+          "nullable": true
+        },
+        {
+          "name": "attestation_object",
+          "type": "bytea",
+          "nullable": true
+        },
+        {
+          "name": "attestation_client_data_json",
+          "type": "bytea",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "varchar(100)",
+          "nullable": false,
+          "comment": "Name the user gave it"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "last_used_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "passkeys_pkey",
+          "def": "CREATE UNIQUE INDEX passkeys_pkey ON public.passkeys USING btree (credential_id)",
+          "table": "public.passkeys",
+          "columns": [
+            "credential_id"
+          ]
+        },
+        {
+          "name": "passkeys_user_id_idx",
+          "def": "CREATE INDEX passkeys_user_id_idx ON public.passkeys USING btree (user_id)",
+          "table": "public.passkeys",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "passkeys_backup_eligible_not_null",
+          "type": "n",
+          "def": "NOT NULL backup_eligible",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "backup_eligible"
+          ]
+        },
+        {
+          "name": "passkeys_backup_state_not_null",
+          "type": "n",
+          "def": "NOT NULL backup_state",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "backup_state"
+          ]
+        },
+        {
+          "name": "passkeys_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "passkeys_credential_id_not_null",
+          "type": "n",
+          "def": "NOT NULL credential_id",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "credential_id"
+          ]
+        },
+        {
+          "name": "passkeys_label_not_null",
+          "type": "n",
+          "def": "NOT NULL label",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "label"
+          ]
+        },
+        {
+          "name": "passkeys_last_used_at_not_null",
+          "type": "n",
+          "def": "NOT NULL last_used_at",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "last_used_at"
+          ]
+        },
+        {
+          "name": "passkeys_public_key_not_null",
+          "type": "n",
+          "def": "NOT NULL public_key",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "public_key"
+          ]
+        },
+        {
+          "name": "passkeys_signature_count_not_null",
+          "type": "n",
+          "def": "NOT NULL signature_count",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "signature_count"
+          ]
+        },
+        {
+          "name": "passkeys_transports_not_null",
+          "type": "n",
+          "def": "NOT NULL transports",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "transports"
+          ]
+        },
+        {
+          "name": "passkeys_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "passkeys_uv_initialized_not_null",
+          "type": "n",
+          "def": "NOT NULL uv_initialized",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "uv_initialized"
+          ]
+        },
+        {
+          "name": "passkeys_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.passkeys",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "passkeys_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (credential_id)",
+          "table": "public.passkeys",
+          "referenced_table": "",
+          "columns": [
+            "credential_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.terms_acceptances",
+      "type": "BASE TABLE",
+      "comment": "Agreements to the terms of service and privacy policy",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "version",
+          "type": "varchar(50)",
+          "nullable": false,
+          "comment": "Version of the terms (app.terms.version), e.g. 2026-12-01"
+        },
+        {
+          "name": "accepted_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "comment": "When the user agreed to this version"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "terms_acceptances_pkey",
+          "def": "CREATE UNIQUE INDEX terms_acceptances_pkey ON public.terms_acceptances USING btree (user_id, version)",
+          "table": "public.terms_acceptances",
+          "columns": [
+            "user_id",
+            "version"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "terms_acceptances_accepted_at_not_null",
+          "type": "n",
+          "def": "NOT NULL accepted_at",
+          "table": "public.terms_acceptances",
+          "referenced_table": "",
+          "columns": [
+            "accepted_at"
+          ]
+        },
+        {
+          "name": "terms_acceptances_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.terms_acceptances",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "terms_acceptances_version_not_null",
+          "type": "n",
+          "def": "NOT NULL version",
+          "table": "public.terms_acceptances",
+          "referenced_table": "",
+          "columns": [
+            "version"
+          ]
+        },
+        {
+          "name": "terms_acceptances_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.terms_acceptances",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "terms_acceptances_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id, version)",
+          "table": "public.terms_acceptances",
+          "referenced_table": "",
+          "columns": [
+            "user_id",
+            "version"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.notifications",
+      "type": "BASE TABLE",
+      "comment": "In-app notifications, visible only to their user",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuidv7()"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "varchar(200)",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false,
+          "default": "''::text"
+        },
+        {
+          "name": "link",
+          "type": "varchar(500)",
+          "nullable": true,
+          "comment": "Path inside the app to open (starts with /), or NULL"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "read_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "When the user read it; NULL while unread"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notifications_pkey",
+          "def": "CREATE UNIQUE INDEX notifications_pkey ON public.notifications USING btree (id)",
+          "table": "public.notifications",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "notifications_user_id_created_at_idx",
+          "def": "CREATE INDEX notifications_user_id_created_at_idx ON public.notifications USING btree (user_id, created_at DESC, id DESC)",
+          "table": "public.notifications",
+          "columns": [
+            "user_id",
+            "created_at",
+            "id"
+          ]
+        },
+        {
+          "name": "notifications_unread_idx",
+          "def": "CREATE INDEX notifications_unread_idx ON public.notifications USING btree (user_id) WHERE (read_at IS NULL)",
+          "table": "public.notifications",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "notifications_body_not_null",
+          "type": "n",
+          "def": "NOT NULL body",
+          "table": "public.notifications",
+          "referenced_table": "",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "notifications_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.notifications",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "notifications_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.notifications",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "notifications_title_not_null",
+          "type": "n",
+          "def": "NOT NULL title",
+          "table": "public.notifications",
+          "referenced_table": "",
+          "columns": [
+            "title"
+          ]
+        },
+        {
+          "name": "notifications_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.notifications",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "notifications_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.notifications",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "notifications_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.notifications",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.note_attachments",
+      "type": "BASE TABLE",
+      "comment": "Files attached to notes; the content is in object storage",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuidv7()"
+        },
+        {
+          "name": "note_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "comment": "The note's owner, so every query can be scoped by user"
+        },
+        {
+          "name": "file_name",
+          "type": "varchar(255)",
+          "nullable": false,
+          "comment": "The name the user uploaded it with (shown, never used as a path)"
+        },
+        {
+          "name": "content_type",
+          "type": "varchar(100)",
+          "nullable": false,
+          "comment": "Checked against the file's first bytes on upload"
+        },
+        {
+          "name": "size_bytes",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "object_key",
+          "type": "varchar(500)",
+          "nullable": false,
+          "comment": "users/\u003cowner\u003e/notes/\u003cnote\u003e/\u003cattachment id\u003e: no user input in the key"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "note_attachments_pkey",
+          "def": "CREATE UNIQUE INDEX note_attachments_pkey ON public.note_attachments USING btree (id)",
+          "table": "public.note_attachments",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "note_attachments_object_key_key",
+          "def": "CREATE UNIQUE INDEX note_attachments_object_key_key ON public.note_attachments USING btree (object_key)",
+          "table": "public.note_attachments",
+          "columns": [
+            "object_key"
+          ]
+        },
+        {
+          "name": "note_attachments_note_id_idx",
+          "def": "CREATE INDEX note_attachments_note_id_idx ON public.note_attachments USING btree (note_id, created_at, id)",
+          "table": "public.note_attachments",
+          "columns": [
+            "note_id",
+            "created_at",
+            "id"
+          ]
+        },
+        {
+          "name": "note_attachments_owner_id_idx",
+          "def": "CREATE INDEX note_attachments_owner_id_idx ON public.note_attachments USING btree (owner_id)",
+          "table": "public.note_attachments",
+          "columns": [
+            "owner_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "note_attachments_content_type_not_null",
+          "type": "n",
+          "def": "NOT NULL content_type",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "content_type"
+          ]
+        },
+        {
+          "name": "note_attachments_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "note_attachments_file_name_not_null",
+          "type": "n",
+          "def": "NOT NULL file_name",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "file_name"
+          ]
+        },
+        {
+          "name": "note_attachments_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "note_attachments_note_id_not_null",
+          "type": "n",
+          "def": "NOT NULL note_id",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "note_id"
+          ]
+        },
+        {
+          "name": "note_attachments_object_key_not_null",
+          "type": "n",
+          "def": "NOT NULL object_key",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "object_key"
+          ]
+        },
+        {
+          "name": "note_attachments_owner_id_not_null",
+          "type": "n",
+          "def": "NOT NULL owner_id",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "owner_id"
+          ]
+        },
+        {
+          "name": "note_attachments_size_bytes_check",
+          "type": "CHECK",
+          "def": "CHECK ((size_bytes \u003e= 0))",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "size_bytes"
+          ]
+        },
+        {
+          "name": "note_attachments_size_bytes_not_null",
+          "type": "n",
+          "def": "NOT NULL size_bytes",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "size_bytes"
+          ]
+        },
+        {
+          "name": "note_attachments_owner_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.note_attachments",
+          "referenced_table": "public.users",
+          "columns": [
+            "owner_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "note_attachments_note_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE",
+          "table": "public.note_attachments",
+          "referenced_table": "public.notes",
+          "columns": [
+            "note_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "note_attachments_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "note_attachments_object_key_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (object_key)",
+          "table": "public.note_attachments",
+          "referenced_table": "",
+          "columns": [
+            "object_key"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.shedlock",
+      "type": "BASE TABLE",
+      "comment": "Locks of scheduled jobs (ShedLock), one row per job",
+      "columns": [
+        {
+          "name": "name",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "lock_until",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "comment": "Another instance may run the job after this"
+        },
+        {
+          "name": "locked_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "locked_by",
+          "type": "varchar(255)",
+          "nullable": false,
+          "comment": "Host name of the instance that last ran it"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "shedlock_pkey",
+          "def": "CREATE UNIQUE INDEX shedlock_pkey ON public.shedlock USING btree (name)",
+          "table": "public.shedlock",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "shedlock_lock_until_not_null",
+          "type": "n",
+          "def": "NOT NULL lock_until",
+          "table": "public.shedlock",
+          "referenced_table": "",
+          "columns": [
+            "lock_until"
+          ]
+        },
+        {
+          "name": "shedlock_locked_at_not_null",
+          "type": "n",
+          "def": "NOT NULL locked_at",
+          "table": "public.shedlock",
+          "referenced_table": "",
+          "columns": [
+            "locked_at"
+          ]
+        },
+        {
+          "name": "shedlock_locked_by_not_null",
+          "type": "n",
+          "def": "NOT NULL locked_by",
+          "table": "public.shedlock",
+          "referenced_table": "",
+          "columns": [
+            "locked_by"
+          ]
+        },
+        {
+          "name": "shedlock_name_not_null",
+          "type": "n",
+          "def": "NOT NULL name",
+          "table": "public.shedlock",
+          "referenced_table": "",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "shedlock_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (name)",
+          "table": "public.shedlock",
+          "referenced_table": "",
+          "columns": [
+            "name"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.task_queue",
+      "type": "BASE TABLE",
+      "comment": "Background tasks; a row is deleted once its task succeeds",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuidv7()"
+        },
+        {
+          "name": "type",
+          "type": "varchar(100)",
+          "nullable": false,
+          "comment": "Which TaskHandler runs it, e.g. storage.delete-prefix"
+        },
+        {
+          "name": "payload",
+          "type": "jsonb",
+          "nullable": false,
+          "default": "'{}'::jsonb",
+          "comment": "The handler's input as JSON"
+        },
+        {
+          "name": "run_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()",
+          "comment": "Not run before this; moved back after each failure"
+        },
+        {
+          "name": "attempts",
+          "type": "integer",
+          "nullable": false,
+          "default": "0",
+          "comment": "Failed runs so far"
+        },
+        {
+          "name": "last_error",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "failed_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "Set when out of attempts: kept for inspection, not retried"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "task_queue_pkey",
+          "def": "CREATE UNIQUE INDEX task_queue_pkey ON public.task_queue USING btree (id)",
+          "table": "public.task_queue",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "task_queue_due_idx",
+          "def": "CREATE INDEX task_queue_due_idx ON public.task_queue USING btree (run_at) WHERE (failed_at IS NULL)",
+          "table": "public.task_queue",
+          "columns": [
+            "run_at"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "task_queue_attempts_not_null",
+          "type": "n",
+          "def": "NOT NULL attempts",
+          "table": "public.task_queue",
+          "referenced_table": "",
+          "columns": [
+            "attempts"
+          ]
+        },
+        {
+          "name": "task_queue_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.task_queue",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "task_queue_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.task_queue",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "task_queue_payload_not_null",
+          "type": "n",
+          "def": "NOT NULL payload",
+          "table": "public.task_queue",
+          "referenced_table": "",
+          "columns": [
+            "payload"
+          ]
+        },
+        {
+          "name": "task_queue_run_at_not_null",
+          "type": "n",
+          "def": "NOT NULL run_at",
+          "table": "public.task_queue",
+          "referenced_table": "",
+          "columns": [
+            "run_at"
+          ]
+        },
+        {
+          "name": "task_queue_type_not_null",
+          "type": "n",
+          "def": "NOT NULL type",
+          "table": "public.task_queue",
+          "referenced_table": "",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "task_queue_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.task_queue",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.batch_job_instance",
+      "type": "BASE TABLE",
+      "comment": "Spring Batch: one row per job and set of identifying parameters",
+      "columns": [
+        {
+          "name": "job_instance_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "job_name",
+          "type": "varchar(100)",
+          "nullable": false
+        },
+        {
+          "name": "job_key",
+          "type": "varchar(32)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "batch_job_instance_pkey",
+          "def": "CREATE UNIQUE INDEX batch_job_instance_pkey ON public.batch_job_instance USING btree (job_instance_id)",
+          "table": "public.batch_job_instance",
+          "columns": [
+            "job_instance_id"
+          ]
+        },
+        {
+          "name": "job_inst_un",
+          "def": "CREATE UNIQUE INDEX job_inst_un ON public.batch_job_instance USING btree (job_name, job_key)",
+          "table": "public.batch_job_instance",
+          "columns": [
+            "job_name",
+            "job_key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "batch_job_instance_job_instance_id_not_null",
+          "type": "n",
+          "def": "NOT NULL job_instance_id",
+          "table": "public.batch_job_instance",
+          "referenced_table": "",
+          "columns": [
+            "job_instance_id"
+          ]
+        },
+        {
+          "name": "batch_job_instance_job_key_not_null",
+          "type": "n",
+          "def": "NOT NULL job_key",
+          "table": "public.batch_job_instance",
+          "referenced_table": "",
+          "columns": [
+            "job_key"
+          ]
+        },
+        {
+          "name": "batch_job_instance_job_name_not_null",
+          "type": "n",
+          "def": "NOT NULL job_name",
+          "table": "public.batch_job_instance",
+          "referenced_table": "",
+          "columns": [
+            "job_name"
+          ]
+        },
+        {
+          "name": "batch_job_instance_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (job_instance_id)",
+          "table": "public.batch_job_instance",
+          "referenced_table": "",
+          "columns": [
+            "job_instance_id"
+          ]
+        },
+        {
+          "name": "job_inst_un",
+          "type": "UNIQUE",
+          "def": "UNIQUE (job_name, job_key)",
+          "table": "public.batch_job_instance",
+          "referenced_table": "",
+          "columns": [
+            "job_name",
+            "job_key"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.batch_job_execution",
+      "type": "BASE TABLE",
+      "comment": "Spring Batch: each run of a job instance, with its status and exit code",
+      "columns": [
+        {
+          "name": "job_execution_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "job_instance_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "create_time",
+          "type": "timestamp without time zone",
+          "nullable": false
+        },
+        {
+          "name": "start_time",
+          "type": "timestamp without time zone",
+          "nullable": true
+        },
+        {
+          "name": "end_time",
+          "type": "timestamp without time zone",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "varchar(10)",
+          "nullable": true
+        },
+        {
+          "name": "exit_code",
+          "type": "varchar(2500)",
+          "nullable": true
+        },
+        {
+          "name": "exit_message",
+          "type": "varchar(2500)",
+          "nullable": true
+        },
+        {
+          "name": "last_updated",
+          "type": "timestamp without time zone",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "batch_job_execution_pkey",
+          "def": "CREATE UNIQUE INDEX batch_job_execution_pkey ON public.batch_job_execution USING btree (job_execution_id)",
+          "table": "public.batch_job_execution",
+          "columns": [
+            "job_execution_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "batch_job_execution_create_time_not_null",
+          "type": "n",
+          "def": "NOT NULL create_time",
+          "table": "public.batch_job_execution",
+          "referenced_table": "",
+          "columns": [
+            "create_time"
+          ]
+        },
+        {
+          "name": "batch_job_execution_job_execution_id_not_null",
+          "type": "n",
+          "def": "NOT NULL job_execution_id",
+          "table": "public.batch_job_execution",
+          "referenced_table": "",
+          "columns": [
+            "job_execution_id"
+          ]
+        },
+        {
+          "name": "batch_job_execution_job_instance_id_not_null",
+          "type": "n",
+          "def": "NOT NULL job_instance_id",
+          "table": "public.batch_job_execution",
+          "referenced_table": "",
+          "columns": [
+            "job_instance_id"
+          ]
+        },
+        {
+          "name": "job_inst_exec_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (job_instance_id) REFERENCES batch_job_instance(job_instance_id)",
+          "table": "public.batch_job_execution",
+          "referenced_table": "public.batch_job_instance",
+          "columns": [
+            "job_instance_id"
+          ],
+          "referenced_columns": [
+            "job_instance_id"
+          ]
+        },
+        {
+          "name": "batch_job_execution_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (job_execution_id)",
+          "table": "public.batch_job_execution",
+          "referenced_table": "",
+          "columns": [
+            "job_execution_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.batch_job_execution_params",
+      "type": "BASE TABLE",
+      "comment": "Spring Batch: the parameters of each run",
+      "columns": [
+        {
+          "name": "job_execution_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "parameter_name",
+          "type": "varchar(100)",
+          "nullable": false
+        },
+        {
+          "name": "parameter_type",
+          "type": "varchar(100)",
+          "nullable": false
+        },
+        {
+          "name": "parameter_value",
+          "type": "varchar(2500)",
+          "nullable": true
+        },
+        {
+          "name": "identifying",
+          "type": "character(1)",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "batch_job_execution_params_identifying_not_null",
+          "type": "n",
+          "def": "NOT NULL identifying",
+          "table": "public.batch_job_execution_params",
+          "referenced_table": "",
+          "columns": [
+            "identifying"
+          ]
+        },
+        {
+          "name": "batch_job_execution_params_job_execution_id_not_null",
+          "type": "n",
+          "def": "NOT NULL job_execution_id",
+          "table": "public.batch_job_execution_params",
+          "referenced_table": "",
+          "columns": [
+            "job_execution_id"
+          ]
+        },
+        {
+          "name": "batch_job_execution_params_parameter_name_not_null",
+          "type": "n",
+          "def": "NOT NULL parameter_name",
+          "table": "public.batch_job_execution_params",
+          "referenced_table": "",
+          "columns": [
+            "parameter_name"
+          ]
+        },
+        {
+          "name": "batch_job_execution_params_parameter_type_not_null",
+          "type": "n",
+          "def": "NOT NULL parameter_type",
+          "table": "public.batch_job_execution_params",
+          "referenced_table": "",
+          "columns": [
+            "parameter_type"
+          ]
+        },
+        {
+          "name": "job_exec_params_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (job_execution_id) REFERENCES batch_job_execution(job_execution_id)",
+          "table": "public.batch_job_execution_params",
+          "referenced_table": "public.batch_job_execution",
+          "columns": [
+            "job_execution_id"
+          ],
+          "referenced_columns": [
+            "job_execution_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.batch_step_execution",
+      "type": "BASE TABLE",
+      "comment": "Spring Batch: each step of a run, with read/write/skip counts",
+      "columns": [
+        {
+          "name": "step_execution_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "step_name",
+          "type": "varchar(100)",
+          "nullable": false
+        },
+        {
+          "name": "job_execution_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "create_time",
+          "type": "timestamp without time zone",
+          "nullable": false
+        },
+        {
+          "name": "start_time",
+          "type": "timestamp without time zone",
+          "nullable": true
+        },
+        {
+          "name": "end_time",
+          "type": "timestamp without time zone",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "varchar(10)",
+          "nullable": true
+        },
+        {
+          "name": "commit_count",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "read_count",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "filter_count",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "write_count",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "read_skip_count",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "write_skip_count",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "process_skip_count",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "rollback_count",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "exit_code",
+          "type": "varchar(2500)",
+          "nullable": true
+        },
+        {
+          "name": "exit_message",
+          "type": "varchar(2500)",
+          "nullable": true
+        },
+        {
+          "name": "last_updated",
+          "type": "timestamp without time zone",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "batch_step_execution_pkey",
+          "def": "CREATE UNIQUE INDEX batch_step_execution_pkey ON public.batch_step_execution USING btree (step_execution_id)",
+          "table": "public.batch_step_execution",
+          "columns": [
+            "step_execution_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "batch_step_execution_create_time_not_null",
+          "type": "n",
+          "def": "NOT NULL create_time",
+          "table": "public.batch_step_execution",
+          "referenced_table": "",
+          "columns": [
+            "create_time"
+          ]
+        },
+        {
+          "name": "batch_step_execution_job_execution_id_not_null",
+          "type": "n",
+          "def": "NOT NULL job_execution_id",
+          "table": "public.batch_step_execution",
+          "referenced_table": "",
+          "columns": [
+            "job_execution_id"
+          ]
+        },
+        {
+          "name": "batch_step_execution_step_execution_id_not_null",
+          "type": "n",
+          "def": "NOT NULL step_execution_id",
+          "table": "public.batch_step_execution",
+          "referenced_table": "",
+          "columns": [
+            "step_execution_id"
+          ]
+        },
+        {
+          "name": "batch_step_execution_step_name_not_null",
+          "type": "n",
+          "def": "NOT NULL step_name",
+          "table": "public.batch_step_execution",
+          "referenced_table": "",
+          "columns": [
+            "step_name"
+          ]
+        },
+        {
+          "name": "batch_step_execution_version_not_null",
+          "type": "n",
+          "def": "NOT NULL version",
+          "table": "public.batch_step_execution",
+          "referenced_table": "",
+          "columns": [
+            "version"
+          ]
+        },
+        {
+          "name": "job_exec_step_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (job_execution_id) REFERENCES batch_job_execution(job_execution_id)",
+          "table": "public.batch_step_execution",
+          "referenced_table": "public.batch_job_execution",
+          "columns": [
+            "job_execution_id"
+          ],
+          "referenced_columns": [
+            "job_execution_id"
+          ]
+        },
+        {
+          "name": "batch_step_execution_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (step_execution_id)",
+          "table": "public.batch_step_execution",
+          "referenced_table": "",
+          "columns": [
+            "step_execution_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.batch_step_execution_context",
+      "type": "BASE TABLE",
+      "comment": "Spring Batch: state a step saves to restart where it stopped",
+      "columns": [
+        {
+          "name": "step_execution_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "short_context",
+          "type": "varchar(2500)",
+          "nullable": false
+        },
+        {
+          "name": "serialized_context",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "batch_step_execution_context_pkey",
+          "def": "CREATE UNIQUE INDEX batch_step_execution_context_pkey ON public.batch_step_execution_context USING btree (step_execution_id)",
+          "table": "public.batch_step_execution_context",
+          "columns": [
+            "step_execution_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "batch_step_execution_context_short_context_not_null",
+          "type": "n",
+          "def": "NOT NULL short_context",
+          "table": "public.batch_step_execution_context",
+          "referenced_table": "",
+          "columns": [
+            "short_context"
+          ]
+        },
+        {
+          "name": "batch_step_execution_context_step_execution_id_not_null",
+          "type": "n",
+          "def": "NOT NULL step_execution_id",
+          "table": "public.batch_step_execution_context",
+          "referenced_table": "",
+          "columns": [
+            "step_execution_id"
+          ]
+        },
+        {
+          "name": "step_exec_ctx_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (step_execution_id) REFERENCES batch_step_execution(step_execution_id)",
+          "table": "public.batch_step_execution_context",
+          "referenced_table": "public.batch_step_execution",
+          "columns": [
+            "step_execution_id"
+          ],
+          "referenced_columns": [
+            "step_execution_id"
+          ]
+        },
+        {
+          "name": "batch_step_execution_context_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (step_execution_id)",
+          "table": "public.batch_step_execution_context",
+          "referenced_table": "",
+          "columns": [
+            "step_execution_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.batch_job_execution_context",
+      "type": "BASE TABLE",
+      "comment": "Spring Batch: state a run saves to restart where it stopped",
+      "columns": [
+        {
+          "name": "job_execution_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "short_context",
+          "type": "varchar(2500)",
+          "nullable": false
+        },
+        {
+          "name": "serialized_context",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "batch_job_execution_context_pkey",
+          "def": "CREATE UNIQUE INDEX batch_job_execution_context_pkey ON public.batch_job_execution_context USING btree (job_execution_id)",
+          "table": "public.batch_job_execution_context",
+          "columns": [
+            "job_execution_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "batch_job_execution_context_job_execution_id_not_null",
+          "type": "n",
+          "def": "NOT NULL job_execution_id",
+          "table": "public.batch_job_execution_context",
+          "referenced_table": "",
+          "columns": [
+            "job_execution_id"
+          ]
+        },
+        {
+          "name": "batch_job_execution_context_short_context_not_null",
+          "type": "n",
+          "def": "NOT NULL short_context",
+          "table": "public.batch_job_execution_context",
+          "referenced_table": "",
+          "columns": [
+            "short_context"
+          ]
+        },
+        {
+          "name": "job_exec_ctx_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (job_execution_id) REFERENCES batch_job_execution(job_execution_id)",
+          "table": "public.batch_job_execution_context",
+          "referenced_table": "public.batch_job_execution",
+          "columns": [
+            "job_execution_id"
+          ],
+          "referenced_columns": [
+            "job_execution_id"
+          ]
+        },
+        {
+          "name": "batch_job_execution_context_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (job_execution_id)",
+          "table": "public.batch_job_execution_context",
+          "referenced_table": "",
+          "columns": [
+            "job_execution_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.push_subscriptions",
+      "type": "BASE TABLE",
+      "comment": "Browsers that get Web Push notifications for a user",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuidv7()"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "endpoint",
+          "type": "varchar(1000)",
+          "nullable": false,
+          "comment": "URL at the browser's push service to send to (secret: anyone with it can send)"
+        },
+        {
+          "name": "p256dh",
+          "type": "varchar(100)",
+          "nullable": false,
+          "comment": "Browser's public key (P-256, base64url) that messages are encrypted for"
+        },
+        {
+          "name": "auth",
+          "type": "varchar(50)",
+          "nullable": false,
+          "comment": "Browser's authentication secret (base64url)"
+        },
+        {
+          "name": "vapid_public_key",
+          "type": "varchar(100)",
+          "nullable": false,
+          "comment": "The server key it was made for; rows for an older key are not sent to"
+        },
+        {
+          "name": "session_handle",
+          "type": "varchar(32)",
+          "nullable": true,
+          "comment": "Login session it was saved in (hash of the id); ending that session on purpose removes the row"
+        },
+        {
+          "name": "user_agent",
+          "type": "varchar(500)",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()",
+          "comment": "Last time the browser confirmed it (each visit)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "push_subscriptions_pkey",
+          "def": "CREATE UNIQUE INDEX push_subscriptions_pkey ON public.push_subscriptions USING btree (id)",
+          "table": "public.push_subscriptions",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "push_subscriptions_endpoint_key",
+          "def": "CREATE UNIQUE INDEX push_subscriptions_endpoint_key ON public.push_subscriptions USING btree (endpoint)",
+          "table": "public.push_subscriptions",
+          "columns": [
+            "endpoint"
+          ]
+        },
+        {
+          "name": "push_subscriptions_user_id_idx",
+          "def": "CREATE INDEX push_subscriptions_user_id_idx ON public.push_subscriptions USING btree (user_id)",
+          "table": "public.push_subscriptions",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "push_subscriptions_session_handle_idx",
+          "def": "CREATE INDEX push_subscriptions_session_handle_idx ON public.push_subscriptions USING btree (session_handle)",
+          "table": "public.push_subscriptions",
+          "columns": [
+            "session_handle"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "push_subscriptions_auth_not_null",
+          "type": "n",
+          "def": "NOT NULL auth",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "auth"
+          ]
+        },
+        {
+          "name": "push_subscriptions_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "push_subscriptions_endpoint_not_null",
+          "type": "n",
+          "def": "NOT NULL endpoint",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "endpoint"
+          ]
+        },
+        {
+          "name": "push_subscriptions_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "push_subscriptions_last_seen_at_not_null",
+          "type": "n",
+          "def": "NOT NULL last_seen_at",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "last_seen_at"
+          ]
+        },
+        {
+          "name": "push_subscriptions_p256dh_not_null",
+          "type": "n",
+          "def": "NOT NULL p256dh",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "p256dh"
+          ]
+        },
+        {
+          "name": "push_subscriptions_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "push_subscriptions_vapid_public_key_not_null",
+          "type": "n",
+          "def": "NOT NULL vapid_public_key",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "vapid_public_key"
+          ]
+        },
+        {
+          "name": "push_subscriptions_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.push_subscriptions",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "push_subscriptions_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "push_subscriptions_endpoint_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (endpoint)",
+          "table": "public.push_subscriptions",
+          "referenced_table": "",
+          "columns": [
+            "endpoint"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.webhook_events",
+      "type": "BASE TABLE",
+      "comment": "Webhook events already received (idempotency); kept for 30 days",
+      "columns": [
+        {
+          "name": "source",
+          "type": "varchar(50)",
+          "nullable": false,
+          "comment": "Which sender, e.g. inventory"
+        },
+        {
+          "name": "event_id",
+          "type": "varchar(200)",
+          "nullable": false,
+          "comment": "The sender's webhook-id header"
+        },
+        {
+          "name": "type",
+          "type": "varchar(100)",
+          "nullable": false
+        },
+        {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "webhook_events_pkey",
+          "def": "CREATE UNIQUE INDEX webhook_events_pkey ON public.webhook_events USING btree (source, event_id)",
+          "table": "public.webhook_events",
+          "columns": [
+            "source",
+            "event_id"
+          ]
+        },
+        {
+          "name": "webhook_events_received_at_idx",
+          "def": "CREATE INDEX webhook_events_received_at_idx ON public.webhook_events USING btree (received_at)",
+          "table": "public.webhook_events",
+          "columns": [
+            "received_at"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "webhook_events_event_id_not_null",
+          "type": "n",
+          "def": "NOT NULL event_id",
+          "table": "public.webhook_events",
+          "referenced_table": "",
+          "columns": [
+            "event_id"
+          ]
+        },
+        {
+          "name": "webhook_events_received_at_not_null",
+          "type": "n",
+          "def": "NOT NULL received_at",
+          "table": "public.webhook_events",
+          "referenced_table": "",
+          "columns": [
+            "received_at"
+          ]
+        },
+        {
+          "name": "webhook_events_source_not_null",
+          "type": "n",
+          "def": "NOT NULL source",
+          "table": "public.webhook_events",
+          "referenced_table": "",
+          "columns": [
+            "source"
+          ]
+        },
+        {
+          "name": "webhook_events_type_not_null",
+          "type": "n",
+          "def": "NOT NULL type",
+          "table": "public.webhook_events",
+          "referenced_table": "",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "webhook_events_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (source, event_id)",
+          "table": "public.webhook_events",
+          "referenced_table": "",
+          "columns": [
+            "source",
+            "event_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.audit_events",
+      "type": "BASE TABLE",
+      "comment": "Audit log (com.example.app.audit): append-only, expired after app.audit.retention",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuidv7()"
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "action",
+          "type": "varchar(64)",
+          "nullable": false,
+          "comment": "Name of an AuditAction enum constant, e.g. LOGIN_FAILED"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": true,
+          "comment": "User who did it; NULL for someone not logged in (a failed login)"
+        },
+        {
+          "name": "actor_email",
+          "type": "varchar(254)",
+          "nullable": true,
+          "comment": "Email at the time (or as typed, for a failed login), lower-cased"
+        },
+        {
+          "name": "target_type",
+          "type": "varchar(32)",
+          "nullable": true,
+          "comment": "What it was done to: user, product, ..."
+        },
+        {
+          "name": "target_id",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "client_ip",
+          "type": "varchar(45)",
+          "nullable": true
+        },
+        {
+          "name": "user_agent",
+          "type": "varchar(300)",
+          "nullable": true
+        },
+        {
+          "name": "details",
+          "type": "jsonb",
+          "nullable": false,
+          "default": "'{}'::jsonb",
+          "comment": "Facts such as a role before and after; never secrets"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "audit_events_pkey",
+          "def": "CREATE UNIQUE INDEX audit_events_pkey ON public.audit_events USING btree (id)",
+          "table": "public.audit_events",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "audit_events_occurred_at_idx",
+          "def": "CREATE INDEX audit_events_occurred_at_idx ON public.audit_events USING btree (occurred_at DESC, id DESC)",
+          "table": "public.audit_events",
+          "columns": [
+            "occurred_at",
+            "id"
+          ]
+        },
+        {
+          "name": "audit_events_actor_id_idx",
+          "def": "CREATE INDEX audit_events_actor_id_idx ON public.audit_events USING btree (actor_id, occurred_at DESC)",
+          "table": "public.audit_events",
+          "columns": [
+            "actor_id",
+            "occurred_at"
+          ]
+        },
+        {
+          "name": "audit_events_target_idx",
+          "def": "CREATE INDEX audit_events_target_idx ON public.audit_events USING btree (target_type, target_id, occurred_at DESC)",
+          "table": "public.audit_events",
+          "columns": [
+            "target_type",
+            "target_id",
+            "occurred_at"
+          ]
+        },
+        {
+          "name": "audit_events_actor_email_idx",
+          "def": "CREATE INDEX audit_events_actor_email_idx ON public.audit_events USING btree (actor_email varchar_pattern_ops)",
+          "table": "public.audit_events",
+          "columns": [
+            "actor_email"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "audit_events_action_not_null",
+          "type": "n",
+          "def": "NOT NULL action",
+          "table": "public.audit_events",
+          "referenced_table": "",
+          "columns": [
+            "action"
+          ]
+        },
+        {
+          "name": "audit_events_details_not_null",
+          "type": "n",
+          "def": "NOT NULL details",
+          "table": "public.audit_events",
+          "referenced_table": "",
+          "columns": [
+            "details"
+          ]
+        },
+        {
+          "name": "audit_events_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.audit_events",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "audit_events_occurred_at_not_null",
+          "type": "n",
+          "def": "NOT NULL occurred_at",
+          "table": "public.audit_events",
+          "referenced_table": "",
+          "columns": [
+            "occurred_at"
+          ]
+        },
+        {
+          "name": "audit_events_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.audit_events",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "audit_events_no_update",
+          "def": "CREATE TRIGGER audit_events_no_update BEFORE UPDATE ON public.audit_events FOR EACH ROW EXECUTE FUNCTION audit_events_no_update()"
+        }
+      ]
+    },
+    {
+      "name": "public.app_settings",
+      "type": "BASE TABLE",
+      "comment": "Settings changed on the admin screen; a missing row means the default in Setting.java",
+      "columns": [
+        {
+          "name": "key",
+          "type": "varchar(64)",
+          "nullable": false,
+          "comment": "Setting key, e.g. sign-up.open"
+        },
+        {
+          "name": "value",
+          "type": "varchar(2000)",
+          "nullable": false,
+          "comment": "Stored as text for every type: true/false, a number, one line of text"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": true,
+          "comment": "Admin who changed it last"
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default": "0",
+          "comment": "Optimistic locking counter"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "app_settings_pkey",
+          "def": "CREATE UNIQUE INDEX app_settings_pkey ON public.app_settings USING btree (key)",
+          "table": "public.app_settings",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "app_settings_key_not_null",
+          "type": "n",
+          "def": "NOT NULL key",
+          "table": "public.app_settings",
+          "referenced_table": "",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "app_settings_updated_at_not_null",
+          "type": "n",
+          "def": "NOT NULL updated_at",
+          "table": "public.app_settings",
+          "referenced_table": "",
+          "columns": [
+            "updated_at"
+          ]
+        },
+        {
+          "name": "app_settings_value_not_null",
+          "type": "n",
+          "def": "NOT NULL value",
+          "table": "public.app_settings",
+          "referenced_table": "",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "app_settings_version_not_null",
+          "type": "n",
+          "def": "NOT NULL version",
+          "table": "public.app_settings",
+          "referenced_table": "",
+          "columns": [
+            "version"
+          ]
+        },
+        {
+          "name": "app_settings_updated_by_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL",
+          "table": "public.app_settings",
+          "referenced_table": "public.users",
+          "columns": [
+            "updated_by"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "app_settings_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key)",
+          "table": "public.app_settings",
+          "referenced_table": "",
+          "columns": [
+            "key"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.user_identities",
+      "type": "BASE TABLE",
+      "comment": "Social login accounts (Google, GitHub, OpenID Connect) linked to users",
+      "columns": [
+        {
+          "name": "provider",
+          "type": "varchar(32)",
+          "nullable": false,
+          "comment": "Registration id: google, github or oidc (SocialProvider.java)"
+        },
+        {
+          "name": "subject",
+          "type": "varchar(255)",
+          "nullable": false,
+          "comment": "The provider's stable id for the person"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "email",
+          "type": "varchar(254)",
+          "nullable": true,
+          "comment": "The address the provider gave when last used; shown to the user only"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "last_used_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "user_identities_pkey",
+          "def": "CREATE UNIQUE INDEX user_identities_pkey ON public.user_identities USING btree (provider, subject)",
+          "table": "public.user_identities",
+          "columns": [
+            "provider",
+            "subject"
+          ]
+        },
+        {
+          "name": "user_identities_user_provider_key",
+          "def": "CREATE UNIQUE INDEX user_identities_user_provider_key ON public.user_identities USING btree (user_id, provider)",
+          "table": "public.user_identities",
+          "columns": [
+            "user_id",
+            "provider"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "user_identities_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.user_identities",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "user_identities_last_used_at_not_null",
+          "type": "n",
+          "def": "NOT NULL last_used_at",
+          "table": "public.user_identities",
+          "referenced_table": "",
+          "columns": [
+            "last_used_at"
+          ]
+        },
+        {
+          "name": "user_identities_provider_not_null",
+          "type": "n",
+          "def": "NOT NULL provider",
+          "table": "public.user_identities",
+          "referenced_table": "",
+          "columns": [
+            "provider"
+          ]
+        },
+        {
+          "name": "user_identities_subject_not_null",
+          "type": "n",
+          "def": "NOT NULL subject",
+          "table": "public.user_identities",
+          "referenced_table": "",
+          "columns": [
+            "subject"
+          ]
+        },
+        {
+          "name": "user_identities_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.user_identities",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "user_identities_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.user_identities",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "user_identities_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (provider, subject)",
+          "table": "public.user_identities",
+          "referenced_table": "",
+          "columns": [
+            "provider",
+            "subject"
+          ]
+        },
+        {
+          "name": "user_identities_user_provider_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_id, provider)",
+          "table": "public.user_identities",
+          "referenced_table": "",
+          "columns": [
+            "user_id",
+            "provider"
+          ]
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "public.role_permissions",
+      "columns": [
+        "role"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.roles",
+      "parent_columns": [
+        "name"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (role) REFERENCES roles(name) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.users",
+      "columns": [
+        "role"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.roles",
+      "parent_columns": [
+        "name"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (role) REFERENCES roles(name)"
+    },
+    {
+      "table": "public.notes",
+      "columns": [
+        "owner_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.spring_session_attributes",
+      "columns": [
+        "session_primary_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.spring_session",
+      "parent_columns": [
+        "primary_id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (session_primary_id) REFERENCES spring_session(primary_id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.email_tokens",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.user_totp",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.user_backup_codes",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.passkey_users",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.passkeys",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.terms_acceptances",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.notifications",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.note_attachments",
+      "columns": [
+        "owner_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.note_attachments",
+      "columns": [
+        "note_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.notes",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.batch_job_execution",
+      "columns": [
+        "job_instance_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.batch_job_instance",
+      "parent_columns": [
+        "job_instance_id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (job_instance_id) REFERENCES batch_job_instance(job_instance_id)"
+    },
+    {
+      "table": "public.batch_job_execution_params",
+      "columns": [
+        "job_execution_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.batch_job_execution",
+      "parent_columns": [
+        "job_execution_id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (job_execution_id) REFERENCES batch_job_execution(job_execution_id)"
+    },
+    {
+      "table": "public.batch_step_execution",
+      "columns": [
+        "job_execution_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.batch_job_execution",
+      "parent_columns": [
+        "job_execution_id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (job_execution_id) REFERENCES batch_job_execution(job_execution_id)"
+    },
+    {
+      "table": "public.batch_step_execution_context",
+      "columns": [
+        "step_execution_id"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "public.batch_step_execution",
+      "parent_columns": [
+        "step_execution_id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (step_execution_id) REFERENCES batch_step_execution(step_execution_id)"
+    },
+    {
+      "table": "public.batch_job_execution_context",
+      "columns": [
+        "job_execution_id"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "public.batch_job_execution",
+      "parent_columns": [
+        "job_execution_id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (job_execution_id) REFERENCES batch_job_execution(job_execution_id)"
+    },
+    {
+      "table": "public.push_subscriptions",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.app_settings",
+      "columns": [
+        "updated_by"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL"
+    },
+    {
+      "table": "public.user_identities",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    }
+  ],
+  "functions": [
+    {
+      "name": "public.set_limit",
+      "return_type": "float4",
+      "arguments": "real",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.show_limit",
+      "return_type": "float4",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.show_trgm",
+      "return_type": "_text",
+      "arguments": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.similarity",
+      "return_type": "float4",
+      "arguments": "text, text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.similarity_op",
+      "return_type": "bool",
+      "arguments": "text, text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.word_similarity",
+      "return_type": "float4",
+      "arguments": "text, text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.word_similarity_op",
+      "return_type": "bool",
+      "arguments": "text, text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.word_similarity_commutator_op",
+      "return_type": "bool",
+      "arguments": "text, text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.similarity_dist",
+      "return_type": "float4",
+      "arguments": "text, text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.word_similarity_dist_op",
+      "return_type": "float4",
+      "arguments": "text, text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.word_similarity_dist_commutator_op",
+      "return_type": "float4",
+      "arguments": "text, text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.gtrgm_in",
+      "return_type": "gtrgm",
+      "arguments": "cstring",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.gtrgm_out",
+      "return_type": "cstring",
+      "arguments": "gtrgm",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.gtrgm_consistent",
+      "return_type": "bool",
+      "arguments": "internal, text, smallint, oid, internal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.gtrgm_distance",
+      "return_type": "float8",
+      "arguments": "internal, text, smallint, oid, internal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.gtrgm_compress",
+      "return_type": "internal",
+      "arguments": "internal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.gtrgm_decompress",
+      "return_type": "internal",
+      "arguments": "internal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.gtrgm_penalty",
+      "return_type": "internal",
+      "arguments": "internal, internal, internal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.gtrgm_picksplit",
+      "return_type": "internal",
+      "arguments": "internal, internal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.gtrgm_union",
+      "return_type": "gtrgm",
+      "arguments": "internal, internal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.gtrgm_same",
+      "return_type": "internal",
+      "arguments": "gtrgm, gtrgm, internal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.gin_extract_value_trgm",
+      "return_type": "internal",
+      "arguments": "text, internal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.gin_extract_query_trgm",
+      "return_type": "internal",
+      "arguments": "text, internal, smallint, internal, internal, internal, internal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.gin_trgm_consistent",
+      "return_type": "bool",
+      "arguments": "internal, smallint, text, integer, internal, internal, internal, internal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.gin_trgm_triconsistent",
+      "return_type": "char",
+      "arguments": "internal, smallint, text, integer, internal, internal, internal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.strict_word_similarity",
+      "return_type": "float4",
+      "arguments": "text, text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.strict_word_similarity_op",
+      "return_type": "bool",
+      "arguments": "text, text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.strict_word_similarity_commutator_op",
+      "return_type": "bool",
+      "arguments": "text, text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.strict_word_similarity_dist_op",
+      "return_type": "float4",
+      "arguments": "text, text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.strict_word_similarity_dist_commutator_op",
+      "return_type": "float4",
+      "arguments": "text, text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.gtrgm_options",
+      "return_type": "void",
+      "arguments": "internal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.audit_events_no_update",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
+    }
+  ],
+  "driver": {
+    "name": "postgres",
+    "database_version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "meta": {
+      "current_schema": "public",
+      "search_paths": [
+        "app",
+        "public"
+      ],
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

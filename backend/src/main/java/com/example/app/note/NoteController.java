@@ -1,8 +1,9 @@
 package com.example.app.note;
 
 import com.example.app.auth.AppUserPrincipal;
-import com.example.app.common.PageQuery;
-import com.example.app.common.PageResponse;
+import com.example.app.common.ApiPaths;
+import com.example.app.common.CursorPage;
+import com.example.app.common.CursorQuery;
 import com.example.app.note.NoteDtos.CreateNoteRequest;
 import com.example.app.note.NoteDtos.NoteResponse;
 import com.example.app.note.NoteDtos.UpdateNoteRequest;
@@ -23,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/notes")
+@RequestMapping(ApiPaths.NOTES)
 @Tag(name = "notes")
 public class NoteController {
 
@@ -33,11 +34,16 @@ public class NoteController {
     this.service = service;
   }
 
-  /** The current user's notes, most recently updated first. */
+  /**
+   * The current user's notes, most recently updated first, one cursor page at a time; with {@code
+   * q}, only the ones that match (pass the same q with the cursor for the next page).
+   */
   @GetMapping
-  public PageResponse<NoteResponse> list(
-      @AuthenticationPrincipal AppUserPrincipal user, @ParameterObject @Valid PageQuery page) {
-    return service.list(user.id(), page);
+  public CursorPage<NoteResponse> list(
+      @AuthenticationPrincipal AppUserPrincipal user,
+      @ParameterObject @Valid NoteDtos.NoteSearch search,
+      @ParameterObject @Valid CursorQuery page) {
+    return service.list(user.id(), search.q(), page);
   }
 
   @GetMapping("/{id}")
@@ -50,7 +56,7 @@ public class NoteController {
       @AuthenticationPrincipal AppUserPrincipal user,
       @Valid @RequestBody CreateNoteRequest request) {
     NoteResponse created = service.create(user.id(), request);
-    return ResponseEntity.created(URI.create("/api/notes/" + created.id())).body(created);
+    return ResponseEntity.created(URI.create(ApiPaths.NOTES + "/" + created.id())).body(created);
   }
 
   @PutMapping("/{id}")

@@ -43,6 +43,8 @@ resource "aws_s3_bucket_versioning" "state" {
   }
 }
 
+# S3-managed keys (SSE-S3), like the files bucket.
+#trivy:ignore:AWS-0132
 resource "aws_s3_bucket_server_side_encryption_configuration" "state" {
   bucket = aws_s3_bucket.state.id
   rule {

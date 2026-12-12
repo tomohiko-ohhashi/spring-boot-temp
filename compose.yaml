@@ -1,9 +1,15 @@
 # Local development stack.
 #
-#   docker compose up -d                  # PostgreSQL only (for ./gradlew bootRun + npm run dev)
+#   docker compose up -d                  # PostgreSQL + Valkey + Mailpit + SeaweedFS + mock OIDC (for bootRun + npm run dev)
 #   docker compose --profile app up -d --build   # everything: db + backend + frontend
+#   docker compose --profile observability up -d # Grafana with traces and metrics (set OTLP_EXPORT=true)
 #
-# Spring Boot's Docker Compose support also starts the `db` service automatically on bootRun.
+# Spring Boot's Docker Compose support also starts `db`, `cache`, `mail`, `storage` and `oidc` on
+# bootRun.
+# Host ports default to 5432 / 6379 / 1025 + 8025 / 8333 / 8090 / 8080 / 3000; put DB_PORT,
+# CACHE_PORT, MAIL_PORT, MAIL_UI_PORT, STORAGE_PORT, OIDC_PORT, BACKEND_PORT or FRONTEND_PORT in a
+# .env file next to this one to move them
+# (see .env.example).
 name: app
 
 services:
@@ -14,7 +20,7 @@ services:
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app # local only
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       # PostgreSQL 18 images keep data under /var/lib/postgresql/18/docker
       - db-data:/var/lib/postgresql
@@ -24,6 +30,83 @@ services:
       timeout: 3s
       retries: 10
 
+  cache:
+    # Valkey: the open-source, Redis-compatible key-value store. Same major.minor as the newest
+    # ElastiCache for Valkey, so local behaves like AWS. Nothing is persisted (carts are temporary).
+    image: valkey/valkey:9.1-alpine
+    labels:
+      # Spring Boot only recognizes Redis images by name; this tells it Valkey is one too.
+      org.springframework.boot.service-connection: redis
+    ports:
+      - "${CACHE_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mail:
+    # Mailpit: a fake SMTP server that keeps every email instead of delivering it. Read them at
+    # http://localhost:8025.
+    image: axllent/mailpit:v1.35
+    ports:
+      - "${MAIL_PORT:-1025}:1025" # SMTP
+      - "${MAIL_UI_PORT:-8025}:8025" # web UI and API
+
+  storage:
+    # SeaweedFS: an open-source (Apache 2.0) object store that speaks the S3 protocol, standing in
+    # for Amazon S3. Files (note attachments) are kept in a volume. No credentials locally.
+    image: chrislusf/seaweedfs:4.57
+    command: server -s3 -dir=/data -ip.bind=0.0.0.0
+    ports:
+      - "${STORAGE_PORT:-8333}:8333"
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  oidc:
+    # A mock OpenID Connect provider for the social login (auth.SocialLogin): its login page
+    # takes any user name, and the claims to send (put "email" and "email_verified": true in them
+    # to make an account). Google and GitHub need real client ids instead.
+    image: ghcr.io/navikt/mock-oauth2-server:8.0.1
+    environment:
+      JSON_CONFIG: '{"interactiveLogin": true}'
+    ports:
+      - "${OIDC_PORT:-8090}:8080"
+
+  observability:
+    # Grafana's all-in-one OpenTelemetry stack (collector, Tempo for traces, Prometheus for
+    # metrics, Loki, Grafana) for trying the backend's traces and metrics locally. Start it with
+    # the profile, put OTLP_EXPORT=true in .env and restart bootRun; Grafana is on
+    # http://localhost:3001 (no login), Explore -> Tempo / Prometheus.
+    profiles: [observability]
+    image: grafana/otel-lgtm:0.43.0
+    labels:
+      # The backend is pointed at it by OTLP_ENDPOINT, not by Spring Boot's Docker Compose support.
+      org.springframework.boot.ignore: "true"
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000" # Grafana
+      - "${OTLP_PORT:-4318}:4318" # OTLP over HTTP
+
+  k6:
+    # Load test of the backend API (loadtest/api.js): docker compose run --rm k6
+    # A 1-user smoke test by default; -e PROFILE=load for 20 users (see the README).
+    profiles: [loadtest]
+    image: grafana/k6:2.4.0
+    labels:
+      org.springframework.boot.ignore: "true"
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # the backend running on this machine
+    environment:
+      BASE_URL: ${LOADTEST_BASE_URL:-http://host.docker.internal:${BACKEND_PORT:-8080}}
+    volumes:
+      - ./loadtest:/scripts:ro
+    command: ["run", "/scripts/api.js"]
+
   backend:
     profiles: [app]
     build: ./backend
@@ -31,13 +114,29 @@ services:
       DB_URL: jdbc:postgresql://db:5432/app
       DB_USERNAME: app
       DB_PASSWORD: app
+      CACHE_HOST: cache
+      MAIL_HOST: mail
+      MAIL_PORT: 1025
+      STORAGE_ENDPOINT: http://storage:8333
       # Local: keep demo users and Swagger UI (the image defaults to the prod profile).
       SPRING_PROFILES_ACTIVE: default
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
+      # Email links and passkeys use the frontend's address on this machine.
+      FRONTEND_PORT: ${FRONTEND_PORT:-3000}
+      # The backend reaches the mock provider by its service name, browsers on this machine by
+      # the published port.
+      OIDC_ISSUER_URI: http://oidc:8080/default
+      OIDC_AUTHORIZATION_URI: http://localhost:${OIDC_PORT:-8090}/default/authorize
     ports:
-      - "8080:8080"
+      - "${BACKEND_PORT:-8080}:8080"
     depends_on:
       db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      mail:
+        condition: service_started
+      storage:
         condition: service_healthy
 
   frontend:
@@ -46,9 +145,10 @@ services:
     environment:
       BACKEND_URL: http://backend:8080
     ports:
-      - "3000:3000"
+      - "${FRONTEND_PORT:-3000}:3000"
     depends_on:
       - backend # BACKEND_URL is only used at request time
 
 volumes:
   db-data:
+  storage-data:

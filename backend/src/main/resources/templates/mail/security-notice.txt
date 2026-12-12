@@ -1,0 +1,6 @@
+[(#{mail.hello(${name})})]
+
+[(${message})]
+
+[(#{mail.securityNotice.notYou})] [(${resetUrl})]
+[# th:insert="~{mail/footer.txt}" /]

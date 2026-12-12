@@ -13,19 +13,81 @@ spring:
     placeholders:
       app_user: ${DB_USERNAME}
       app_password: ${DB_PASSWORD}
+  data:
+    redis:
+      # ElastiCache Serverless for Valkey: TLS only, and it speaks the cluster protocol, so the
+      # endpoint is given as a cluster seed node. Terraform sets CACHE_ENDPOINT (host:port).
+      cluster:
+        nodes: ${CACHE_ENDPOINT}
+      ssl:
+        enabled: true
+      lettuce:
+        cluster:
+          refresh:
+            adaptive: true
+            period: 60s
+  mail:
+    # Any SMTP service; Terraform sets these for Amazon SES when mail_domain is set. Without
+    # MAIL_HOST, emails are dropped with a log line (see Mailer).
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
   docker:
     compose:
       enabled: false
+  graphql:
+    # Do not hand out the schema in production: neither to introspection queries nor at
+    # /api/graphql/schema. The frontend knows its queries already.
+    schema:
+      introspection:
+        enabled: false
+      printer:
+        enabled: false
 
 app:
+  storage:
+    # Amazon S3: Terraform creates the bucket and sets these; credentials come from the task role.
+    # For another S3-compatible store, also set STORAGE_ENDPOINT and the access keys.
+    bucket: ${STORAGE_BUCKET}
+    endpoint: ${STORAGE_ENDPOINT:}
+    region: ${STORAGE_REGION:${AWS_REGION}}
+    access-key: ${STORAGE_ACCESS_KEY:}
+    secret-key: ${STORAGE_SECRET_KEY:}
+    create-bucket: false
+  webhooks:
+    # From Secrets Manager (infra/terraform/app/webhooks.tf); blank turns the endpoint off.
+    inventory-secret: ${INVENTORY_WEBHOOK_SECRET:}
+  push:
+    # Keys from Secrets Manager (infra/terraform/app/push.tf). Never generated here: every
+    # instance must sign with the same key. Without them push notifications are off.
+    generate-keys: false
+  social:
+    # Client secrets from Secrets Manager (infra/terraform/app/social.tf). No mock provider here.
+    oidc:
+      name: ${OIDC_NAME:OpenID Connect}
+      client-id: ${OIDC_CLIENT_ID:}
+      client-secret: ${OIDC_CLIENT_SECRET:}
+      issuer-uri: ${OIDC_ISSUER_URI:}
   security:
     secure-cookies: true
+    # Required: no default in production (see infra/terraform/app/mfa.tf).
+    mfa-encryption-key: ${MFA_ENCRYPTION_KEY}
 
 springdoc:
   api-docs:
     enabled: false
   swagger-ui:
     enabled: false
+
+management:
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:0.1}
 
 logging:
   structured:

@@ -1,0 +1,4 @@
+
+--
+[(${appName})] [(${siteUrl})]
+[(#{mail.footer(${to}, ${appName})})]

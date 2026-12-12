@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.settings.SettingMapper">
+
+  <sql id="columns">
+    s.key, s.value, s.version, s.updated_at, s.updated_by, u.email AS updated_by_email
+    FROM app_settings s LEFT JOIN users u ON u.id = s.updated_by
+  </sql>
+
+  <select id="findAll" resultType="com.example.app.settings.SettingRow">
+    SELECT <include refid="columns"/> ORDER BY s.key
+  </select>
+
+  <select id="find" resultType="com.example.app.settings.SettingRow">
+    SELECT <include refid="columns"/> WHERE s.key = #{key}
+  </select>
+
+  <insert id="insert">
+    INSERT INTO app_settings (key, value, updated_at, updated_by)
+    VALUES (#{key}, #{value}, #{now}, #{updatedBy})
+    ON CONFLICT (key) DO NOTHING
+  </insert>
+
+  <update id="update">
+    UPDATE app_settings
+    SET value = #{value}, version = version + 1, updated_at = #{now}, updated_by = #{updatedBy}
+    WHERE key = #{key} AND version = #{version}
+  </update>
+
+  <delete id="delete">
+    DELETE FROM app_settings WHERE key = #{key} AND version = #{version}
+  </delete>
+</mapper>

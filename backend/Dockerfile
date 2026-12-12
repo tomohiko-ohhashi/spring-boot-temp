@@ -11,7 +11,11 @@ RUN --mount=type=cache,target=/root/.gradle ./gradlew --no-daemon bootJar -x tes
  && java -Djarmode=tools -jar build/libs/backend-*.jar extract --layers --launcher --destination extracted
 
 # ---- runtime -------------------------------------------------------------
-FROM eclipse-temurin:25-jre
+FROM eclipse-temurin:25-jre AS runtime
+# Take operating system fixes released since the base image was built (Trivy checks for them).
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 # Layers ordered from least to most frequently changing.
 COPY --from=build /workspace/extracted/dependencies/ ./

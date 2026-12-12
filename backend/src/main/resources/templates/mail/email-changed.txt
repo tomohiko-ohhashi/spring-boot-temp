@@ -1,0 +1,6 @@
+[(#{mail.hello(${name})})]
+
+[(#{mail.emailChanged.body(${newEmail})})]
+
+[(#{mail.emailChanged.notYou})]
+[# th:insert="~{mail/footer.txt}" /]

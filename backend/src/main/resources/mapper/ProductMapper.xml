@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.product.ProductMapper">
+
+  <sql id="columns">
+    id, sku, name, price, active, created_at, updated_at, version
+  </sql>
+
+  <!--
+    With a search: SKU or name containing it, or a name with a similar word (pg_trgm's <%, so
+    "cofee" finds "Coffee mug"). Real matches come first, then the closest names.
+  -->
+  <select id="findActive" resultType="com.example.app.product.Product">
+    SELECT <include refid="columns"/>
+    FROM products
+    WHERE active
+    <if test="query != null">
+      AND (sku ILIKE '%' || #{query} || '%' OR name ILIKE '%' || #{query} || '%'
+        OR #{words} &lt;% name)
+    </if>
+    ORDER BY
+    <if test="query != null">
+      (sku ILIKE '%' || #{query} || '%' OR name ILIKE '%' || #{query} || '%') DESC,
+      word_similarity(#{words}, name) DESC,
+    </if>
+    name, id
+  </select>
+
+  <select id="findActiveById" resultType="com.example.app.product.Product">
+    SELECT <include refid="columns"/> FROM products WHERE id = #{id} AND active
+  </select>
+
+  <select id="findActiveByIds" resultType="com.example.app.product.Product">
+    SELECT <include refid="columns"/>
+    FROM products
+    WHERE active AND id IN
+    <foreach item="id" collection="ids" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+
+  <sql id="matches">
+    <where>
+      <if test="query != null">
+        sku ILIKE '%' || #{query} || '%' OR name ILIKE '%' || #{query} || '%'
+      </if>
+    </where>
+  </sql>
+
+  <select id="findPage" resultType="com.example.app.product.Product">
+    SELECT <include refid="columns"/>
+    FROM products
+    <include refid="matches"/>
+    ORDER BY created_at DESC, id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="count" resultType="long">
+    SELECT count(*) FROM products <include refid="matches"/>
+  </select>
+
+  <!-- fetchSize makes PostgreSQL send rows in chunks instead of all at once. -->
+  <select id="streamAll" resultType="com.example.app.product.Product" fetchSize="500">
+    SELECT <include refid="columns"/> FROM products ORDER BY created_at, id
+  </select>
+
+  <select id="findBySkus" resultType="com.example.app.product.Product">
+    SELECT <include refid="columns"/>
+    FROM products
+    WHERE sku IN
+    <foreach item="sku" collection="skus" open="(" separator="," close=")">#{sku}</foreach>
+  </select>
+
+  <select id="findById" resultType="com.example.app.product.Product">
+    SELECT <include refid="columns"/> FROM products WHERE id = #{id}
+  </select>
+
+  <select id="insert" resultType="com.example.app.product.Product" flushCache="true"
+      useCache="false">
+    INSERT INTO products (sku, name, price, active)
+    VALUES (#{sku}, #{name}, #{price}, #{active})
+    RETURNING <include refid="columns"/>
+  </select>
+
+  <!-- Optimistic locking: no row comes back when the version is stale. -->
+  <select id="update" resultType="com.example.app.product.Product" flushCache="true"
+      useCache="false">
+    UPDATE products
+    SET sku = #{sku}, name = #{name}, price = #{price}, active = #{active},
+        updated_at = #{now}, version = version + 1
+    WHERE id = #{id} AND version = #{version}
+    RETURNING <include refid="columns"/>
+  </select>
+
+  <update id="updatePriceIfOlder" flushCache="true">
+    UPDATE products
+    SET price = #{price}, updated_at = #{changedAt}, version = version + 1
+    WHERE sku = #{sku} AND updated_at &lt; #{changedAt}
+  </update>
+
+  <update id="deactivateIfOlder" flushCache="true">
+    UPDATE products
+    SET active = false, updated_at = #{changedAt}, version = version + 1
+    WHERE sku = #{sku} AND updated_at &lt; #{changedAt}
+  </update>
+</mapper>

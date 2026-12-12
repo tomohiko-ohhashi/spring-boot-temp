@@ -21,6 +21,14 @@ resource "aws_secretsmanager_secret" "db" {
 
   name                    = "${local.prefix}/db/${each.key}"
   recovery_window_in_days = var.deletion_protection ? 30 : 0
+
+  # Present in the backup region too, for a restore there (backup.tf).
+  dynamic "replica" {
+    for_each = local.backup_copy ? [var.backup_copy_region] : []
+    content {
+      region = replica.value
+    }
+  }
 }
 
 resource "aws_secretsmanager_secret_version" "db" {
@@ -56,6 +64,8 @@ resource "aws_db_parameter_group" "main" {
   }
 }
 
+# The app signs in with a password from Secrets Manager, not with IAM.
+#trivy:ignore:AWS-0176
 resource "aws_db_instance" "main" {
   identifier     = local.prefix
   engine         = "postgres"
@@ -78,12 +88,41 @@ resource "aws_db_instance" "main" {
   publicly_accessible    = false
   multi_az               = var.db_multi_az
 
-  backup_retention_period    = 7
+  backup_retention_period    = var.db_backup_retention_days
+  backup_window              = "16:00-17:00"         # 01:00-02:00 JST
+  maintenance_window         = "sun:19:00-sun:20:00" # Monday 04:00-05:00 JST
+  delete_automated_backups   = false                 # keep the automated backups if the instance is deleted
   auto_minor_version_upgrade = true
   copy_tags_to_snapshot      = true
   deletion_protection        = var.deletion_protection
   skip_final_snapshot        = !var.deletion_protection
   final_snapshot_identifier  = var.deletion_protection ? "${local.prefix}-final" : null
+
+  enabled_cloudwatch_logs_exports = ["postgresql"]
+}
+
+# Optional read replica. The backend sends readOnly transactions there (ReadReplicaConfig) and
+# everything else to the primary. For more than one replica, or a reader endpoint that balances
+# between them, move to Aurora PostgreSQL.
+resource "aws_db_instance" "replica" {
+  count = var.db_read_replica ? 1 : 0
+
+  identifier          = "${local.prefix}-replica"
+  replicate_source_db = aws_db_instance.main.identifier
+  instance_class      = var.db_instance_class
+
+  storage_type          = "gp3"
+  storage_encrypted     = true
+  max_allocated_storage = var.db_allocated_storage * 5
+
+  vpc_security_group_ids = [aws_security_group.db.id]
+  parameter_group_name   = aws_db_parameter_group.main.name
+  publicly_accessible    = false
+
+  auto_minor_version_upgrade = true
+  backup_retention_period    = 0 # backups come from the primary
+  skip_final_snapshot        = true
+  deletion_protection        = var.deletion_protection
 
   enabled_cloudwatch_logs_exports = ["postgresql"]
 }

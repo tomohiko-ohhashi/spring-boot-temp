@@ -1,13 +1,18 @@
 package com.example.app.note;
 
 import com.example.app.common.ConflictException;
+import com.example.app.common.Cursor;
+import com.example.app.common.CursorPage;
+import com.example.app.common.CursorQuery;
+import com.example.app.common.LikePatterns;
 import com.example.app.common.NotFoundException;
-import com.example.app.common.PageQuery;
-import com.example.app.common.PageResponse;
 import com.example.app.note.NoteDtos.CreateNoteRequest;
 import com.example.app.note.NoteDtos.NoteResponse;
 import com.example.app.note.NoteDtos.UpdateNoteRequest;
+import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,17 +20,25 @@ import org.springframework.transaction.annotation.Transactional;
 public class NoteService {
 
   private final NoteMapper notes;
+  private final ApplicationEventPublisher events;
 
-  NoteService(NoteMapper notes) {
+  NoteService(NoteMapper notes, ApplicationEventPublisher events) {
     this.notes = notes;
+    this.events = events;
   }
 
   @Transactional(readOnly = true)
-  public PageResponse<NoteResponse> list(UUID ownerId, PageQuery page) {
-    return PageResponse.of(
-            notes.findPageByOwner(ownerId, page.size(), page.offset()),
-            page,
-            notes.countByOwner(ownerId))
+  public CursorPage<NoteResponse> list(UUID ownerId, @Nullable String search, CursorQuery page) {
+    Cursor.Position after = Cursor.decode(page.cursor());
+    List<Note> rows =
+        notes.findPageByOwner(
+            ownerId,
+            LikePatterns.contains(search),
+            LikePatterns.words(search),
+            after == null ? null : after.timestamp(),
+            after == null ? null : after.id(),
+            page.pageSize() + 1);
+    return CursorPage.of(rows, page.pageSize(), note -> CursorPage.at(note.updatedAt(), note.id()))
         .map(NoteResponse::from);
   }
 
@@ -46,8 +59,7 @@ public class NoteService {
         .map(NoteResponse::from)
         .orElseThrow(() -> {
           find(ownerId, id); // 404 if it does not exist (or is not ours)
-          return new ConflictException(
-              "The note was modified by someone else. Reload and try again.");
+          return new ConflictException("error.note.changed");
         });
   }
 
@@ -56,6 +68,7 @@ public class NoteService {
     if (notes.delete(id, ownerId) == 0) {
       throw notFound();
     }
+    events.publishEvent(new NoteDeletedEvent(ownerId, id));
   }
 
   private Note find(UUID ownerId, UUID id) {
@@ -64,6 +77,6 @@ public class NoteService {
   }
 
   private static NotFoundException notFound() {
-    return new NotFoundException("Note not found.");
+    return new NotFoundException("error.notFound.note");
   }
 }

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { PencilIcon, Trash2Icon } from "lucide-react";
+import { PencilIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,37 +24,71 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/problem";
+import { highlight } from "@/lib/highlight";
 import { type Note, useCreateNote, useDeleteNote, useNotes, useUpdateNote } from "@/lib/queries";
+import { useI18n } from "@/i18n/provider";
+import { NoteAttachments } from "./note-attachments";
 import { NoteForm } from "./note-form";
 
 export function NotesView() {
-  const [page, setPage] = useState(0);
-  const notes = useNotes(page);
+  const { m } = useI18n();
+  const t = m.notes;
+  const [query, setQuery] = useState("");
+  const notes = useNotes(query);
   const create = useCreateNote();
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Notes</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
 
       <Card>
         <CardHeader>
-          <CardTitle>New note</CardTitle>
+          <CardTitle>{t.new}</CardTitle>
         </CardHeader>
         <CardContent>
           <NoteForm
-            submitLabel="Add note"
+            submitLabel={t.add}
             pending={create.isPending}
             onSubmit={(draft) =>
               create.mutateAsync(draft).then(
-                () => toast.success("Note added."),
+                () => toast.success(t.added),
                 (e: Error) => toast.error(e.message),
               )
             }
           />
         </CardContent>
       </Card>
+
+      <form
+        role="search"
+        className="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const q = new FormData(event.currentTarget).get("q");
+          setQuery(typeof q === "string" ? q.trim() : "");
+        }}
+      >
+        <Input
+          name="q"
+          type="search"
+          maxLength={100}
+          aria-label={t.searchLabel}
+          placeholder={t.searchPlaceholder}
+        />
+        <Button type="submit" variant="outline">
+          <SearchIcon aria-hidden />
+          {t.search}
+        </Button>
+        {query && (
+          <Button type="reset" variant="ghost" onClick={() => setQuery("")} aria-label={t.clear}>
+            <XIcon aria-hidden />
+            {t.clear}
+          </Button>
+        )}
+      </form>
 
       {notes.isPending ? (
         <div className="flex flex-col gap-3">
@@ -63,48 +97,45 @@ export function NotesView() {
         </div>
       ) : notes.isError ? (
         <Alert variant="destructive">
-          <AlertDescription>Could not load notes: {notes.error.message}</AlertDescription>
+          <AlertDescription>{t.loadFailed(notes.error.message)}</AlertDescription>
         </Alert>
-      ) : notes.data.content.length === 0 ? (
+      ) : notes.data.pages[0].items.length === 0 ? (
         <p className="py-8 text-center text-muted-foreground">
-          No notes yet. Write your first one.
+          {query ? t.noMatch(query) : t.none}
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {notes.data.content.map((note) => (
-            <li key={note.id}>
-              <NoteCard note={note} />
-            </li>
-          ))}
+          {notes.data.pages.flatMap((page) =>
+            page.items.map((note) => (
+              <li key={note.id}>
+                <NoteCard note={note} query={query} />
+              </li>
+            )),
+          )}
         </ul>
       )}
 
-      {notes.data && notes.data.totalPages > 1 && (
-        <div className="flex items-center justify-between text-sm">
-          <Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>
-            Previous
-          </Button>
-          <span className="text-muted-foreground">
-            Page {page + 1} of {notes.data.totalPages}
-          </span>
-          <Button
-            variant="outline"
-            disabled={page + 1 >= notes.data.totalPages}
-            onClick={() => setPage(page + 1)}
-          >
-            Next
-          </Button>
-        </div>
+      {notes.hasNextPage && (
+        <Button
+          variant="outline"
+          className="self-center"
+          disabled={notes.isFetchingNextPage}
+          onClick={() => notes.fetchNextPage()}
+        >
+          {notes.isFetchingNextPage ? m.common.loading : m.common.loadMore}
+        </Button>
       )}
     </div>
   );
 }
 
-function NoteCard({ note }: { note: Note }) {
+function NoteCard({ note, query }: { note: Note; query: string }) {
+  const { m, format } = useI18n();
+  const t = m.notes;
   const [editing, setEditing] = useState(false);
   const update = useUpdateNote();
   const remove = useDeleteNote();
-  const updatedAt = new Date(note.updatedAt).toLocaleString();
+  const updatedAt = format.dateTime(note.updatedAt);
 
   if (editing) {
     return (
@@ -112,20 +143,18 @@ function NoteCard({ note }: { note: Note }) {
         <CardContent>
           <NoteForm
             initial={note}
-            submitLabel="Save"
+            submitLabel={m.common.save}
             pending={update.isPending}
             onCancel={() => setEditing(false)}
             onSubmit={(draft) =>
               update.mutateAsync({ id: note.id, version: note.version, ...draft }).then(
                 () => {
                   setEditing(false);
-                  toast.success("Note saved.");
+                  toast.success(t.saved);
                 },
                 (e: Error) =>
                   toast.error(
-                    e instanceof ApiError && e.status === 409
-                      ? "Someone else changed this note. It has been reloaded."
-                      : e.message,
+                    e instanceof ApiError && e.type === "conflict" ? t.conflict : e.message,
                   ),
               )
             }
@@ -138,48 +167,72 @@ function NoteCard({ note }: { note: Note }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{note.title}</CardTitle>
-        <CardDescription>Updated {updatedAt}</CardDescription>
+        <CardTitle>
+          <Marked text={note.title} query={query} />
+        </CardTitle>
+        <CardDescription>{t.updated(updatedAt)}</CardDescription>
         <CardAction className="flex gap-1">
-          <Button variant="ghost" size="icon-sm" aria-label="Edit" onClick={() => setEditing(true)}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={m.common.edit}
+            onClick={() => setEditing(true)}
+          >
             <PencilIcon />
           </Button>
           <AlertDialog>
             <AlertDialogTrigger
-              render={<Button variant="ghost" size="icon-sm" aria-label="Delete" />}
+              render={<Button variant="ghost" size="icon-sm" aria-label={m.common.delete} />}
             >
               <Trash2Icon />
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Delete this note?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  “{note.title}” will be gone for good.
-                </AlertDialogDescription>
+                <AlertDialogTitle>{t.deleteTitle}</AlertDialogTitle>
+                <AlertDialogDescription>{t.deleteText(note.title)}</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogCancel>{m.common.cancel}</AlertDialogCancel>
                 <AlertDialogAction
                   variant="destructive"
                   onClick={() =>
                     remove.mutate(note.id, {
-                      onSuccess: () => toast.success("Note deleted."),
+                      onSuccess: () => toast.success(t.deleted),
                       onError: (e) => toast.error(e.message),
                     })
                   }
                 >
-                  Delete
+                  {m.common.delete}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
         </CardAction>
       </CardHeader>
-      {note.body && (
-        <CardContent>
-          <p className="whitespace-pre-wrap text-sm">{note.body}</p>
-        </CardContent>
-      )}
+      <CardContent className="flex flex-col gap-3">
+        {note.body && (
+          <p className="whitespace-pre-wrap text-sm">
+            <Marked text={note.body} query={query} />
+          </p>
+        )}
+        <NoteAttachments noteId={note.id} count={note.attachmentCount} />
+      </CardContent>
     </Card>
+  );
+}
+
+/** The text with the searched words marked. */
+function Marked({ text, query }: { text: string; query: string }) {
+  return highlight(text, query).map((part, index) =>
+    part.match ? (
+      <mark
+        key={index}
+        className="rounded-sm bg-yellow-200 px-0.5 text-inherit dark:bg-yellow-700/60"
+      >
+        {part.text}
+      </mark>
+    ) : (
+      part.text
+    ),
   );
 }
