@@ -81,6 +81,6 @@ public class PasskeyController {
   }
 
   private User user(UUID id) {
-    return users.findById(id).orElseThrow(() -> new NotFoundException("Account not found."));
+    return users.findById(id).orElseThrow(() -> new NotFoundException("error.notFound.account"));
   }
 }

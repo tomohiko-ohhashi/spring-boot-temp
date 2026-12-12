@@ -2,7 +2,10 @@ package com.example.app.auth;
 
 import com.example.app.audit.AuditAction;
 import com.example.app.audit.AuditLog;
+import com.example.app.common.Durations;
 import com.example.app.common.InvalidLinkException;
+import com.example.app.common.Languages;
+import com.example.app.common.Messages;
 import com.example.app.config.SecurityProperties;
 import com.example.app.mail.Mailer;
 import com.example.app.user.User;
@@ -78,7 +81,8 @@ public class PasswordResetService {
         .map(token -> {
           mailer.send(
               user.email(),
-              "Reset your password",
+              Languages.locale(user.locale()),
+              Messages.of("mail.resetPassword.subject"),
               "reset-password",
               Map.of(
                   "name", user.displayName(),

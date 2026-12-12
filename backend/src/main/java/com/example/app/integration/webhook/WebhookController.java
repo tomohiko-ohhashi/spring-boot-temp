@@ -40,10 +40,10 @@ public class WebhookController {
       @RequestHeader("webhook-signature") String signature,
       @RequestBody byte[] body) {
     if (id.isBlank() || id.length() > 200) {
-      throw new InvalidFieldException("webhook-id", "Must be 1 to 200 characters.");
+      throw new InvalidFieldException("webhook-id", "error.webhook.idLength");
     }
     if (body.length > InventoryWebhook.MAX_BODY) {
-      throw new InvalidFieldException("body", "Larger than 64 KB.");
+      throw new InvalidFieldException("body", "error.webhook.tooLarge");
     }
     inventory.receive(id, timestamp, signature, body);
   }

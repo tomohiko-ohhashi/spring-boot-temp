@@ -55,8 +55,7 @@ public class NoteService {
         .map(NoteResponse::from)
         .orElseThrow(() -> {
           find(ownerId, id); // 404 if it does not exist (or is not ours)
-          return new ConflictException(
-              "The note was modified by someone else. Reload and try again.");
+          return new ConflictException("error.note.changed");
         });
   }
 
@@ -74,6 +73,6 @@ public class NoteService {
   }
 
   private static NotFoundException notFound() {
-    return new NotFoundException("Note not found.");
+    return new NotFoundException("error.notFound.note");
   }
 }

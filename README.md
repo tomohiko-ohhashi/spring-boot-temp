@@ -561,10 +561,22 @@ same address in both.
 - **Links**: pages live under `[lang]` but URLs have no language, so use `@/components/link`
   and `useAppRouter()` (`lib/routes.ts` types their hrefs); ESLint forbids `next/link` and
   `next/navigation`'s `useRouter` and `redirect`.
-- **Backend**: the frontend sends the page's language as `Accept-Language`. Problem details and
-  emails are still English; they move to `messages.properties` next.
+- **Backend**: text for people is in `backend/src/main/resources/messages.properties` (English)
+  and `messages_ja.properties`. Error details (`detail`, and the field messages in `errors`)
+  follow the request's `Accept-Language`, which the frontend sets to the page's language;
+  anything else gets English. Bean validation messages come out in the same language.
+  Emails and notifications follow the recipient's `users.locale`, since they are read later.
+- **Backend errors**: throw with a key, not a sentence: `new NotFoundException("error.notFound.note")`,
+  `new ConflictException("error.cart.full", max)`. Validation annotations take
+  `message = "{validation.sku}"`. `MessagesTest` fails when a key is missing from either file or
+  is used in code (or an email template) but written nowhere. Messages go through MessageFormat:
+  `{0}` is an argument, `''` an apostrophe.
+- **Emails**: templates say `#{mail.verifyEmail.intro}` instead of the words; `Mailer.send(to,
+  locale, subject, template, model)` renders them in that language. Durations are
+  `Durations.describe(ttl)` ("24 hours", "24時間").
 - **Another language**: add it to `locales` in `src/i18n/config.ts` and `Languages.java`, then
-  add it to every messages file (the typecheck lists what is missing).
+  add it to every messages file (the typecheck lists what is missing) and a
+  `messages_<tag>.properties` (MessagesTest lists what is missing).
 
 ### GraphQL sample (for learning)
 
@@ -599,7 +611,8 @@ REST stays simpler: HTTP caching works, and errors are status codes. Not needed?
    `COMMENT ON` for the table, then run `scripts/schema-docs.sh`. Never edit a migration that
    has been applied anywhere; add a new one instead.
 2. **Backend**: a record for the row, a `@Mapper` interface + `resources/mapper/XxxMapper.xml`,
-   a service with `@Transactional`, a `@RestController` with validated request records.
+   a service with `@Transactional`, a `@RestController` with validated request records. Errors
+   are thrown with keys in `messages.properties` and `messages_ja.properties`.
 3. **Types**: `npm run gen:api` updates `frontend/src/lib/api/schema.d.ts`.
 4. **Frontend**: hooks in `src/lib/queries.ts`, components with shadcn/ui
    (`npx shadcn@latest add dialog`), a page under `src/app/[lang]/(app)/`, its text in
@@ -1041,7 +1054,9 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
 メールは HTML とテキストの両方を送ります。中身は `backend/src/main/resources/templates/mail/` の
 `<名前>.html` と `.txt`（Thymeleaf）で、枠は `layout.html`、ボタンは `parts.html` です。メールソフトは
 `<style>` を捨てるので、表と style 属性だけで書きます。Mailpit の「HTML Check」で、どのメールソフトで
-崩れるかも見られます。メールに出る名前は `APP_NAME` で変えます。
+崩れるかも見られます。メールに出る名前は `APP_NAME` で変えます。文は `#{mail....}` で
+`messages.properties`（英語）と `messages_ja.properties`（日本語）から取り、受け取る人の言語
+（`users.locale`）で送ります。
 
 - リンクの中身は 256 ビットの乱数で、DB には SHA-256 のハッシュだけを保存。1回使うと消え、確認は
   24時間・再設定は1時間で切れます。同じ人には1分に1通まで
@@ -1367,8 +1382,10 @@ docker compose run --rm -e PROFILE=load -e VUS=50 k6
 - **アカウントが覚える**：`users.locale` は登録したときの画面の言語で、アカウント画面で変えられます（`PUT /api/account/locale`）。別のブラウザでログインすると、アカウントの言語に切りかわります
 - **文**：`frontend/src/i18n/messages/` に場所ごとのファイルがあり、`en` と `ja` を並べて書きます。`ja` は `en` の型なので、訳し忘れは `npm run typecheck` で落ちます。クライアントのコンポーネントは `const { m, format } = useI18n()`、ページは `pageI18n(params)` と `titleFrom((m) => m.notes.title)`。日時は `format.dateTime()`・`format.date()` で
 - **リンク**：ページは `[lang]` の下ですが URL には言語がないので、`@/components/link` と `useAppRouter()` を使います（`lib/routes.ts` が href の型を作ります）。`next/link` と `next/navigation` の `useRouter`・`redirect` は ESLint で禁止しています
-- **バックエンド**：画面の言語を `Accept-Language` で送ります。エラーの文とメールはまだ英語で、次に `messages.properties` へ移します
-- **言語を足すとき**：`src/i18n/config.ts` の `locales` と `Languages.java` に足し、messages のファイルすべてに書きます（足りない所は typecheck が教えてくれます）
+- **バックエンド**：人が読む文は `backend/src/main/resources/messages.properties`（英語）と `messages_ja.properties`（日本語）にあります。エラーの文（`detail` と、`errors` の項目ごとの文）はリクエストの `Accept-Language` に合わせます。フロントは画面の言語を送り、それ以外の言語は英語です。入力チェック（Bean Validation）の文も同じ言語で出ます。メールとお知らせはあとで読むものなので、受け取る人の `users.locale` に合わせます
+- **バックエンドのエラー**：文ではなくキーで投げます（`new NotFoundException("error.notFound.note")`、`new ConflictException("error.cart.full", max)`）。入力チェックの注釈は `message = "{validation.sku}"`。どちらかのファイルにキーがない、コード（やメールのテンプレート）で使っているのにどこにも書いていない、を `MessagesTest` が見つけます。文は MessageFormat を通るので、`{0}` が引数、`''` がアポストロフィです
+- **メール**：テンプレートには文ではなく `#{mail.verifyEmail.intro}` と書き、`Mailer.send(宛先, 言語, 件名, テンプレート, 値)` がその言語で組み立てます。時間の長さは `Durations.describe(ttl)`（「24 hours」「24時間」）
+- **言語を足すとき**：`src/i18n/config.ts` の `locales` と `Languages.java` に足し、messages のファイルすべてに書きます（足りない所は typecheck が教えてくれます）。バックエンドは `messages_<言語>.properties` を足します（足りない所は MessagesTest が教えてくれます）
 
 ### GraphQL のサンプル（勉強用）
 

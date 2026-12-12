@@ -2,6 +2,7 @@ package com.example.app.graphql;
 
 import com.example.app.common.ConflictException;
 import com.example.app.common.InvalidCursorException;
+import com.example.app.common.Messages;
 import com.example.app.common.NotFoundException;
 import graphql.GraphQLError;
 import graphql.GraphqlErrorBuilder;
@@ -46,19 +47,20 @@ class GraphQlConfig {
   /**
    * Turns the exceptions the REST API maps to 400/404/409 into GraphQL errors with a {@code
    * classification}. GraphQL answers 200 with an {@code errors} list even then. Anything not listed
-   * here becomes INTERNAL_ERROR without details, like a 500 in REST.
+   * here becomes INTERNAL_ERROR without details, like a 500 in REST. Messages are in the request's
+   * language, as in REST.
    */
   @Bean
-  DataFetcherExceptionResolverAdapter graphQlExceptionResolver() {
+  DataFetcherExceptionResolverAdapter graphQlExceptionResolver(Messages messages) {
     return new DataFetcherExceptionResolverAdapter() {
       @Override
       protected @Nullable GraphQLError resolveToSingleError(
           Throwable ex, DataFetchingEnvironment env) {
         return switch (ex) {
           case ConstraintViolationException e -> error(env, ErrorType.BAD_REQUEST, describe(e));
-          case InvalidCursorException e -> error(env, ErrorType.BAD_REQUEST, e.getMessage());
-          case NotFoundException e -> error(env, ErrorType.NOT_FOUND, e.getMessage());
-          case ConflictException e -> error(env, ErrorType.BAD_REQUEST, e.getMessage());
+          case InvalidCursorException e -> error(env, ErrorType.BAD_REQUEST, messages.get(e));
+          case NotFoundException e -> error(env, ErrorType.NOT_FOUND, messages.get(e));
+          case ConflictException e -> error(env, ErrorType.BAD_REQUEST, messages.get(e));
           default -> null;
         };
       }

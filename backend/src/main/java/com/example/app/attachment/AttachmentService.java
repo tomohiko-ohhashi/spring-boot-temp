@@ -80,16 +80,15 @@ public class AttachmentService {
     String fileName = cleanFileName(file.getOriginalFilename());
     FileTypes.Kind kind =
         FileTypes.forFileName(fileName)
-            .orElseThrow(
-                () -> invalid("Allowed types: " + String.join(", ", FileTypes.EXTENSIONS)));
+            .orElseThrow(() -> invalid("error.file.type", String.join(", ", FileTypes.EXTENSIONS)));
     if (file.isEmpty()) {
-      throw invalid("The file is empty.");
+      throw invalid("error.file.empty");
     }
     if (file.getSize() > properties.maxSize().toBytes()) {
-      throw invalid("The file is larger than " + properties.maxSize().toMegabytes() + " MB.");
+      throw invalid("error.file.tooLarge", properties.maxSize().toMegabytes());
     }
     if (!kind.matches().test(head(file))) {
-      throw invalid("The file's content does not match its extension.");
+      throw invalid("error.file.mismatch");
     }
     checkRoom(noteId);
 
@@ -104,7 +103,7 @@ public class AttachmentService {
       Attachment saved =
           transaction.execute(status -> {
             if (attachments.lockNote(noteId, ownerId).isEmpty()) {
-              throw new NotFoundException("Note not found."); // deleted meanwhile
+              throw new NotFoundException("error.notFound.note"); // deleted meanwhile
             }
             checkRoom(noteId);
             return attachments.insert(
@@ -157,7 +156,7 @@ public class AttachmentService {
   private void checkRoom(UUID noteId) {
     int max = settings.number(Setting.ATTACHMENTS_PER_NOTE);
     if (attachments.countByNote(noteId) >= max) {
-      throw new ConflictException("A note can have up to " + max + " attachments.");
+      throw new ConflictException("error.file.tooMany", max);
     }
   }
 
@@ -205,11 +204,11 @@ public class AttachmentService {
     }
   }
 
-  private static InvalidFieldException invalid(String message) {
-    return new InvalidFieldException("file", message);
+  private static InvalidFieldException invalid(String code, Object... arguments) {
+    return new InvalidFieldException("file", code, arguments);
   }
 
   private static NotFoundException notFound() {
-    return new NotFoundException("Attachment not found.");
+    return new NotFoundException("error.notFound.attachment");
   }
 }

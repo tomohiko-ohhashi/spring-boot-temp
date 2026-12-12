@@ -38,13 +38,13 @@ class CurrentPasswordCheck {
    */
   User check(UUID userId, String password, String clientIp) {
     User user =
-        users.findById(userId).orElseThrow(() -> new NotFoundException("Account not found."));
+        users.findById(userId).orElseThrow(() -> new NotFoundException("error.notFound.account"));
     if (loginThrottle.isLocked(user.email(), clientIp)) {
-      throw new TooManyRequestsException("Too many failed attempts. Try again later.");
+      throw new TooManyRequestsException("error.tooManyFailedAttempts");
     }
     if (!passwordEncoder.matches(password, user.passwordHash())) {
       loginThrottle.recordFailure(user.email(), clientIp);
-      throw new InvalidFieldException(FIELD, "The password is not correct.");
+      throw new InvalidFieldException(FIELD, "error.wrongPassword");
     }
     return user;
   }

@@ -83,13 +83,13 @@ public class InventoryWebhook {
   @Transactional
   public boolean receive(String id, String timestamp, String signatures, byte[] body) {
     if (signature == null) {
-      throw new NotFoundException("Not found.");
+      throw new NotFoundException("error.notFound");
     }
     try {
       signature.verify(id, timestamp, body, signatures, clock.instant(), properties.tolerance());
     } catch (IllegalArgumentException e) {
       log.warn("Inventory webhook refused: {}", e.getMessage());
-      throw new InvalidSignatureException("The webhook signature does not check out.");
+      throw new InvalidSignatureException("error.webhook.signature");
     }
     Received received = parse(id, body);
     if (events.insertIfNew(SOURCE, id, received.type()) == 0) {
@@ -104,7 +104,7 @@ public class InventoryWebhook {
     try {
       message = json.readValue(body, Message.class);
     } catch (JacksonException e) {
-      throw new InvalidFieldException("body", "Not a JSON webhook message.");
+      throw new InvalidFieldException("body", "error.webhook.notJson");
     }
     String type = message.type();
     Instant timestamp = message.timestamp();
@@ -114,7 +114,7 @@ public class InventoryWebhook {
         || type.length() > 100
         || timestamp == null
         || data == null) {
-      throw new InvalidFieldException("body", "Needs type, timestamp and data.");
+      throw new InvalidFieldException("body", "error.webhook.fields");
     }
     return new Received(id, type, timestamp, data);
   }

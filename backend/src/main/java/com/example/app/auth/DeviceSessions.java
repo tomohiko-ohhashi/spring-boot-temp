@@ -71,9 +71,9 @@ public class DeviceSessions {
         sessions.findByPrincipalName(email).keySet().stream()
             .filter(sessionId -> handle(sessionId).equals(handle))
             .findFirst()
-            .orElseThrow(() -> new NotFoundException("Session not found."));
+            .orElseThrow(() -> new NotFoundException("error.notFound.session"));
     if (id.equals(currentSessionId)) {
-      throw new NotFoundException("Use log out to end the current session.");
+      throw new NotFoundException("error.devices.current");
     }
     sessions.deleteById(id);
     events.publishEvent(new SessionsEndedEvent(List.of(handle(id))));

@@ -1,16 +1,19 @@
 package com.example.app.mail;
 
+import com.example.app.common.Messages;
 import com.example.app.mail.MailTemplates.Rendered;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
@@ -35,11 +38,14 @@ public class Mailer {
 
   private final @Nullable JavaMailSender sender;
   private final MailSettings settings;
-  private final MailTemplates templates = new MailTemplates();
+  private final Messages messages;
+  private final MailTemplates templates;
 
-  Mailer(ObjectProvider<JavaMailSender> sender, MailSettings settings) {
+  Mailer(ObjectProvider<JavaMailSender> sender, MailSettings settings, Messages messages) {
     this.sender = sender.getIfAvailable();
     this.settings = settings;
+    this.messages = messages;
+    this.templates = new MailTemplates(messages);
   }
 
   /** A link into the frontend, such as {@code https://app.example.com/reset-password?token=…}. */
@@ -60,17 +66,29 @@ public class Mailer {
   }
 
   /**
-   * Renders {@code template} with {@code model} and sends it. Every template also gets {@code
-   * subject}, {@code appName}, {@code siteUrl} and {@code to} (the recipient).
+   * Renders {@code template} with {@code model} in {@code locale} (the recipient's {@code
+   * users.locale}) and sends it. Model values made with {@link Messages#of} are put into words in
+   * that language. Every template also gets {@code subject}, {@code appName}, {@code siteUrl} and
+   * {@code to} (the recipient).
    */
-  public void send(String to, String subject, String template, Map<String, ?> model) {
-    Map<String, Object> variables = new HashMap<>(model);
+  public void send(
+      String to,
+      Locale locale,
+      MessageSourceResolvable subjectMessage,
+      String template,
+      Map<String, ?> model) {
+    String subject = messages.get(locale, subjectMessage);
+    Map<String, Object> variables = new HashMap<>();
+    model.forEach((name, value) ->
+        variables.put(
+            name,
+            value instanceof MessageSourceResolvable text ? messages.get(locale, text) : value));
     variables.put("subject", subject);
     variables.put("appName", settings.appName());
     variables.put("siteUrl", page("/"));
     variables.put("to", to);
     // Rendered even when nothing is sent, so a broken template shows up in tests and locally.
-    Rendered body = templates.render(template, variables);
+    Rendered body = templates.render(template, locale, variables);
 
     JavaMailSender mailSender = sender;
     if (mailSender == null

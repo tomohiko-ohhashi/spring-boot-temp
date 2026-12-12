@@ -1,8 +1,8 @@
-Hello [(${name})],
+[(#{mail.hello(${name})})]
 
-Open this link to use this address for your account from now on:
+[(#{mail.confirmNewEmail.textIntro})]
 
 [(${link})]
 
-The link works once and expires in [(${expiresIn})]. Until then, you keep logging in with [(${currentEmail})]. If you did not ask for this, you can ignore this email.
+[(#{mail.confirmNewEmail.expiry(${expiresIn}, ${currentEmail})})]
 [# th:insert="~{mail/footer.txt}" /]

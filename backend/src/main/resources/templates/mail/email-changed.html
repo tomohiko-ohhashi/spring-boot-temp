@@ -2,10 +2,11 @@
 <html data-th-replace="~{mail/layout.html :: layout(~{::content})}">
 <body>
 <div data-th-fragment="content">
-  <p style="margin:0 0 16px;">Hello <span data-th-text="${name}">Ada</span>,</p>
-  <p style="margin:0 0 16px;">Your account now uses <strong data-th-text="${newEmail}">new@example.com</strong> instead of
-    this address, and every device was logged out.</p>
-  <p style="margin:0;">If this was not you, contact support right away.</p>
+  <p style="margin:0 0 16px;" data-th-text="#{mail.hello(${name})}">Hello Ada,</p>
+  <p style="margin:0 0 16px;" data-th-text="#{mail.emailChanged.body(${newEmail})}">Your account
+    now uses new@example.com instead of this address, and every device was logged out.</p>
+  <p style="margin:0;" data-th-text="#{mail.emailChanged.notYou}">If this was not you, contact
+    support right away.</p>
 </div>
 </body>
 </html>

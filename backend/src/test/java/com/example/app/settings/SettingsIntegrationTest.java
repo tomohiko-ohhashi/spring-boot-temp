@@ -106,7 +106,7 @@ class SettingsIntegrationTest {
     ApiClient.Response notBoolean = change(admin, "sign-up.open", "maybe", null);
     assertThat(notBoolean.status()).isEqualTo(400);
     assertThat(notBoolean.json().get("errors").get("value").asString())
-        .isEqualTo("must be true or false");
+        .isEqualTo("Must be true or false.");
     assertThat(change(admin, "notes.attachments-per-note", "1001", null).status()).isEqualTo(400);
     assertThat(change(admin, "announcement", "two\nlines", null).status()).isEqualTo(400);
     assertThat(change(admin, "no-such-setting", "1", null).status()).isEqualTo(404);

@@ -4,8 +4,11 @@ import com.example.app.audit.AuditAction;
 import com.example.app.audit.AuditLog;
 import com.example.app.auth.EmailTokenMapper.ConsumedToken;
 import com.example.app.common.ConflictException;
+import com.example.app.common.Durations;
 import com.example.app.common.InvalidFieldException;
 import com.example.app.common.InvalidLinkException;
+import com.example.app.common.Languages;
+import com.example.app.common.Messages;
 import com.example.app.common.NotFoundException;
 import com.example.app.common.TooManyRequestsException;
 import com.example.app.config.SecurityProperties;
@@ -38,9 +41,6 @@ class AccountService {
   /** Frontend page that reads the token from the email change link. */
   static final String EMAIL_CHANGE_LINK_PATH = "/confirm-email-change";
 
-  /** Frontend page where a user asks for a password reset link. */
-  private static final String FORGOT_PASSWORD_PATH = "/forgot-password";
-
   /** Where in-app security notices point: the page with these settings. */
   private static final String ACCOUNT_PAGE = "/account";
 
@@ -48,6 +48,8 @@ class AccountService {
   private final EmailTokens tokens;
   private final Mailer mailer;
   private final NotificationService notifications;
+  private final SecurityNotices notices;
+  private final Messages messages;
   private final PasswordEncoder passwordEncoder;
   private final CurrentPasswordCheck passwordCheck;
   private final LoginThrottle loginThrottle;
@@ -62,6 +64,8 @@ class AccountService {
       EmailTokens tokens,
       Mailer mailer,
       NotificationService notifications,
+      SecurityNotices notices,
+      Messages messages,
       PasswordEncoder passwordEncoder,
       CurrentPasswordCheck passwordCheck,
       LoginThrottle loginThrottle,
@@ -74,6 +78,8 @@ class AccountService {
     this.tokens = tokens;
     this.mailer = mailer;
     this.notifications = notifications;
+    this.notices = notices;
+    this.messages = messages;
     this.passwordEncoder = passwordEncoder;
     this.passwordCheck = passwordCheck;
     this.loginThrottle = loginThrottle;
@@ -88,14 +94,14 @@ class AccountService {
   User updateProfile(UUID userId, AccountDtos.UpdateProfileRequest request) {
     return users
         .updateDisplayName(userId, request.displayName().trim(), clock.instant())
-        .orElseThrow(() -> new NotFoundException("Account not found."));
+        .orElseThrow(() -> new NotFoundException("error.notFound.account"));
   }
 
   @Transactional
   User updateLocale(UUID userId, AccountDtos.UpdateLocaleRequest request) {
     return users
         .updateLocale(userId, request.locale(), clock.instant())
-        .orElseThrow(() -> new NotFoundException("Account not found."));
+        .orElseThrow(() -> new NotFoundException("error.notFound.account"));
   }
 
   /**
@@ -113,21 +119,7 @@ class AccountService {
     users.changePassword(userId, passwordEncoder.encode(request.newPassword()), clock.instant());
     deviceSessions.endAllExcept(user.email(), currentSessionId);
     audit.event(AuditAction.PASSWORD_CHANGED).target("user", userId).record();
-    notifications.notify(
-        userId,
-        "Your password was changed",
-        "Every other device was logged out. If this was not you, reset your password right away.",
-        ACCOUNT_PAGE);
-    mailer.send(
-        user.email(),
-        "Your password was changed",
-        "security-notice",
-        Map.of(
-            "name", user.displayName(),
-            "message",
-                "The password of your account was just changed, and every other device was"
-                    + " logged out.",
-            "resetUrl", mailer.page(FORGOT_PASSWORD_PATH)));
+    notices.send(user, "passwordChanged");
   }
 
   /**
@@ -139,7 +131,7 @@ class AccountService {
     User user = passwordCheck.check(userId, request.currentPassword(), clientIp);
     String newEmail = normalize(request.newEmail());
     if (newEmail.equals(user.email())) {
-      throw new InvalidFieldException("newEmail", "This is already your email address.");
+      throw new InvalidFieldException("newEmail", "error.sameEmail");
     }
     if (users.existsByEmail(newEmail)) {
       throw alreadyRegistered();
@@ -151,11 +143,11 @@ class AccountService {
                 newEmail,
                 properties.emailVerificationTtl(),
                 properties.emailResendCooldown())
-            .orElseThrow(() ->
-                new TooManyRequestsException("A link was just sent. Wait a minute and try again."));
+            .orElseThrow(() -> new TooManyRequestsException("error.linkJustSent"));
     mailer.send(
         newEmail,
-        "Confirm your new email address",
+        Languages.locale(user.locale()),
+        Messages.of("mail.confirmNewEmail.subject"),
         "confirm-new-email",
         Map.of(
             "name", user.displayName(),
@@ -190,14 +182,16 @@ class AccountService {
         .detail("from", user.email())
         .detail("to", newEmail)
         .record();
+    Locale locale = Languages.locale(user.locale());
     notifications.notify(
         user.id(),
-        "Your email address was changed",
-        "Your account now uses " + newEmail + ", and every device was logged out.",
+        messages.get(locale, "notice.emailChanged.title"),
+        messages.get(locale, "notice.emailChanged.body", newEmail),
         ACCOUNT_PAGE);
     mailer.send(
         user.email(),
-        "Your email address was changed",
+        locale,
+        Messages.of("notice.emailChanged.title"),
         "email-changed",
         Map.of("name", user.displayName(), "newEmail", newEmail));
   }
@@ -210,8 +204,7 @@ class AccountService {
   void deleteAccount(UUID userId, AccountDtos.DeleteAccountRequest request, String clientIp) {
     User user = passwordCheck.check(userId, request.currentPassword(), clientIp);
     if (user.role() == Role.ADMIN && users.countEnabledByRole(Role.ADMIN) <= 1) {
-      throw new ConflictException(
-          "You are the only admin. Make someone else an admin before deleting your account.");
+      throw new ConflictException("error.account.onlyAdmin");
     }
     users.delete(userId);
     audit
@@ -230,6 +223,6 @@ class AccountService {
   }
 
   private static ConflictException alreadyRegistered() {
-    return new ConflictException("That email address is already registered.");
+    return new ConflictException("error.emailTaken");
   }
 }

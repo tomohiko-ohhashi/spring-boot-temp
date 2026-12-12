@@ -1,8 +1,8 @@
-Hello [(${name})],
+[(#{mail.hello(${name})})]
 
-Open this link to confirm your email address:
+[(#{mail.verifyEmail.textIntro})]
 
 [(${link})]
 
-The link works once and expires in [(${expiresIn})]. If you did not create an account, you can ignore this email.
+[(#{mail.verifyEmail.expiry(${expiresIn})})]
 [# th:insert="~{mail/footer.txt}" /]

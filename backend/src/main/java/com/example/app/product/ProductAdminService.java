@@ -96,8 +96,7 @@ class ProductAdminService {
             if (products.findById(id).isEmpty()) {
               return notFound();
             }
-            return new ConflictException(
-                "Someone else changed this product. Reload it and try again.");
+            return new ConflictException("error.product.changed");
           });
     } catch (DuplicateKeyException e) {
       throw skuTaken(request.sku());
@@ -105,10 +104,10 @@ class ProductAdminService {
   }
 
   private static NotFoundException notFound() {
-    return new NotFoundException("Product not found.");
+    return new NotFoundException("error.notFound.product");
   }
 
   private static ConflictException skuTaken(String sku) {
-    return new ConflictException("The SKU " + sku + " is already used.");
+    return new ConflictException("error.product.skuTaken", sku);
   }
 }

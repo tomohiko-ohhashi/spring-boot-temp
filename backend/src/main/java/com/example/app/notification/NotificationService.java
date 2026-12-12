@@ -103,7 +103,7 @@ public class NotificationService {
   @Transactional
   void markRead(UUID userId, UUID id) {
     if (notifications.markRead(id, userId, clock.instant()) == 0) {
-      throw new NotFoundException("Notification not found.");
+      throw new NotFoundException("error.notFound.notification");
     }
   }
 

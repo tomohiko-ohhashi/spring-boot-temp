@@ -32,44 +32,52 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+  private final Messages messages;
+
+  GlobalExceptionHandler(Messages messages) {
+    this.messages = messages;
+  }
+
   @ExceptionHandler(NotFoundException.class)
   ProblemDetail handleNotFound(NotFoundException ex) {
-    return Problems.of(HttpStatus.NOT_FOUND, Problems.NOT_FOUND, ex.getMessage());
+    return Problems.of(HttpStatus.NOT_FOUND, Problems.NOT_FOUND, messages.get(ex));
   }
 
   @ExceptionHandler(ConflictException.class)
   ProblemDetail handleConflict(ConflictException ex) {
-    return Problems.of(HttpStatus.CONFLICT, Problems.CONFLICT, ex.getMessage());
+    return Problems.of(HttpStatus.CONFLICT, Problems.CONFLICT, messages.get(ex));
   }
 
   @ExceptionHandler(InvalidLinkException.class)
   ProblemDetail handleInvalidLink(InvalidLinkException ex) {
-    return Problems.of(HttpStatus.BAD_REQUEST, Problems.INVALID_LINK, ex.getMessage());
+    return Problems.of(HttpStatus.BAD_REQUEST, Problems.INVALID_LINK, messages.get(ex));
   }
 
   @ExceptionHandler(InvalidFieldException.class)
   ProblemDetail handleInvalidField(InvalidFieldException ex) {
     ProblemDetail body =
         Problems.of(
-            HttpStatus.BAD_REQUEST, Problems.VALIDATION_FAILED, "Request validation failed.");
-    body.setProperty("errors", Map.of(ex.field(), ex.getMessage()));
+            HttpStatus.BAD_REQUEST,
+            Problems.VALIDATION_FAILED,
+            messages.get("error.validationFailed"));
+    body.setProperty("errors", Map.of(ex.field(), messages.get(ex)));
     return body;
   }
 
   @ExceptionHandler(InvalidCursorException.class)
   ProblemDetail handleInvalidCursor(InvalidCursorException ex) {
-    return Problems.of(HttpStatus.BAD_REQUEST, Problems.INVALID_CURSOR, ex.getMessage());
+    return Problems.of(HttpStatus.BAD_REQUEST, Problems.INVALID_CURSOR, messages.get(ex));
   }
 
   @ExceptionHandler(InvalidSignatureException.class)
   ProblemDetail handleInvalidSignature(InvalidSignatureException ex) {
-    return Problems.of(HttpStatus.UNAUTHORIZED, Problems.INVALID_SIGNATURE, ex.getMessage());
+    return Problems.of(HttpStatus.UNAUTHORIZED, Problems.INVALID_SIGNATURE, messages.get(ex));
   }
 
   @ExceptionHandler(TooManyRequestsException.class)
   ResponseEntity<ProblemDetail> handleTooManyRequests(TooManyRequestsException ex) {
     ProblemDetail body =
-        Problems.of(HttpStatus.TOO_MANY_REQUESTS, Problems.TOO_MANY_REQUESTS, ex.getMessage());
+        Problems.of(HttpStatus.TOO_MANY_REQUESTS, Problems.TOO_MANY_REQUESTS, messages.get(ex));
     ResponseEntity.BodyBuilder response = ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS);
     Duration retryAfter = ex.retryAfter();
     if (retryAfter != null) {
@@ -83,13 +91,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   @ExceptionHandler(ForbiddenException.class)
   ProblemDetail handleForbidden(ForbiddenException ex) {
-    return Problems.of(HttpStatus.FORBIDDEN, Problems.FORBIDDEN, ex.getMessage());
+    return Problems.of(HttpStatus.FORBIDDEN, Problems.FORBIDDEN, messages.get(ex));
   }
 
   /** {@code @PreAuthorize} and friends, thrown inside a controller. */
   @ExceptionHandler(AccessDeniedException.class)
   ProblemDetail handleAccessDenied() {
-    return Problems.of(HttpStatus.FORBIDDEN, Problems.FORBIDDEN, "You are not allowed to do this.");
+    return Problems.of(HttpStatus.FORBIDDEN, Problems.FORBIDDEN, messages.get("error.forbidden"));
   }
 
   /** Anything not handled above: log it, tell the client nothing about it. */
@@ -97,7 +105,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   ProblemDetail handleUnexpected(Exception ex) {
     log.error("Unhandled exception", ex);
     return Problems.of(
-        HttpStatus.INTERNAL_SERVER_ERROR, Problems.INTERNAL_ERROR, "Something went wrong.");
+        HttpStatus.INTERNAL_SERVER_ERROR, Problems.INTERNAL_ERROR, messages.get("error.internal"));
   }
 
   @Override
@@ -108,14 +116,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       WebRequest request) {
     ProblemDetail body =
         Problems.of(
-            HttpStatus.BAD_REQUEST, Problems.VALIDATION_FAILED, "Request validation failed.");
+            HttpStatus.BAD_REQUEST,
+            Problems.VALIDATION_FAILED,
+            messages.get("error.validationFailed"));
     Map<String, String> errors = new LinkedHashMap<>();
     ex.getBindingResult()
         .getFieldErrors()
         .forEach(error ->
             errors.putIfAbsent(
                 error.getField(),
-                Objects.requireNonNullElse(error.getDefaultMessage(), "is invalid")));
+                Objects.requireNonNullElseGet(
+                    error.getDefaultMessage(), () -> messages.get("error.invalidValue"))));
     body.setProperty("errors", errors);
     return handleExceptionInternal(ex, body, headers, status, request);
   }

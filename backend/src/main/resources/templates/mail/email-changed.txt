@@ -1,6 +1,6 @@
-Hello [(${name})],
+[(#{mail.hello(${name})})]
 
-Your account now uses [(${newEmail})] instead of this address, and every device was logged out.
+[(#{mail.emailChanged.body(${newEmail})})]
 
-If this was not you, contact support right away.
+[(#{mail.emailChanged.notYou})]
 [# th:insert="~{mail/footer.txt}" /]

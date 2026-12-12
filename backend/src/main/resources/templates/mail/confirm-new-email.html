@@ -2,12 +2,13 @@
 <html data-th-replace="~{mail/layout.html :: layout(~{::content})}">
 <body>
 <div data-th-fragment="content">
-  <p style="margin:0 0 16px;">Hello <span data-th-text="${name}">Ada</span>,</p>
-  <p style="margin:0;">Confirm that you want to log in with this address from now on.</p>
-  <table data-th-replace="~{mail/parts.html :: button(${link}, 'Use this address')}"></table>
-  <p style="margin:0;">The link works once and expires in <span data-th-text="${expiresIn}">24 hours</span>.
-    Until then, you keep logging in with <strong data-th-text="${currentEmail}">old@example.com</strong>.
-    If you did not ask for this, you can ignore this email.</p>
+  <p style="margin:0 0 16px;" data-th-text="#{mail.hello(${name})}">Hello Ada,</p>
+  <p style="margin:0;" data-th-text="#{mail.confirmNewEmail.intro}">Confirm that you want to log
+    in with this address from now on.</p>
+  <table data-th-replace="~{mail/parts.html :: button(${link}, #{mail.confirmNewEmail.button})}"></table>
+  <p style="margin:0;" data-th-text="#{mail.confirmNewEmail.expiry(${expiresIn}, ${currentEmail})}">
+    The link works once and expires in 24 hours. Until then, you keep logging in with
+    old@example.com. If you did not ask for this, you can ignore this email.</p>
   <p data-th-replace="~{mail/parts.html :: fallback(${link})}"></p>
 </div>
 </body>

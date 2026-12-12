@@ -43,7 +43,7 @@ public class TermsService {
   @Transactional
   void accept(UUID userId, String version) {
     if (!version.equals(properties.version())) {
-      throw new ConflictException("The terms were updated again. Reload the page to read them.");
+      throw new ConflictException("error.terms.updated");
     }
     terms.insert(userId, version, clock.instant());
   }

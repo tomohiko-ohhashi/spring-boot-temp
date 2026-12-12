@@ -43,7 +43,7 @@ public final class NotificationDtos {
       @NotNull @Size(max = 2000) String body,
       @Nullable
           @Size(max = 500)
-          @Pattern(regexp = "^/(?![/\\\\]).*", message = "Must start with /.")
+          @Pattern(regexp = "^/(?![/\\\\]).*", message = "{validation.localPath}")
           String link) {}
 
   /**

@@ -51,7 +51,7 @@ public class AccountEmailController {
             .findById(principal.id())
             .orElseThrow(() -> new BadCredentialsException("User no longer exists"));
     if (!emailVerification.sendLink(user)) {
-      throw new TooManyRequestsException("A link was just sent. Wait a minute and try again.");
+      throw new TooManyRequestsException("error.linkJustSent");
     }
   }
 

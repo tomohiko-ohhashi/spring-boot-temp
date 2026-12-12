@@ -103,13 +103,12 @@ public class CartService {
   /** Puts a product in the cart with this quantity, or changes the quantity if it is there. */
   public CartResponse setQuantity(UUID userId, UUID productId, int quantity) {
     if (products.findActiveById(productId).isEmpty()) {
-      throw new NotFoundException("Product not found.");
+      throw new NotFoundException("error.notFound.product");
     }
     String key = key(userId);
     String field = productId.toString();
     if (!hash.hasKey(key, field) && hash.size(key) >= properties.maxLines()) {
-      throw new ConflictException(
-          "The cart can hold up to " + properties.maxLines() + " different products.");
+      throw new ConflictException("error.cart.full", properties.maxLines());
     }
     hash.put(key, field, Integer.toString(quantity));
     redis.expire(key, properties.ttl());

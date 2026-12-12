@@ -1,6 +1,6 @@
 package com.example.app.auth;
 
-import com.example.app.user.Languages;
+import com.example.app.common.Languages;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;

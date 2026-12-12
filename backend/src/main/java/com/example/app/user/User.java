@@ -1,5 +1,6 @@
 package com.example.app.user;
 
+import com.example.app.common.Languages;
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;

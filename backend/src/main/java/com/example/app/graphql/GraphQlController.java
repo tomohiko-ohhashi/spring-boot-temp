@@ -62,7 +62,7 @@ public class GraphQlController {
     return users
         .findById(principal.id())
         .map(UserNode::from)
-        .orElseThrow(() -> new NotFoundException("User not found."));
+        .orElseThrow(() -> new NotFoundException("error.notFound.user"));
   }
 
   @QueryMapping("products")
