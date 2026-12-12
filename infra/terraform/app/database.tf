@@ -64,6 +64,8 @@ resource "aws_db_parameter_group" "main" {
   }
 }
 
+# The app signs in with a password from Secrets Manager, not with IAM.
+#trivy:ignore:AWS-0176
 resource "aws_db_instance" "main" {
   identifier     = local.prefix
   engine         = "postgres"

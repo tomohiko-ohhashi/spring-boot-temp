@@ -29,6 +29,9 @@ resource "aws_s3_bucket_ownership_controls" "files" {
   }
 }
 
+# S3-managed keys (SSE-S3): no KMS key to pay for or lose. Switch to aws:kms if a customer key
+# is required.
+#trivy:ignore:AWS-0132
 resource "aws_s3_bucket_server_side_encryption_configuration" "files" {
   bucket = aws_s3_bucket.files.id
   rule {

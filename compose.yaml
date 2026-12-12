@@ -81,6 +81,21 @@ services:
       - "${GRAFANA_PORT:-3001}:3000" # Grafana
       - "${OTLP_PORT:-4318}:4318" # OTLP over HTTP
 
+  k6:
+    # Load test of the backend API (loadtest/api.js): docker compose run --rm k6
+    # A 1-user smoke test by default; -e PROFILE=load for 20 users (see the README).
+    profiles: [loadtest]
+    image: grafana/k6:2.4.0
+    labels:
+      org.springframework.boot.ignore: "true"
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # the backend running on this machine
+    environment:
+      BASE_URL: ${LOADTEST_BASE_URL:-http://host.docker.internal:${BACKEND_PORT:-8080}}
+    volumes:
+      - ./loadtest:/scripts:ro
+    command: ["run", "/scripts/api.js"]
+
   backend:
     profiles: [app]
     build: ./backend

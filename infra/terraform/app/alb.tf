@@ -1,6 +1,7 @@
 # One public load balancer: /api/* goes to the Spring Boot backend, everything else to Next.js.
 # Same origin for both, so cookies stay first-party and no CORS is needed.
 
+#trivy:ignore:AWS-0053 The load balancer is the public entry point; only it is in public subnets.
 resource "aws_lb" "main" {
   name               = local.prefix
   load_balancer_type = "application"
@@ -53,6 +54,7 @@ resource "aws_lb_target_group" "frontend" {
 }
 
 # HTTP: redirect to HTTPS when a certificate is configured, otherwise serve the app.
+#trivy:ignore:AWS-0054 Serves plain HTTP only until certificate_arn is set; then it only redirects.
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.main.arn
   port              = 80

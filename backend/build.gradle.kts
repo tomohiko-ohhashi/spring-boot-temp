@@ -19,6 +19,10 @@ repositories {
     mavenCentral()
 }
 
+// graphql-java 26.1 (Spring Boot 4.2.0's pick) bundles Guava 32.1.2 with CVE-2026-102554, which
+// fails the Trivy image scan; 26.2 bundles Guava 33.8.0. Drop this once Spring Boot moves past it.
+extra["graphql-java.version"] = "26.2"
+
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-validation")

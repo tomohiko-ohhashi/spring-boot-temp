@@ -1,0 +1,2 @@
+# Vulnerabilities accepted on purpose, one ID per line, each with the reason and a date to look
+# again. Terraform findings are ignored next to the resource instead (#trivy:ignore:<ID>).

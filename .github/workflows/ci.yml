@@ -64,12 +64,16 @@ jobs:
         run: docker compose --profile app up -d --build --wait
       - name: Wait for the backend
         run: |
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             curl -fsS http://localhost:8080/actuator/health/readiness && exit 0
             sleep 2
           done
           docker compose logs backend
           exit 1
+      # One user for 30 seconds against the production images; fails on errors or slow answers.
+      # Before Playwright, whose many logins would otherwise count against the same rate limit.
+      - name: Load test, smoke profile (k6)
+        run: docker compose run --rm k6
       - working-directory: frontend
         run: |
           npm ci
