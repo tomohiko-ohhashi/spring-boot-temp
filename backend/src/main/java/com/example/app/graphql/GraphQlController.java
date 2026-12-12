@@ -67,7 +67,7 @@ public class GraphQlController {
 
   @QueryMapping("products")
   public List<ProductResponse> listProducts(@Argument @Size(max = 100) @Nullable String query) {
-    return products.findActive(LikePatterns.contains(query)).stream()
+    return products.findActive(LikePatterns.contains(query), LikePatterns.words(query)).stream()
         .map(ProductResponse::from)
         .toList();
   }
@@ -78,7 +78,7 @@ public class GraphQlController {
       UserNode user,
       @Argument @Min(1) @Max(100) int first,
       @Argument @Size(max = 200) @Nullable String after) {
-    return NoteConnection.from(notes.list(user.id(), new CursorQuery(after, first)));
+    return NoteConnection.from(notes.list(user.id(), null, new CursorQuery(after, first)));
   }
 
   @SchemaMapping(typeName = "User", field = "cart")

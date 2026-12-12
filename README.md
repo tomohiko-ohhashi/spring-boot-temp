@@ -22,6 +22,7 @@ Terraform for AWS. Clone it and start building features on day one.
 | API docs | springdoc-openapi (OpenAPI 3.1, Swagger UI) | 3.2.1 |
 | File storage | Any S3-compatible store through AWS SDK for Java v2 (Amazon S3 on AWS, SeaweedFS locally) | 2.60 / SeaweedFS 4.57 |
 | Background work | ShedLock (scheduled jobs), a task queue in PostgreSQL, Spring Batch | 7.12 / – / 6.1 |
+| Search | PostgreSQL's pg_trgm (trigram GIN indexes: words anywhere, and typos) | – |
 | CSV import and export | Apache Commons CSV (UTF-8 or Shift_JIS in, UTF-8 for Excel out) | 1.14 |
 | Social login | Spring Security OAuth 2.0 Client (Google, GitHub, any OpenID Connect provider; a mock one locally) | – / mock-oauth2-server 8.0 |
 | Push notifications | Web Push (RFC 8030 / 8291 / 8292) written with the JDK's own crypto, no library | – |
@@ -252,6 +253,27 @@ everyone's access at once.
 
 The Admin menu shows only the screens the user's permissions allow (`adminSections` in
 `frontend/src/lib/permissions.ts`); add a screen there and in `app/[lang]/(app)/admin/`.
+
+### Search (pg_trgm)
+
+The notes list (`GET /api/notes?q=`) and the shop (`GET /api/products?q=`) search with PostgreSQL's
+own `pg_trgm` extension: no search server to run, and it works on Amazon RDS and any other
+PostgreSQL.
+
+- **Words anywhere.** `ILIKE '%word%'` normally reads the whole table; GIN trigram indexes
+  (`gin_trgm_ops` on notes' title and body, products' SKU and name, in `V2` and `V5`) make it an
+  index lookup. `NoteMapperTest` checks the plan uses them. Japanese works too, as long as the
+  database's locale is not `C` (the default `en_US.UTF-8` is fine).
+- **Typos.** `'kyto' <% title` is true when a word in the title is similar enough
+  (`word_similarity` ≥ `pg_trgm.word_similarity_threshold`, 0.6 by default): one letter missing or
+  extra is found, swapped letters often are not. Lower the threshold for looser matches.
+- **Order.** Notes stay newest first, so the cursor pages keep working. The shop lists names that
+  really contain the search first, then the closest ones (`word_similarity` descending).
+- The notes page marks where the words appear (`lib/highlight.ts`); a note found through a typo has
+  no mark.
+- Long texts or many languages (stemming, "run" finding "running") call for PostgreSQL's
+  `tsvector` full-text search or a search service such as OpenSearch; pg_trgm is the simple
+  start.
 
 ### In-app notifications
 
@@ -1236,6 +1258,24 @@ API は `@RequirePermission(Permission.USER_WRITE)` のように守ります。
 
 Admin のメニューは権限で見られる画面だけ出します（`frontend/src/lib/permissions.ts` の `adminSections`）。
 画面を足すときはここと `app/[lang]/(app)/admin/` に足します。
+
+### 検索（pg_trgm）
+
+メモの一覧（`GET /api/notes?q=`）とショップ（`GET /api/products?q=`）は、PostgreSQL についてくる
+`pg_trgm` で探します。検索用のサーバーはいらず、Amazon RDS でもほかの PostgreSQL でも動きます。
+
+- **どこにあることばでも**：`ILIKE '%ことば%'` はふつう表を全部読みますが、GIN のトライグラム索引
+  （メモのタイトルと本文、商品の SKU と名前に `gin_trgm_ops`。`V2` と `V5`）で索引を引くだけになります。
+  索引が使われることは `NoteMapperTest` で確かめています。DB のロケールが `C` でなければ日本語も探せます
+  （ふつうの `en_US.UTF-8` で大丈夫）
+- **打ちまちがい**：`'kyto' <% title` は、タイトルに十分似たことばがあれば当たります
+  （`word_similarity` が `pg_trgm.word_similarity_threshold` 以上。ふつうは 0.6）。1文字ぬけ・多いは見つかり、
+  入れかわりは見つからないこともあります。ゆるくしたいときは値を下げます
+- **並び**：メモは新しい順のまま（カーソルのページ分けがそのまま使えます）。ショップは、本当にふくむ名前を先に、
+  そのあと近い順（`word_similarity` の大きい順）に出します
+- メモの画面は当たったところに印をつけます（`lib/highlight.ts`）。打ちまちがいで見つかったメモには印はつきません
+- 長い文章や、ことばの形のちがい（run で running も）まで探すなら、PostgreSQL の `tsvector` の全文検索や
+  OpenSearch のような検索サービスにします。pg_trgm は手軽な始め方です
 
 ### ファイルのアップロード（メモの添付）
 

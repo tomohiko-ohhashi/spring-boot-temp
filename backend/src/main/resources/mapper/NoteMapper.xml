@@ -8,11 +8,19 @@
     (SELECT count(*) FROM note_attachments a WHERE a.note_id = notes.id) AS attachment_count
   </sql>
 
-  <!-- Keyset pagination: a row comparison continues after the previous page's last row. -->
+  <!--
+    Keyset pagination: a row comparison continues after the previous page's last row. A search
+    keeps the same order (newest first) and matches the title or body containing it, or a title
+    with a similar word (pg_trgm's <%: "meting" finds "Meeting notes").
+  -->
   <select id="findPageByOwner" resultType="com.example.app.note.Note">
     SELECT <include refid="columns"/>
     FROM notes
     WHERE owner_id = #{ownerId}
+    <if test="query != null">
+      AND (title ILIKE '%' || #{query} || '%' OR body ILIKE '%' || #{query} || '%'
+        OR #{words} &lt;% title)
+    </if>
     <if test="afterUpdatedAt != null">
       AND (updated_at, id) &lt; (#{afterUpdatedAt}, #{afterId})
     </if>

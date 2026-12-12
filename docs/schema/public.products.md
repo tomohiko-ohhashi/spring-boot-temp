@@ -35,10 +35,12 @@ Sample catalog for the cart (carts themselves live in Valkey)
 
 ## Indexes
 
-| Name             | Definition                                                                |
-| ---------------- | ------------------------------------------------------------------------- |
-| products_pkey    | CREATE UNIQUE INDEX products_pkey ON public.products USING btree (id)     |
-| products_sku_key | CREATE UNIQUE INDEX products_sku_key ON public.products USING btree (sku) |
+| Name                   | Definition                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| products_pkey          | CREATE UNIQUE INDEX products_pkey ON public.products USING btree (id)                |
+| products_sku_key       | CREATE UNIQUE INDEX products_sku_key ON public.products USING btree (sku)            |
+| products_sku_trgm_idx  | CREATE INDEX products_sku_trgm_idx ON public.products USING gin (sku gin_trgm_ops)   |
+| products_name_trgm_idx | CREATE INDEX products_name_trgm_idx ON public.products USING gin (name gin_trgm_ops) |
 
 ## Relations
 

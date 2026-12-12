@@ -641,6 +641,7 @@ export const zMarkNotificationReadResponse = z.void();
 export const zMarkAllNotificationsReadResponse = z.void();
 
 export const zListQuery = z.object({
+    q: z.string().min(0).max(100).nullish(),
     cursor: z.string().min(0).max(200).nullish(),
     size: z.int().gte(1).lte(100).nullish()
 });

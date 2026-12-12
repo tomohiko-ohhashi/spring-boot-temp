@@ -34,11 +34,16 @@ public class NoteController {
     this.service = service;
   }
 
-  /** The current user's notes, most recently updated first, one cursor page at a time. */
+  /**
+   * The current user's notes, most recently updated first, one cursor page at a time; with {@code
+   * q}, only the ones that match (pass the same q with the cursor for the next page).
+   */
   @GetMapping
   public CursorPage<NoteResponse> list(
-      @AuthenticationPrincipal AppUserPrincipal user, @ParameterObject @Valid CursorQuery page) {
-    return service.list(user.id(), page);
+      @AuthenticationPrincipal AppUserPrincipal user,
+      @ParameterObject @Valid NoteDtos.NoteSearch search,
+      @ParameterObject @Valid CursorQuery page) {
+    return service.list(user.id(), search.q(), page);
   }
 
   @GetMapping("/{id}")

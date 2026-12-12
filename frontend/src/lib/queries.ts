@@ -123,13 +123,16 @@ export function useLogout() {
 }
 
 /** Notes, newest first, one cursor page at a time ("Load more"). */
-export function useNotes() {
+/** The user's notes, newest first; with q, only the ones that match (each search is cached). */
+export function useNotes(q = "") {
   return useInfiniteQuery({
-    queryKey: queryKeys.notes,
+    queryKey: [...queryKeys.notes, "list", q],
     queryFn: async ({ pageParam }) =>
       unwrap(
         await api.GET("/api/notes", {
-          params: { query: { size: 10, ...(pageParam ? { cursor: pageParam } : {}) } },
+          params: {
+            query: { size: 10, q: q || undefined, ...(pageParam ? { cursor: pageParam } : {}) },
+          },
         }),
       ),
     initialPageParam: "",

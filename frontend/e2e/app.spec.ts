@@ -1,10 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { linkInLatestEmail } from "./mailbox";
 import { totp } from "./totp";
 
 test("sign up, write a note, edit it, delete it, log out", async ({ page }) => {
-  const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const email = `e2e-${Date.now()}-${randomUUID().slice(0, 8)}@example.com`;
 
   await page.goto("/register");
   await page.getByLabel("Name").fill("E2E User");
@@ -132,7 +133,7 @@ test("the sign-up page says when sign-up is closed", async ({ page }) => {
 });
 
 test("the cart keeps what you add across reloads", async ({ page }) => {
-  const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const email = `e2e-${Date.now()}-${randomUUID().slice(0, 8)}@example.com`;
   await page.goto("/register");
   await page.getByLabel("Name").fill("Shopper");
   await page.getByLabel("Email").fill(email);
@@ -156,7 +157,7 @@ test("the cart keeps what you add across reloads", async ({ page }) => {
 });
 
 test("confirm the email address, then reset a forgotten password", async ({ page, request }) => {
-  const email = `e2e-reset-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const email = `e2e-reset-${Date.now()}-${randomUUID().slice(0, 8)}@example.com`;
 
   await page.goto("/register");
   await page.getByLabel("Name").fill("Forgetful");
@@ -199,7 +200,7 @@ test("change the name, password and email address, then delete the account", asy
   page,
   request,
 }) => {
-  const unique = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const unique = `${Date.now()}-${randomUUID().slice(0, 8)}`;
   const email = `e2e-account-${unique}@example.com`;
   const newEmail = `e2e-account-new-${unique}@example.com`;
 
@@ -251,7 +252,7 @@ test("change the name, password and email address, then delete the account", asy
 });
 
 test("log out another device from the account page", async ({ page, browser }) => {
-  const email = `e2e-devices-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const email = `e2e-devices-${Date.now()}-${randomUUID().slice(0, 8)}@example.com`;
   await page.goto("/register");
   await page.getByLabel("Name").fill("Two Devices");
   await page.getByLabel("Email").fill(email);
@@ -282,7 +283,7 @@ test("log out another device from the account page", async ({ page, browser }) =
 });
 
 test("support can look at users; an admin can change roles", async ({ page }) => {
-  const email = `e2e-role-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const email = `e2e-role-${Date.now()}-${randomUUID().slice(0, 8)}@example.com`;
   await page.goto("/register");
   await page.getByLabel("Name").fill("Promoted");
   await page.getByLabel("Email").fill(email);
@@ -356,6 +357,48 @@ test("an admin adds a product, then stops selling it", async ({ page }) => {
   await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
 });
 
+test("search notes: words anywhere are marked, and a typo in the title still finds it", async ({
+  page,
+}) => {
+  // A new account, so only these notes can match.
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Search User");
+  await page
+    .getByLabel("Email")
+    .fill(`e2e-search-${Date.now()}-${randomUUID().slice(0, 8)}@example.com`);
+  await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  for (const [title, body] of [
+    ["Trip to Kyoto", "Book the hotel near the station."],
+    ["Groceries", "Milk and eggs."],
+  ]) {
+    await page.getByLabel("Title").fill(title);
+    await page.getByLabel("Body").fill(body);
+    await page.getByRole("button", { name: "Add note" }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: title })).toBeVisible();
+  }
+
+  const search = async (text: string) => {
+    await page.getByLabel("Search notes").fill(text);
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+  };
+  await search("HOTEL");
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.locator("mark")).toHaveText("hotel");
+
+  await search("kyto");
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("listitem")).toContainText("Trip to Kyoto");
+
+  await search("umbrella");
+  await expect(page.getByText("No note matches “umbrella”.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(page.getByRole("listitem")).toHaveCount(2);
+});
+
 test("an admin exports the products as CSV, then imports a file after fixing it", async ({
   page,
 }) => {
@@ -402,7 +445,7 @@ test("an admin finds a user, emails a reset link and logs them out everywhere", 
   page,
   browser,
 }) => {
-  const email = `e2e-find-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const email = `e2e-find-${Date.now()}-${randomUUID().slice(0, 8)}@example.com`;
   const other = await browser.newContext();
   const userPage = await other.newPage();
   await userPage.goto("/register");
@@ -470,7 +513,7 @@ test("a failed login keeps what was typed", async ({ page }) => {
 test("turn on two-factor authentication, log in with a code and a backup code", async ({
   page,
 }) => {
-  const email = `e2e-mfa-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const email = `e2e-mfa-${Date.now()}-${randomUUID().slice(0, 8)}@example.com`;
   const password = "correct-horse-battery";
   await page.goto("/register");
   await page.getByLabel("Name").fill("Two Factor");
@@ -537,7 +580,7 @@ test("add a passkey and log in with it", async ({ page }) => {
     },
   });
 
-  const email = `e2e-passkey-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const email = `e2e-passkey-${Date.now()}-${randomUUID().slice(0, 8)}@example.com`;
   const password = "correct-horse-battery";
   await page.goto("/register");
   await page.getByLabel("Name").fill("Passkey User");
@@ -568,7 +611,7 @@ test("add a passkey and log in with it", async ({ page }) => {
 });
 
 test("registering needs the terms, and new terms are asked for once", async ({ page }) => {
-  const email = `terms-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const email = `terms-${Date.now()}-${randomUUID().slice(0, 8)}@example.com`;
   await page.goto("/register");
   await page.getByLabel("Name").fill("Terms User");
   await page.getByLabel("Email").fill(email);
@@ -602,7 +645,7 @@ test("registering needs the terms, and new terms are asked for once", async ({ p
 });
 
 test("the bell shows notifications, and admins can send a notice", async ({ page, browser }) => {
-  const email = `bell-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const email = `bell-${Date.now()}-${randomUUID().slice(0, 8)}@example.com`;
   await page.goto("/register");
   await page.getByLabel("Name").fill("Bell User");
   await page.getByLabel("Email").fill(email);
@@ -702,7 +745,7 @@ test("the GraphQL sample reads several things in one request and shows errors", 
 });
 
 test("attach files to a note, download one and delete one", async ({ page }) => {
-  const email = `files-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const email = `files-${Date.now()}-${randomUUID().slice(0, 8)}@example.com`;
   await page.goto("/register");
   await page.getByLabel("Name").fill("File User");
   await page.getByLabel("Email").fill(email);
@@ -795,7 +838,7 @@ test("turn push notifications on and off; logging out turns them off", async ({ 
     };
   });
 
-  const email = `e2e-push-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const email = `e2e-push-${Date.now()}-${randomUUID().slice(0, 8)}@example.com`;
   const password = "correct-horse-battery";
   await page.goto("/register");
   await page.getByLabel("Name").fill("Push User");
@@ -834,7 +877,7 @@ test("pick Japanese on the account page; it follows the account to another brows
   page,
   browser,
 }) => {
-  const email = `e2e-lang-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const email = `e2e-lang-${Date.now()}-${randomUUID().slice(0, 8)}@example.com`;
   const password = "correct-horse-battery";
 
   await page.goto("/register");
@@ -892,7 +935,7 @@ async function logInAtMockProvider(
 test("sign up with a social login; it stays linked until there is another way in", async ({
   page,
 }) => {
-  const username = `social-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const username = `social-${Date.now()}-${randomUUID().slice(0, 8)}`;
   const email = `${username}@example.com`;
   const claims = { email, email_verified: true, name: "Social User" };
 
@@ -939,9 +982,9 @@ test("sign up with a social login; it stays linked until there is another way in
 test("link a social login to an account with two-factor authentication; it asks for a code", async ({
   page,
 }) => {
-  const email = `e2e-link-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const email = `e2e-link-${Date.now()}-${randomUUID().slice(0, 8)}@example.com`;
   const password = "correct-horse-battery";
-  const username = `linked-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const username = `linked-${Date.now()}-${randomUUID().slice(0, 8)}`;
   await page.goto("/register");
   await page.getByLabel("Name").fill("Linked User");
   await page.getByLabel("Email").fill(email);

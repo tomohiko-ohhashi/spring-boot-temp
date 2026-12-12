@@ -4,12 +4,14 @@ import com.example.app.common.ConflictException;
 import com.example.app.common.Cursor;
 import com.example.app.common.CursorPage;
 import com.example.app.common.CursorQuery;
+import com.example.app.common.LikePatterns;
 import com.example.app.common.NotFoundException;
 import com.example.app.note.NoteDtos.CreateNoteRequest;
 import com.example.app.note.NoteDtos.NoteResponse;
 import com.example.app.note.NoteDtos.UpdateNoteRequest;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,11 +28,13 @@ public class NoteService {
   }
 
   @Transactional(readOnly = true)
-  public CursorPage<NoteResponse> list(UUID ownerId, CursorQuery page) {
+  public CursorPage<NoteResponse> list(UUID ownerId, @Nullable String search, CursorQuery page) {
     Cursor.Position after = Cursor.decode(page.cursor());
     List<Note> rows =
         notes.findPageByOwner(
             ownerId,
+            LikePatterns.contains(search),
+            LikePatterns.words(search),
             after == null ? null : after.timestamp(),
             after == null ? null : after.id(),
             page.pageSize() + 1);

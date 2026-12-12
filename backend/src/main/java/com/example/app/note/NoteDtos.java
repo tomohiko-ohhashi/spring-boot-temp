@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** Request and response bodies of {@link NoteController}. */
 public final class NoteDtos {
@@ -40,4 +41,11 @@ public final class NoteDtos {
           note.attachmentCount());
     }
   }
+
+  /**
+   * Search box text: words in the title or body, or a title with a similar word (a typo).
+   *
+   * @param q leave out for every note
+   */
+  public record NoteSearch(@Size(max = 100) @Nullable String q) {}
 }

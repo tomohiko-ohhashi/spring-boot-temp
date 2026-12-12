@@ -3,16 +3,19 @@ package com.example.app.note;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.app.TestcontainersConfiguration;
+import com.example.app.common.LikePatterns;
 import com.example.app.user.Role;
 import com.example.app.user.UserMapper;
 import java.util.List;
 import java.util.UUID;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mybatis.spring.boot.test.autoconfigure.MybatisTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * MyBatis slice test: only the mappers, Flyway and a real PostgreSQL. Each test runs in a
@@ -25,6 +28,7 @@ class NoteMapperTest {
 
   @Autowired NoteMapper notes;
   @Autowired UserMapper users;
+  @Autowired DataSource dataSource;
 
   UUID ownerId;
 
@@ -64,7 +68,7 @@ class NoteMapperTest {
     assertThat(notes.findByIdAndOwner(note.id(), stranger)).isEmpty();
     assertThat(notes.update(note.id(), stranger, "x", "x", 0)).isEmpty();
     assertThat(notes.delete(note.id(), stranger)).isZero();
-    assertThat(notes.findPageByOwner(stranger, null, null, 10)).isEmpty();
+    assertThat(notes.findPageByOwner(stranger, null, null, null, null, 10)).isEmpty();
   }
 
   @Test
@@ -73,12 +77,52 @@ class NoteMapperTest {
     Note second = notes.insert(ownerId, "second", "");
     notes.update(second.id(), ownerId, "second (edited)", "", 0);
 
-    List<Note> firstPage = notes.findPageByOwner(ownerId, null, null, 1);
+    List<Note> firstPage = notes.findPageByOwner(ownerId, null, null, null, null, 1);
     assertThat(firstPage).extracting(Note::title).containsExactly("second (edited)");
 
     Note last = firstPage.getLast();
-    assertThat(notes.findPageByOwner(ownerId, last.updatedAt(), last.id(), 10))
+    assertThat(notes.findPageByOwner(ownerId, null, null, last.updatedAt(), last.id(), 10))
         .extracting(Note::title)
         .containsExactly("first");
+  }
+
+  @Test
+  void searchFindsWordsAnywhereAndTitlesWithATypo() {
+    notes.insert(ownerId, "Meeting notes", "agenda for Monday");
+    notes.insert(ownerId, "Groceries", "milk and eggs");
+    notes.insert(ownerId, "見積もりの依頼", "来週までに返事");
+
+    assertThat(search("EGGS")).containsExactly("Groceries");
+    assertThat(search("meting")).containsExactly("Meeting notes");
+    assertThat(search("見積")).containsExactly("見積もりの依頼");
+    assertThat(search("来週")).containsExactly("見積もりの依頼");
+    // LIKE's wildcards are taken literally.
+    assertThat(search("%")).isEmpty();
+    assertThat(notes.findPageByOwner(UUID.randomUUID(), "eggs", "eggs", null, null, 10)).isEmpty();
+  }
+
+  /** Without the pg_trgm indexes, a search would read every note of the table. */
+  @Test
+  void searchUsesTheTrigramIndexes() {
+    JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+    // The table is tiny, so PostgreSQL would rather scan it; ask it to show the index plan.
+    jdbc.execute("SET LOCAL enable_seqscan = off");
+    String plan =
+        String.join(
+            "\n",
+            jdbc.queryForList(
+                "EXPLAIN SELECT id FROM notes WHERE title ILIKE '%egg%' OR body ILIKE '%egg%'"
+                    + " OR 'egg' <% title",
+                String.class));
+    assertThat(plan).contains("notes_title_trgm_idx", "notes_body_trgm_idx");
+  }
+
+  private List<String> search(String text) {
+    return notes
+        .findPageByOwner(
+            ownerId, LikePatterns.contains(text), LikePatterns.words(text), null, null, 10)
+        .stream()
+        .map(Note::title)
+        .toList();
   }
 }

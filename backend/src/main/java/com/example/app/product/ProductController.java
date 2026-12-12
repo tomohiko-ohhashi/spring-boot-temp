@@ -32,7 +32,9 @@ public class ProductController {
   /** Products that can be added to a cart; {@code q} matches SKU or name. */
   @GetMapping
   public List<ProductResponse> list(@ParameterObject @Valid ProductAdminDtos.ProductSearch search) {
-    return products.findActive(LikePatterns.contains(search.q())).stream()
+    return products
+        .findActive(LikePatterns.contains(search.q()), LikePatterns.words(search.q()))
+        .stream()
         .map(ProductResponse::from)
         .toList();
   }
