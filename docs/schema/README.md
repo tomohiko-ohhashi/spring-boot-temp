@@ -6,7 +6,7 @@
 | ----------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------- | ---------- |
 | [public.roles](public.roles.md)                                               | 2       | Roles a user can have (one per user)                                                  | BASE TABLE |
 | [public.role_permissions](public.role_permissions.md)                         | 2       | Which role has which permission (com.example.app.user.Permission)                     | BASE TABLE |
-| [public.users](public.users.md)                                               | 12      | Application users (log in with email + password)                                      | BASE TABLE |
+| [public.users](public.users.md)                                               | 12      | Application users (log in with email + password, a passkey or a social login)         | BASE TABLE |
 | [public.notes](public.notes.md)                                               | 7       | Sample feature: notes, visible only to their owner                                    | BASE TABLE |
 | [public.spring_session](public.spring_session.md)                             | 7       | Spring Session JDBC: one row per HTTP session                                         | BASE TABLE |
 | [public.spring_session_attributes](public.spring_session_attributes.md)       | 3       | Spring Session JDBC: serialized session attributes                                    | BASE TABLE |
@@ -32,6 +32,7 @@
 | [public.webhook_events](public.webhook_events.md)                             | 4       | Webhook events already received (idempotency); kept for 30 days                       | BASE TABLE |
 | [public.audit_events](public.audit_events.md)                                 | 10      | Audit log (com.example.app.audit): append-only, expired after app.audit.retention     | BASE TABLE |
 | [public.app_settings](public.app_settings.md)                                 | 5       | Settings changed on the admin screen; a missing row means the default in Setting.java | BASE TABLE |
+| [public.user_identities](public.user_identities.md)                           | 6       | Social login accounts (Google, GitHub, OpenID Connect) linked to users                | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -64,6 +65,7 @@ erDiagram
 "public.batch_job_execution_context" |o--|| "public.batch_job_execution" : "FOREIGN KEY (job_execution_id) REFERENCES batch_job_execution(job_execution_id)"
 "public.push_subscriptions" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 "public.app_settings" }o--o| "public.users" : "FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL"
+"public.user_identities" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
 
 "public.roles" {
   varchar_16_ name
@@ -299,6 +301,14 @@ erDiagram
   timestamp_with_time_zone updated_at
   uuid updated_by FK
   bigint version
+}
+"public.user_identities" {
+  varchar_32_ provider
+  varchar_255_ subject
+  uuid user_id FK
+  varchar_254_ email
+  timestamp_with_time_zone created_at
+  timestamp_with_time_zone last_used_at
 }
 ```
 

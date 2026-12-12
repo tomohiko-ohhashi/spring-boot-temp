@@ -8,13 +8,14 @@ import org.jspecify.annotations.Nullable;
 /**
  * A row of the {@code users} table (see V1__create_users.sql).
  *
+ * @param passwordHash null for an account made with a social login that never set a password
  * @param locale the user's language, one of {@link Languages#SUPPORTED}
  */
 public record User(
     UUID id,
     String email,
     String displayName,
-    String passwordHash,
+    @Nullable String passwordHash,
     Role role,
     boolean enabled,
     String locale,

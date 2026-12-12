@@ -3,6 +3,7 @@ package com.example.app.auth;
 import com.example.app.audit.AuditAction;
 import com.example.app.audit.AuditLog;
 import com.example.app.common.ApiPaths;
+import com.example.app.common.InvalidFieldException;
 import com.example.app.common.Messages;
 import com.example.app.common.Problems;
 import com.example.app.ratelimit.RateLimit;
@@ -15,6 +16,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import java.time.Clock;
 import java.util.Map;
@@ -31,14 +33,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.context.SecurityContextHolderStrategy;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
-import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -56,7 +52,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
   private final AuthenticationManager authenticationManager;
-  private final SessionAuthenticationStrategy sessionStrategy;
+  private final SessionStarter sessions;
   private final RegistrationService registrationService;
   private final EmailVerificationService emailVerification;
   private final LoginThrottle loginThrottle;
@@ -68,14 +64,10 @@ public class AuthController {
   private final RolePermissions rolePermissions;
   private final AuditLog audit;
   private final Messages messages;
-  private final SecurityContextRepository contextRepository =
-      new HttpSessionSecurityContextRepository();
-  private final SecurityContextHolderStrategy contextHolder =
-      SecurityContextHolder.getContextHolderStrategy();
 
   AuthController(
       AuthenticationManager authenticationManager,
-      SessionAuthenticationStrategy sessionStrategy,
+      SessionStarter sessions,
       RegistrationService registrationService,
       EmailVerificationService emailVerification,
       LoginThrottle loginThrottle,
@@ -88,7 +80,7 @@ public class AuthController {
       Messages messages,
       Clock clock) {
     this.authenticationManager = authenticationManager;
-    this.sessionStrategy = sessionStrategy;
+    this.sessions = sessions;
     this.registrationService = registrationService;
     this.emailVerification = emailVerification;
     this.loginThrottle = loginThrottle;
@@ -140,7 +132,7 @@ public class AuthController {
     }
     boolean withCode = checkSecondFactor(principal, body.code(), email, clientIp);
     loginThrottle.recordSuccess(email, clientIp);
-    startSession(authentication, request, response);
+    sessions.start(principal, request, response);
     users.recordLogin(principal.id(), clock.instant());
     audit
         .event(AuditAction.LOGIN)
@@ -209,12 +201,56 @@ public class AuthController {
         .actor(principal.id(), principal.email())
         .detail("method", "passkey")
         .record();
-    startSession(
-        UsernamePasswordAuthenticationToken.authenticated(
-            principal, null, principal.getAuthorities()),
-        request,
-        response);
+    sessions.start(principal, request, response);
     users.recordLogin(principal.id(), clock.instant());
+    return currentUser(principal);
+  }
+
+  @Operation(
+      summary = "Finish a social login with a two-factor code",
+      description =
+          "After a social login of an account with two-factor authentication, the browser lands on"
+              + " /login?step=code. A wrong code is 400 validation-failed on code; after 10 minutes"
+              + " the code field says to log in again.")
+  @RateLimit("sign-in")
+  @PostMapping(ApiPaths.AUTH_SOCIAL_CODE)
+  public UserResponse socialCode(
+      @Valid @RequestBody AuthDtos.SocialCodeRequest body,
+      HttpServletRequest request,
+      HttpServletResponse response) {
+    HttpSession session = request.getSession();
+    SocialSession.Pending pending = SocialSession.pending(session, clock.instant());
+    if (pending == null) {
+      throw new InvalidFieldException("code", "error.social.signInAgain");
+    }
+    User user =
+        users
+            .findById(pending.userId())
+            .orElseThrow(() -> new InvalidFieldException("code", "error.social.signInAgain"));
+    String clientIp = request.getRemoteAddr();
+    if (loginThrottle.isLocked(user.email(), clientIp)) {
+      loginFailed(user.email(), "too-many-attempts");
+      throw new LockedException("Too many failed attempts");
+    }
+    if (!mfa.verifyLogin(user.id(), body.code())) {
+      loginThrottle.recordFailure(user.email(), clientIp);
+      loginFailed(user.email(), "wrong-code");
+      throw MfaService.wrongCode();
+    }
+    if (!user.enabled()) {
+      SocialSession.clearPending(session);
+      throw new DisabledException("Disabled");
+    }
+    SocialSession.clearPending(session);
+    loginThrottle.recordSuccess(user.email(), clientIp);
+    AppUserPrincipal principal = AppUserPrincipal.of(user, rolePermissions.of(user.role()));
+    sessions.start(principal, request, response);
+    users.recordLogin(user.id(), clock.instant());
+    audit
+        .event(AuditAction.LOGIN)
+        .actor(user.id(), user.email())
+        .detail("method", pending.provider() + "+code")
+        .record();
     return currentUser(principal);
   }
 
@@ -281,20 +317,6 @@ public class AuthController {
   ResponseEntity<ProblemDetail> handleMfaRequired(MfaRequiredException e) {
     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
         .body(Problems.of(HttpStatus.UNAUTHORIZED, Problems.MFA_REQUIRED, messages.get(e)));
-  }
-
-  private void startSession(
-      Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
-    sessionStrategy.onAuthentication(authentication, request, response);
-    SecurityContext context = contextHolder.createEmptyContext();
-    context.setAuthentication(authentication);
-    contextHolder.setContext(context);
-    contextRepository.saveContext(context, request, response);
-    DeviceSessions.describe(request.getSession(), request);
-    // The CSRF token was rotated; touch the new one so this response already sets the cookie.
-    if (request.getAttribute(CsrfToken.class.getName()) instanceof CsrfToken csrfToken) {
-      csrfToken.getToken();
-    }
   }
 
   private UserResponse currentUser(AppUserPrincipal principal) {

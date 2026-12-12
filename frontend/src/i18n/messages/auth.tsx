@@ -23,6 +23,23 @@ const en = {
     waitingForPasskey: "Waiting for your passkey…",
     failed: "Login failed.",
   },
+  social: {
+    continueWith: (name: string) => `Continue with ${name}`,
+    codeTitle: "Enter your code",
+    codeText: "Your account uses two-factor authentication. Enter a code to finish logging in.",
+    startOver: "Log in another way",
+    /** ?socialError= on the login and account pages (SocialLoginException.Reason). */
+    errors: {
+      failed: "The login did not go through. Try again.",
+      "no-email": "No verified email address came with that login, and a new account needs one.",
+      "email-taken":
+        "An account with that email address already exists. Log in with its password or passkey, then link this login on the account page.",
+      "sign-up-closed": "Sign-up is closed for now, so no new account can be made.",
+      disabled: "This account has been disabled.",
+      "in-use": "That account is already linked to another user here.",
+      "already-linked": "Another account there is already linked. Unlink it first.",
+    } as Record<string, string>,
+  },
   register: {
     pageTitle: "Create account",
     title: "Create an account",
@@ -127,6 +144,23 @@ const ja: typeof en = {
     passkey: "パスキーでログイン",
     waitingForPasskey: "パスキーを待っています…",
     failed: "ログインできませんでした。",
+  },
+  social: {
+    continueWith: (name: string) => `${name} でつづける`,
+    codeTitle: "コードを入れてください",
+    codeText: "2段階認証をオンにしているので、コードを入れてログインを終えてください。",
+    startOver: "ほかの方法でログイン",
+    errors: {
+      failed: "ログインできませんでした。もう一度ためしてください。",
+      "no-email":
+        "確認ずみのメールアドレスを受け取れませんでした。新しいアカウントにはメールアドレスが要ります。",
+      "email-taken":
+        "そのメールアドレスのアカウントがもうあります。パスワードかパスキーでログインしてから、アカウント画面でこのログインをつないでください。",
+      "sign-up-closed": "いまは新しい登録を受けつけていないので、アカウントを作れません。",
+      disabled: "このアカウントは使えなくなっています。",
+      "in-use": "そのアカウントは、ここのほかのユーザーにつながっています。",
+      "already-linked": "そこの別のアカウントがもうつながっています。先に外してください。",
+    },
   },
   register: {
     pageTitle: "アカウントを作る",

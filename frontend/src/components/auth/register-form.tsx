@@ -14,6 +14,7 @@ import { offerToSavePassword } from "@/lib/save-password";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useAppRouter } from "@/lib/use-app-router";
 import { useI18n } from "@/i18n/provider";
+import { SocialButtons } from "./social-buttons";
 
 export function RegisterForm() {
   const { m } = useI18n();
@@ -116,6 +117,8 @@ export function RegisterForm() {
         <Button type="submit" disabled={!hydrated || register.isPending}>
           {register.isPending ? t.creating : t.create}
         </Button>
+        {/* A first social login makes the account; the terms are asked right after. */}
+        <SocialButtons />
       </FieldGroup>
     </form>
   );

@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Public view of a user. Never exposes the password hash or lock state.
  *
+ * @param hasPassword false for an account made with a social login that never set a password
  * @param emailVerified whether the user opened the confirmation link sent to {@code email}
  * @param enabled false when an admin disabled the account
  * @param locale the language the user chose for the app and for emails
@@ -23,6 +24,7 @@ public record UserResponse(
     String displayName,
     Role role,
     List<Permission> permissions,
+    boolean hasPassword,
     boolean emailVerified,
     boolean enabled,
     @Schema(allowableValues = {"en", "ja"}) String locale,
@@ -36,6 +38,7 @@ public record UserResponse(
         user.displayName(),
         user.role(),
         permissions.stream().sorted().toList(),
+        user.passwordHash() != null,
         user.emailVerifiedAt() != null,
         user.enabled(),
         user.locale(),

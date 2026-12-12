@@ -19,11 +19,15 @@ public interface UserMapper {
 
   boolean existsByEmail(String email);
 
-  /** Inserts and returns the stored row (id, timestamps and defaults filled in by PostgreSQL). */
+  /**
+   * Inserts and returns the stored row (id, timestamps and defaults filled in by PostgreSQL).
+   *
+   * @param passwordHash null for an account made with a social login
+   */
   User insert(
       @Param("email") String email,
       @Param("displayName") String displayName,
-      @Param("passwordHash") String passwordHash,
+      @Param("passwordHash") @Nullable String passwordHash,
       @Param("role") Role role,
       @Param("locale") String locale);
 

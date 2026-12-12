@@ -12,8 +12,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * Real PostgreSQL 18, Valkey, Mailpit and an S3-compatible store in Docker for tests: the same
- * engines and migrations as production, and emails that tests can open.
+ * Real PostgreSQL 18, Valkey, Mailpit, an S3-compatible store and an OpenID Connect provider in
+ * Docker for tests: the same engines and migrations as production, emails that tests can open and
+ * social logins that go all the way.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
@@ -68,6 +69,32 @@ public class TestcontainersConfiguration {
                     + storageContainer.getHost()
                     + ":"
                     + storageContainer.getMappedPort(8333));
+  }
+
+  /**
+   * A mock OpenID Connect provider for the social login (auth.SocialLogin); its login form takes
+   * any user name and the claims to send ({@link com.example.app.support.MockOidc}).
+   */
+  @Bean
+  @SuppressWarnings("resource")
+  GenericContainer<?> oidcContainer() {
+    return new GenericContainer<>(DockerImageName.parse("ghcr.io/navikt/mock-oauth2-server:8.0.1"))
+        .withEnv("JSON_CONFIG", "{\"interactiveLogin\": true}")
+        .withExposedPorts(8080)
+        .waitingFor(Wait.forHttp("/default/.well-known/openid-configuration").forPort(8080));
+  }
+
+  @Bean
+  DynamicPropertyRegistrar oidcProperties(GenericContainer<?> oidcContainer) {
+    return registry ->
+        registry.add(
+            "app.social.oidc.issuer-uri",
+            () ->
+                "http://"
+                    + oidcContainer.getHost()
+                    + ":"
+                    + oidcContainer.getMappedPort(8080)
+                    + "/default");
   }
 
   /** A local stand-in for the exchange rate API (integration.exchangerate). */

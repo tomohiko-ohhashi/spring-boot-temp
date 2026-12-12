@@ -42,4 +42,9 @@ public final class AuthDtos {
       @NotBlank @Size(min = 12, max = 128) String newPassword) {}
 
   public record CsrfResponse(String headerName, String token) {}
+
+  /**
+   * @param code a code from the authenticator app or a backup code
+   */
+  public record SocialCodeRequest(@NotBlank @Size(max = 20) String code) {}
 }

@@ -831,3 +831,114 @@ test("a browser that prefers Japanese gets the pages in Japanese", async ({ brow
   await expect(page).toHaveTitle(/ログイン/);
   await context.close();
 });
+
+/**
+ * Logs in at the mock OpenID Connect provider (compose.yaml `oidc`), which takes any user name
+ * and sends the claims typed in. The same user name is the same person there.
+ */
+async function logInAtMockProvider(
+  page: import("@playwright/test").Page,
+  username: string,
+  claims: Record<string, unknown> = {},
+) {
+  await page.locator('input[name="username"]').fill(username);
+  await page.locator('textarea[name="claims"]').fill(JSON.stringify(claims));
+  await page.getByRole("button", { name: "Sign-in" }).click();
+}
+
+test("sign up with a social login; it stays linked until there is another way in", async ({
+  page,
+}) => {
+  const username = `social-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const email = `${username}@example.com`;
+  const claims = { email, email_verified: true, name: "Social User" };
+
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Continue with Test login (mock)" }).click();
+  await logInAtMockProvider(page, username, claims);
+  await expect(page).toHaveURL(/\/notes$/);
+  // A new account has not agreed to the terms yet.
+  const terms = page.getByRole("alertdialog", { name: "Please review our terms" });
+  await terms.getByRole("button", { name: "I agree" }).click();
+  await expect(terms).toBeHidden();
+
+  await page.goto("/account");
+  await expect(page.getByRole("button", { name: "Email me a link" })).toBeVisible();
+  const social = page.getByRole("list", { name: "Social login" });
+  await expect(social.getByText(email)).toBeVisible();
+  await social.getByRole("button", { name: "Unlink" }).click();
+  await expect(
+    page.getByText("This is the only way left to log in.", { exact: false }),
+  ).toBeVisible();
+
+  // The same person again: the same account, no new sign-up.
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Continue with Test login (mock)" }).click();
+  await logInAtMockProvider(page, username, claims);
+  await expect(page).toHaveURL(/\/notes$/);
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+
+  // Someone else at the provider with an address that already has an account here.
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Continue with Test login (mock)" }).click();
+  await logInAtMockProvider(page, `${username}-other`, {
+    email: "user@example.com",
+    email_verified: true,
+  });
+  await expect(page).toHaveURL(/\/login\?socialError=email-taken$/);
+  await expect(
+    page.getByText("An account with that email address already exists.", { exact: false }),
+  ).toBeVisible();
+});
+
+test("link a social login to an account with two-factor authentication; it asks for a code", async ({
+  page,
+}) => {
+  const email = `e2e-link-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const password = "correct-horse-battery";
+  const username = `linked-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Linked User");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  await page.goto("/account");
+  const start = page.getByRole("form", { name: "Set up two-factor authentication" });
+  await start.getByLabel("Current password").fill(password);
+  await start.getByRole("button", { name: "Set up" }).click();
+  const secret = (await page.getByTestId("mfa-secret").textContent()) ?? "";
+  const finish = page.getByRole("form", { name: "Finish two-factor setup" });
+  await finish.getByLabel("Code from the app").fill(totp(secret));
+  await finish.getByRole("button", { name: "Turn on" }).click();
+  await page.getByRole("button", { name: "I saved them" }).click();
+
+  // The provider's address does not matter when linking: the user is logged in here.
+  const social = page.getByRole("list", { name: "Social login" });
+  await social.getByRole("button", { name: "Link" }).click();
+  await logInAtMockProvider(page, username);
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByText("Linked. You can now log in with it.")).toBeVisible();
+  await expect(social.getByRole("button", { name: "Unlink" })).toBeVisible();
+
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Continue with Test login (mock)" }).click();
+  await logInAtMockProvider(page, username);
+  await expect(page).toHaveURL(/\/login\?step=code/);
+  await page.getByLabel("Authentication code").fill("000000");
+  await page.getByRole("button", { name: "Verify" }).click();
+  await expect(page.getByText("The code is not correct.")).toBeVisible();
+  await page.getByLabel("Authentication code").fill(totp(secret, 1));
+  await page.getByRole("button", { name: "Verify" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  await page.goto("/account");
+  await social.getByRole("button", { name: "Unlink" }).click();
+  await expect(page.getByText("Test login (mock) was unlinked.")).toBeVisible();
+  await expect(social.getByRole("button", { name: "Link" })).toBeVisible();
+});

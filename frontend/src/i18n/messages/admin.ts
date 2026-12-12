@@ -266,6 +266,8 @@ const ja: typeof en = {
       BACKUP_CODES_REPLACED: "予備のコードの作り直し",
       PASSKEY_ADDED: "パスキー追加",
       PASSKEY_REMOVED: "パスキー削除",
+      SOCIAL_LOGIN_LINKED: "ソーシャルログインをつなぐ",
+      SOCIAL_LOGIN_UNLINKED: "ソーシャルログインを外す",
       SESSION_ENDED: "端末のログアウト",
       OTHER_SESSIONS_ENDED: "ほかの端末のログアウト",
       USER_ROLE_CHANGED: "ロール変更",

@@ -222,6 +222,34 @@ variable "mail_domain" {
   default     = null
 }
 
+variable "social_login" {
+  description = "Social login providers to turn on, by client id (see social.tf). Their client secrets go in social_login_secrets."
+  type = object({
+    google_client_id = optional(string)
+    github_client_id = optional(string)
+    oidc = optional(object({
+      name       = string # on the button: "Continue with <name>"
+      client_id  = string
+      issuer_uri = string
+    }))
+  })
+  default = {}
+}
+
+variable "social_login_secrets" {
+  description = "Client secrets of social_login, by provider: {google = \"...\", github = \"...\", oidc = \"...\"}. Ephemeral: written to Secrets Manager, never to state. Pass it with a higher social_login_secrets_version when one changes."
+  type        = map(string)
+  default     = null
+  ephemeral   = true
+  sensitive   = true
+}
+
+variable "social_login_secrets_version" {
+  description = "Raise it to write social_login_secrets again."
+  type        = number
+  default     = 1
+}
+
 variable "orphan_files_schedule" {
   description = "When the orphanFiles batch job runs (EventBridge Scheduler expression, in batch_timezone)"
   type        = string

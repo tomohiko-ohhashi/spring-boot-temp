@@ -7,6 +7,7 @@ region      = "ap-northeast-1"
 # github_repository = "your-name/your-repo"
 # site_url          = "https://app.example.com"
 # mail_domain       = "example.com"  # email through Amazon SES (see mail.tf)
+# social_login      = { google_client_id = "....apps.googleusercontent.com" }  # see social.tf
 
 # Cheaper sandbox: allow `terraform destroy` without manual steps.
 # deletion_protection = false

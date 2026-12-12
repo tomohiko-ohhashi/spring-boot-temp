@@ -30,6 +30,7 @@ data "aws_iam_policy_document" "read_db_secret" {
         aws_secretsmanager_secret.inventory_webhook.arn,
       ],
       aws_secretsmanager_secret.smtp_password[*].arn,
+      aws_secretsmanager_secret.social_login[*].arn,
     )
   }
 }

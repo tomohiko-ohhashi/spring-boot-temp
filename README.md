@@ -22,6 +22,7 @@ Terraform for AWS. Clone it and start building features on day one.
 | API docs | springdoc-openapi (OpenAPI 3.1, Swagger UI) | 3.2.1 |
 | File storage | Any S3-compatible store through AWS SDK for Java v2 (Amazon S3 on AWS, SeaweedFS locally) | 2.60 / SeaweedFS 4.57 |
 | Background work | ShedLock (scheduled jobs), a task queue in PostgreSQL, Spring Batch | 7.12 / – / 6.1 |
+| Social login | Spring Security OAuth 2.0 Client (Google, GitHub, any OpenID Connect provider; a mock one locally) | – / mock-oauth2-server 8.0 |
 | Push notifications | Web Push (RFC 8030 / 8291 / 8292) written with the JDK's own crypto, no library | – |
 | Calling other services | HTTP interface clients on `RestClient` (JDK HttpClient), Spring Framework's `@Retryable` | – |
 | Webhooks | Standard Webhooks signatures (HMAC-SHA256), checked with the JDK's own crypto | – |
@@ -48,6 +49,7 @@ flowchart LR
   api --> files[(S3 / SeaweedFS)]
   api --> push[Browser push services]
   api --> rates[Exchange rate API]
+  api --> idp[Google / GitHub / OpenID Connect]
   inventory[Inventory system] -->|"webhook"| api
 ```
 
@@ -79,7 +81,7 @@ http://localhost:8025.
 ### Ports already taken on your machine?
 
 The defaults are 5432 (PostgreSQL), 6379 (Valkey), 1025 + 8025 (Mailpit), 8333 (file storage),
-8080 (backend) and 3000 (frontend). To move them on your machine only, copy `.env.example` to `.env` (git-ignored) and set
+8090 (mock OpenID Connect provider), 8080 (backend) and 3000 (frontend). To move them on your machine only, copy `.env.example` to `.env` (git-ignored) and set
 what you need:
 
 ```bash
@@ -374,7 +376,7 @@ sending email, get stricter limits of their own:
 | Policy | Limit | Per | Where |
 |---|---|---|---|
 | `api` | 600 / minute | user (IP before login) | every API call |
-| `sign-in` | 30 / 5 minutes | client IP | log in, passkey login (on top of the per-email lockout) |
+| `sign-in` | 30 / 5 minutes | client IP | log in, passkey login, the code after a social login (on top of the per-email lockout) |
 | `sign-up` | 20 / hour | client IP | register |
 | `email` | 10 / hour | user (IP before login) | resend confirmation, forgot password, change email, admin "send reset link" |
 | `upload` | 100 / hour | user | note attachments |
@@ -749,6 +751,26 @@ compose.yaml             local stack
   `http://localhost:<FRONTEND_PORT>`. **Browsers refuse passkeys on an IP address** such as
   `http://127.0.0.1`, and on plain http other than localhost: open the app at `localhost` to try
   them, and use HTTPS in production (Terraform passes the site's URL).
+- Social login (Spring Security's OAuth 2.0 Client, `auth.SocialLogin`): "Continue with Google"
+  and the like on the login and sign-up pages, for each provider that has a client id
+  (`GOOGLE_CLIENT_ID` / `GITHUB_CLIENT_ID` / `OIDC_*` with their secrets; Terraform:
+  `social_login`, see `infra/terraform/app/social.tf`). Register
+  `<site>/api/auth/social/callback/<google|github|oidc>` as the redirect address. Locally the
+  `oidc` service in compose.yaml is a mock provider whose page takes any user name and the claims
+  to send (`{"email": "you@example.com", "email_verified": true}` makes an account). The rules:
+  - A provider account that is linked (`user_identities`, by the provider's stable id, never the
+    email) logs in as its user. One that is not makes a new account, only with an address the
+    provider says is verified and that nobody here has. It is **never linked to an existing
+    account by matching the email**: that user logs in as usual and links it on the account page
+    (a POST starts the link, so another site cannot link its own account at the provider).
+  - With two-factor authentication on, the provider counts as the password: the browser comes
+    back to `/login?step=code` and no session starts until a code is sent
+    (`POST /api/auth/social/code`, the same lockout as the login form). A passkey still skips it.
+  - An account made this way has no password (`users.password_hash` is NULL, `hasPassword: false`).
+    It sets one through the emailed reset link; until then the settings that ask for the current
+    password say so. The last way to log in (no password, passkey or other social login) cannot
+    be unlinked. The provider's tokens are not kept, and linking or unlinking sends a security
+    notice.
 - Devices: the account page lists every session of the user (browser, IP, last activity, taken
   from Spring Session) and logs out one device or all others. The API names a session by a hash
   of its id, so the session cookie value never appears in a response.
@@ -1017,8 +1039,8 @@ docker compose --profile app up --build
 http://localhost:3000 を開き、`user@example.com` / `user-password`（サポートは
 `support@example.com` / `support-password`、管理者は `admin@example.com` / `admin-password`）でログインできます。
 
-PC でほかのアプリがポート（5432・6379・1025・8025・8333・8080・3000）を使っているときは、`.env.example` を
-`.env` にコピーして `DB_PORT` `CACHE_PORT` `MAIL_PORT` `MAIL_UI_PORT` `STORAGE_PORT` `BACKEND_PORT` `FRONTEND_PORT` を書きかえます（`.env` は git に入りません）。
+PC でほかのアプリがポート（5432・6379・1025・8025・8333・8090・8080・3000）を使っているときは、`.env.example` を
+`.env` にコピーして `DB_PORT` `CACHE_PORT` `MAIL_PORT` `MAIL_UI_PORT` `STORAGE_PORT` `OIDC_PORT` `BACKEND_PORT` `FRONTEND_PORT` を書きかえます（`.env` は git に入りません）。
 Docker Compose・`./gradlew bootRun`・`npm run dev` などがすべてこれを読みます。
 開発サーバーの画面が動く（JS が届く）のは `localhost` と `127.0.0.1` だけです（Chrome は `http://localhost` のパスワードを
 保存しないので `http://127.0.0.1:3000` が便利）。ほかの端末から開くときは `ALLOWED_DEV_ORIGINS=100.64.0.1,my-pc` のように足します。
@@ -1083,6 +1105,25 @@ DevTools は開発のときだけ使う依存（`developmentOnly`）なので、
   `passkeys` / `passkey_users` 表（MyBatis）、検証は Spring Security の WebAuthn です。
   **ブラウザは IP アドレス（`http://127.0.0.1` など）ではパスキーを使わせません**。手元で試すときは
   `http://localhost:<FRONTEND_PORT>` で開いてください。本番は HTTPS が必要です
+- ソーシャルログイン（Spring Security の OAuth 2.0 Client、`auth.SocialLogin`）：client id を入れた
+  サービスごとに、ログイン・登録画面へ「Continue with Google」などのボタンが出ます（`GOOGLE_CLIENT_ID` /
+  `GITHUB_CLIENT_ID` / `OIDC_*` と、それぞれの secret。Terraform は `social_login`、
+  `infra/terraform/app/social.tf`）。サービス側には `<サイト>/api/auth/social/callback/<google|github|oidc>`
+  を戻り先として登録します。手元では compose.yaml の `oidc` が模擬のサービスで、どんなユーザー名でも
+  入れ、送る中身（`{"email": "you@example.com", "email_verified": true}` でアカウントができる）も選べます。
+  決まり：
+  - つないだアカウント（`user_identities`。サービスの変わらない ID で見て、メールアドレスでは見ない）は
+    その人としてログインします。つないでいなければ新しいアカウントを作りますが、サービスが「確認ずみ」と
+    言うアドレスで、ここにまだだれもいないときだけです。**メールアドレスが同じというだけで、いまの
+    アカウントにはつなぎません**。その人はふつうにログインしてから Account 画面でつなぎます（つなぐのは
+    POST から始めるので、ほかのサイトが自分のアカウントをつながせることはできません）
+  - 2段階認証がオンなら、サービスでのログインをパスワードのかわりとみなし、`/login?step=code` に戻って
+    コードを送るまでセッションは始まりません（`POST /api/auth/social/code`。ログイン画面と同じ締め出し）。
+    パスキーは今までどおりコードなし
+  - この方法で作ったアカウントにはパスワードがありません（`users.password_hash` が NULL、`hasPassword: false`）。
+    メールで届く再設定のリンクで決めます。それまでは、今のパスワードを聞く設定でその旨を出します。
+    最後のログイン手段（パスワード・パスキー・ほかのソーシャルログインがない）は外せません。サービスの
+    トークンは持たず、つないだ・外したときはセキュリティのお知らせを送ります
 - 「Devices」には、ログインしている端末（ブラウザ・IP・最後に使った時刻）が並び、1台ずつ、またはほかの全部を
   ログアウトできます。API では端末をセッション ID のハッシュで呼ぶので、Cookie の値は外に出ません
 - 利用規約：登録には「I agree」のチェックが要ります（`acceptTerms`。API でも確かめます）。だれが
@@ -1218,7 +1259,7 @@ API の呼び出しは、すべてユーザーごと（ログイン前はアク�
 | 名前 | 回数 | 数える単位 | どこ |
 |---|---|---|---|
 | `api` | 1分に 600 回 | ユーザー（ログイン前は IP） | すべての API |
-| `sign-in` | 5分に 30 回 | IP | ログイン・パスキーでのログイン（メールごとの締め出しとは別に） |
+| `sign-in` | 5分に 30 回 | IP | ログイン・パスキーでのログイン・ソーシャルログインのあとのコード（メールごとの締め出しとは別に） |
 | `sign-up` | 1時間に 20 回 | IP | 新規登録 |
 | `email` | 1時間に 10 回 | ユーザー（ログイン前は IP） | 確認メールの再送・パスワードを忘れた・メールの変更・管理者の「再設定メールを送る」 |
 | `upload` | 1時間に 100 回 | ユーザー | メモの添付 |

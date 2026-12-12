@@ -29,7 +29,8 @@ CREATE TABLE users (
     id                    uuid        PRIMARY KEY DEFAULT uuidv7(),
     email                 varchar(254) NOT NULL,
     display_name          varchar(100) NOT NULL,
-    password_hash         varchar(255) NOT NULL,
+    -- NULL for an account made with a social login (Google, GitHub...) that never set a password.
+    password_hash         varchar(255),
     role                  varchar(16)  NOT NULL DEFAULT 'USER' REFERENCES roles (name),
     enabled               boolean      NOT NULL DEFAULT true,
     locale                varchar(8)   NOT NULL DEFAULT 'en',
@@ -48,12 +49,12 @@ CREATE UNIQUE INDEX users_email_key ON users (lower(email));
 COMMENT ON TABLE roles IS 'Roles a user can have (one per user)';
 COMMENT ON TABLE role_permissions IS 'Which role has which permission (com.example.app.user.Permission)';
 COMMENT ON COLUMN role_permissions.permission IS 'Name of a Permission enum constant, e.g. USER_WRITE';
-COMMENT ON TABLE users IS 'Application users (log in with email + password)';
+COMMENT ON TABLE users IS 'Application users (log in with email + password, a passkey or a social login)';
 COMMENT ON COLUMN users.email IS 'Stored lower-cased; unique regardless of case';
-COMMENT ON COLUMN users.password_hash IS 'DelegatingPasswordEncoder format, e.g. {bcrypt}...';
+COMMENT ON COLUMN users.password_hash IS 'DelegatingPasswordEncoder format, e.g. {bcrypt}...; NULL: no password (social login only)';
 COMMENT ON COLUMN users.role IS 'One of roles.name';
 COMMENT ON COLUMN users.locale IS 'Language of the app and of emails: en or ja (Languages.java)';
 COMMENT ON COLUMN users.enabled IS 'false: an admin disabled the account; it cannot log in';
 COMMENT ON COLUMN users.email_verified_at IS 'NULL until the confirmation link is opened';
-COMMENT ON COLUMN users.last_login_at IS 'Last successful password login; NULL if never';
+COMMENT ON COLUMN users.last_login_at IS 'Last successful login (any method); NULL if never';
 COMMENT ON COLUMN users.version IS 'Optimistic locking counter';

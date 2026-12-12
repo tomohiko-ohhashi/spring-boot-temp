@@ -5,6 +5,7 @@ import com.example.app.audit.AuditLog;
 import com.example.app.auth.AppUserPrincipal;
 import com.example.app.auth.DeviceSessions;
 import com.example.app.auth.SessionsEndedEvent;
+import com.example.app.auth.SocialLogin;
 import com.example.app.common.ApiPaths;
 import jakarta.servlet.http.HttpSession;
 import java.util.List;
@@ -22,7 +23,9 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.core.annotation.AnnotationTemplateExpressionDefaults;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -44,6 +47,8 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
  *       SameSite=Lax cookie. No tokens are ever exposed to JavaScript.
  *   <li>CSRF: double-submit cookie ({@code XSRF-TOKEN} cookie → {@code X-XSRF-TOKEN} header).
  *   <li>Session fixation: the session id changes and the CSRF token rotates on login.
+ *   <li>Social login: OAuth 2.0 / OpenID Connect, ending in the same kind of session ({@code
+ *       SocialLogin}).
  *   <li>Brute force: repeated failures lock out that email from that client IP ({@code
  *       app.security.*}, {@code LoginThrottle}).
  * </ul>
@@ -64,9 +69,16 @@ public class SecurityConfig {
       CookieCsrfTokenRepository csrfTokenRepository,
       ProblemResponseWriter problemResponses,
       ApplicationEventPublisher events,
-      AuditLog audit) {
+      AuditLog audit,
+      SocialLogin socialLogin) {
     http.authorizeHttpRequests(auth ->
-            auth.requestMatchers(HttpMethod.GET, ApiPaths.AUTH_CSRF, ApiPaths.SETTINGS_PUBLIC)
+            auth.requestMatchers(
+                    HttpMethod.GET,
+                    ApiPaths.AUTH_CSRF,
+                    ApiPaths.SETTINGS_PUBLIC,
+                    ApiPaths.AUTH_SOCIAL,
+                    ApiPaths.AUTH_SOCIAL_START + "/*",
+                    ApiPaths.AUTH_SOCIAL_CALLBACK + "/*")
                 .permitAll()
                 .requestMatchers(
                     HttpMethod.POST,
@@ -77,6 +89,7 @@ public class SecurityConfig {
                     ApiPaths.AUTH_PASSWORD_RESET_CONFIRM,
                     ApiPaths.AUTH_PASSKEY_OPTIONS,
                     ApiPaths.AUTH_PASSKEY,
+                    ApiPaths.AUTH_SOCIAL_CODE,
                     ApiPaths.ACCOUNT_EMAIL_CONFIRM)
                 .permitAll()
                 .requestMatchers(ApiPaths.HEALTH + "/**", ApiPaths.ACTUATOR_INFO)
@@ -100,6 +113,8 @@ public class SecurityConfig {
                 // already proves the sender.
                 .ignoringRequestMatchers(ApiPaths.WEBHOOKS + "/**"))
         .formLogin(AbstractHttpConfigurer::disable)
+        // Google, GitHub, OpenID Connect (auth.SocialLogin).
+        .oauth2Login(socialLogin::configure)
         .httpBasic(AbstractHttpConfigurer::disable)
         .logout(logout ->
             logout
@@ -152,7 +167,16 @@ public class SecurityConfig {
       UserDetailsService userDetailsService,
       PasswordEncoder passwordEncoder,
       AuthenticationEventPublisher eventPublisher) {
-    DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+    // An account without a password (made with a social login) cannot log in with one: it looks
+    // like an unknown email, so nobody learns which accounts have none.
+    DaoAuthenticationProvider provider =
+        new DaoAuthenticationProvider(username -> {
+          UserDetails user = userDetailsService.loadUserByUsername(username);
+          if (user.getPassword() == null) {
+            throw new UsernameNotFoundException("No password set");
+          }
+          return user;
+        });
     provider.setPasswordEncoder(passwordEncoder);
     ProviderManager manager = new ProviderManager(provider);
     manager.setAuthenticationEventPublisher(eventPublisher);
