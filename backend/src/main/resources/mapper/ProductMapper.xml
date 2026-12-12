@@ -6,14 +6,24 @@
     id, sku, name, price, active, created_at, updated_at, version
   </sql>
 
+  <!--
+    With a search: SKU or name containing it, or a name with a similar word (pg_trgm's <%, so
+    "cofee" finds "Coffee mug"). Real matches come first, then the closest names.
+  -->
   <select id="findActive" resultType="com.example.app.product.Product">
     SELECT <include refid="columns"/>
     FROM products
     WHERE active
     <if test="query != null">
-      AND (sku ILIKE '%' || #{query} || '%' OR name ILIKE '%' || #{query} || '%')
+      AND (sku ILIKE '%' || #{query} || '%' OR name ILIKE '%' || #{query} || '%'
+        OR #{words} &lt;% name)
     </if>
-    ORDER BY name, id
+    ORDER BY
+    <if test="query != null">
+      (sku ILIKE '%' || #{query} || '%' OR name ILIKE '%' || #{query} || '%') DESC,
+      word_similarity(#{words}, name) DESC,
+    </if>
+    name, id
   </select>
 
   <select id="findActiveById" resultType="com.example.app.product.Product">

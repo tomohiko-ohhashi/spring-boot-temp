@@ -2451,6 +2451,7 @@ export interface operations {
     list: {
         parameters: {
             query?: {
+                q?: string | null;
                 cursor?: string | null;
                 size?: number | null;
             };

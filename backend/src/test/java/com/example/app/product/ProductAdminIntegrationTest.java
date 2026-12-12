@@ -85,6 +85,20 @@ class ProductAdminIntegrationTest {
   }
 
   @Test
+  void theShopForgivesATypoAndListsRealMatchesFirst() {
+    ApiClient admin = admin();
+    String marker = UUID.randomUUID().toString().substring(0, 6);
+    admin.post(ApiPaths.ADMIN_PRODUCTS, product(newSku(), "Kettle " + marker, 3000, true));
+    admin.post(ApiPaths.ADMIN_PRODUCTS, product(newSku(), "Ketle " + marker, 2000, true));
+
+    // One letter missing still finds "Kettle"; the name that really contains it comes first.
+    JsonNode found = admin.get(ApiPaths.PRODUCTS + "?q=ketle " + marker).json();
+    assertThat(found)
+        .extracting(p -> p.get("name").asString())
+        .containsExactly("Ketle " + marker, "Kettle " + marker);
+  }
+
+  @Test
   void stoppedProductsLeaveTheShop() {
     ApiClient admin = admin();
     String sku = newSku();

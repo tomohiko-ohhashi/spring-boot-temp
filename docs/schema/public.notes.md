@@ -36,6 +36,8 @@ Sample feature: notes, visible only to their owner
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | notes_pkey                    | CREATE UNIQUE INDEX notes_pkey ON public.notes USING btree (id)                                             |
 | notes_owner_id_updated_at_idx | CREATE INDEX notes_owner_id_updated_at_idx ON public.notes USING btree (owner_id, updated_at DESC, id DESC) |
+| notes_title_trgm_idx          | CREATE INDEX notes_title_trgm_idx ON public.notes USING gin (title gin_trgm_ops)                            |
+| notes_body_trgm_idx           | CREATE INDEX notes_body_trgm_idx ON public.notes USING gin (body gin_trgm_ops)                              |
 
 ## Relations
 

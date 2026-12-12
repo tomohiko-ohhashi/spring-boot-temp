@@ -21,4 +21,12 @@ public final class LikePatterns {
     }
     return text.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
+
+  /**
+   * The trimmed text as typed, for pg_trgm's similarity operators ({@code <%}, {@code
+   * word_similarity}), which have no wildcards; null when there is nothing to search for.
+   */
+  public static @Nullable String words(@Nullable String text) {
+    return StringUtils.hasText(text) ? text.trim() : null;
+  }
 }

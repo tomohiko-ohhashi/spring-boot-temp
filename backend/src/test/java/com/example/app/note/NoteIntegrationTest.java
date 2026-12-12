@@ -50,6 +50,20 @@ class NoteIntegrationTest {
   }
 
   @Test
+  void searchOnlyLooksAtYourOwnNotes() {
+    alice.post("/api/notes", Map.of("title", "Trip to Kyoto", "body", "book the hotel"));
+    alice.post("/api/notes", Map.of("title", "Groceries", "body", "milk"));
+    bob.post("/api/notes", Map.of("title", "Hotel ideas", "body", ""));
+
+    var found = alice.get("/api/notes?q=hotel");
+    assertThat(found.status()).isEqualTo(200);
+    assertThat(found.json().get("items").size()).isEqualTo(1);
+    assertThat(found.json().get("items").get(0).get("title").asString()).isEqualTo("Trip to Kyoto");
+
+    assertThat(alice.get("/api/notes?q=" + "x".repeat(101)).status()).isEqualTo(400);
+  }
+
+  @Test
   void staleVersionIsAConflict() {
     String id =
         alice.post("/api/notes", Map.of("title", "t", "body", "")).json().get("id").asString();

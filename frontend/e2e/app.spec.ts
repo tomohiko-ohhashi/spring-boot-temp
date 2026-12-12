@@ -356,6 +356,48 @@ test("an admin adds a product, then stops selling it", async ({ page }) => {
   await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
 });
 
+test("search notes: words anywhere are marked, and a typo in the title still finds it", async ({
+  page,
+}) => {
+  // A new account, so only these notes can match.
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Search User");
+  await page
+    .getByLabel("Email")
+    .fill(`e2e-search-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`);
+  await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  for (const [title, body] of [
+    ["Trip to Kyoto", "Book the hotel near the station."],
+    ["Groceries", "Milk and eggs."],
+  ]) {
+    await page.getByLabel("Title").fill(title);
+    await page.getByLabel("Body").fill(body);
+    await page.getByRole("button", { name: "Add note" }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: title })).toBeVisible();
+  }
+
+  const search = async (text: string) => {
+    await page.getByLabel("Search notes").fill(text);
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+  };
+  await search("HOTEL");
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.locator("mark")).toHaveText("hotel");
+
+  await search("kyto");
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("listitem")).toContainText("Trip to Kyoto");
+
+  await search("umbrella");
+  await expect(page.getByText("No note matches “umbrella”.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(page.getByRole("listitem")).toHaveCount(2);
+});
+
 test("an admin exports the products as CSV, then imports a file after fixing it", async ({
   page,
 }) => {
