@@ -63,12 +63,16 @@ jobs:
         env:
           REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
-          # new_revision <family> <image>: registers the family's latest revision with this image.
+          # new_revision <family> <image>: registers the family's latest revision with this image
+          # in the containers that run this repository's image (not sidecars such as the
+          # backend's OpenTelemetry collector).
           new_revision() {
             aws ecs describe-task-definition --task-definition "$1" --include TAGS --output json \
               | jq --arg image "$2" '
                   .taskDefinition + {tags: (.tags // [])}
-                  | .containerDefinitions[0].image = $image
+                  | ($image | split(":")[0]) as $repo
+                  | .containerDefinitions |= map(
+                      if (.image | startswith($repo + ":")) then .image = $image else . end)
                   | del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
                         .compatibilities, .registeredAt, .registeredBy, .deregisteredAt)
                   | if (.tags | length) == 0 then del(.tags) else . end' \

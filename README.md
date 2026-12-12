@@ -25,13 +25,14 @@ Terraform for AWS. Clone it and start building features on day one.
 | Push notifications | Web Push (RFC 8030 / 8291 / 8292) written with the JDK's own crypto, no library | – |
 | Calling other services | HTTP interface clients on `RestClient` (JDK HttpClient), Spring Framework's `@Retryable` | – |
 | Webhooks | Standard Webhooks signatures (HMAC-SHA256), checked with the JDK's own crypto | – |
+| Traces and metrics | OpenTelemetry over OTLP (Micrometer); X-Ray and CloudWatch on AWS, Grafana's otel-lgtm locally | – / otel-lgtm 0.43 |
 | GraphQL (study sample only) | Spring for GraphQL / graphql-java | 2.1.0 / 26.1 |
 | Frontend | Next.js (App Router, Cache Components, React Compiler) / React | 16.5.1 / 19.3 |
 | UI | shadcn/ui (Base UI) + Tailwind CSS | 4.3 |
 | Data fetching | TanStack Query + openapi-fetch (types generated from the backend) | |
 | Node.js | LTS | 26 |
 | Tests | JUnit 5 + Testcontainers, Vitest + Testing Library, Playwright | |
-| Infrastructure | Terraform + AWS (VPC, ALB, ECS Fargate, RDS, ElastiCache Serverless, S3, ECR, WAF, AWS Backup, EventBridge Scheduler) | 1.17 / AWS provider 6.75 |
+| Infrastructure | Terraform + AWS (VPC, ALB, ECS Fargate, RDS, ElastiCache Serverless, S3, ECR, WAF, AWS Backup, EventBridge Scheduler, CloudWatch, X-Ray) | 1.17 / AWS provider 6.75 |
 | CI | GitHub Actions, CodeQL, Dependabot | |
 
 ```mermaid
@@ -625,6 +626,9 @@ compose.yaml             local stack
 - **Audit log in its own table**: a row written in the same transaction as the change cannot
   go missing, and SQL answers "everything this admin did last month" in a query. Shipping it to a
   log service instead would tie it to one vendor and lose that guarantee.
+- **OpenTelemetry for traces and metrics**: the open standard every monitoring service reads
+  (X-Ray, CloudWatch, Grafana, Datadog, Google Cloud, Azure Monitor), so moving to another one is
+  a collector setting, not a code change. Spring Boot 4 ships it as a starter; no agent to attach.
 - **JSpecify null safety**: every package is `@NullMarked`, like Spring Framework 7 itself, so
   IntelliJ IDEA flags a possible `null` wherever one is not declared `@Nullable`.
 - **Static rendering + client data fetching**: pages prerender into a static shell (fast, cheap);
@@ -732,6 +736,42 @@ run the Deploy workflow. New tasks migrate with the new master password and set 
 Rough cost of the defaults in Tokyo (NAT gateway, ALB, RDS `db.t4g.micro`, ElastiCache Serverless
 for Valkey at its minimum, two small Fargate tasks, WAF): about USD 110–160/month, an estimate; check the AWS Pricing Calculator. `terraform destroy` removes it all (set
 `deletion_protection = false` first).
+
+## Monitoring
+
+| What | Where (AWS) | Where (locally) |
+|---|---|---|
+| Logs, one JSON line each with `traceId` | CloudWatch Logs `/ecs/<prefix>/backend` and `/frontend` | the terminal |
+| Traces of API calls and queue tasks | AWS X-Ray (`tracing_sampling_probability`, 10% of requests) | Grafana → Explore → Tempo |
+| Load balancer, tasks, database | CloudWatch metrics, and the `<prefix>` dashboard (`dashboard_url` output) | – |
+| The backend's own metrics | CloudWatch namespace `<prefix>`: logins and failed logins (`app.audit.events`), database connections in use and waited for | Grafana → Explore → Prometheus (everything) |
+| Every request to the load balancer | S3 `<prefix>-alb-logs-<account>`, kept `alb_log_retention_days` (90); query with Athena | – |
+
+**Alarms** go to the SNS topic `<prefix>-alarms` and, with `alarm_email` set, to that address
+(confirm the subscription email). They fire on: 5xx from the load balancer or either service
+(10 in 5 minutes), API p99 over 2 s for 15 minutes, a task failing health checks for 10 minutes,
+service CPU or memory over 85%, database CPU over 80%, database storage under 10% free,
+connections over 90% of `db_connection_budget`, and more than `login_failure_alarm_threshold`
+(100) failed logins in 5 minutes. Each sends again when it is back to OK.
+
+The backend reports through OpenTelemetry (`spring-boot-starter-opentelemetry`): every HTTP call,
+outgoing API call, Valkey command and queue task becomes a span, and the trace ID is in every log
+line, so a log line leads to its trace and back. On AWS an OpenTelemetry collector (AWS Distro)
+runs next to the backend in the same task and forwards traces to X-Ray and the metrics listed in
+`monitoring.tf` to CloudWatch; the rest are dropped there, because each CloudWatch metric costs
+money. To add one, record it with Micrometer (`meterRegistry.counter("app.thing", ...)`) and add
+its name to the collector's `metric_declarations`. The queue's once-a-second polling is not
+traced (`QueueObservations`), or it would bury everything else.
+
+To see traces and metrics locally:
+
+```sh
+docker compose --profile observability up -d
+```
+
+then put `OTLP_EXPORT=true` in `.env`, restart `bootRun`, use the app and open Grafana at
+http://localhost:3001 (Explore → Tempo for traces, Prometheus for metrics). Without the flag
+nothing is sent and nothing needs to run.
 
 ## Backups and restore
 
@@ -847,6 +887,8 @@ Kubernetes or a single VM with Docker Compose all work. You need:
   | `INVENTORY_WEBHOOK_SECRET` | the sample webhook's shared secret (at least 16 bytes; without it the endpoint answers 404) |
   | `EXCHANGE_RATES_URL` | optional; default `https://api.frankfurter.dev/v1`. The backend needs outbound HTTPS for it (and for push services) |
   | `RATE_LIMITS_ENABLED` | optional; `false` turns the app's rate limits off (default on; limits are in `application.yaml`) |
+  | `OTLP_EXPORT` / `OTLP_ENDPOINT` | optional; `true` sends traces and metrics over OTLP/HTTP to that collector (default `http://localhost:4318`), e.g. Grafana Cloud, Google Cloud's or Azure's OpenTelemetry collector |
+  | `TRACING_SAMPLING_PROBABILITY` | optional; share of requests traced (default 0.1 in `prod`) |
 
 - **Frontend container** (port 3000) with `BACKEND_URL` pointing at the backend.
 - **One public origin**: route `/api/*` to the backend and everything else to the frontend (a
@@ -1288,6 +1330,38 @@ DB のパスワードは自動では変わりません（ECS はタスクの起�
 `app_runtime`（表の読み書きだけ、表の作成・削除はできない）で使い、マイグレーションだけが持ち主の
 ユーザーで動きます。
 
+### 監視
+
+| 何を | どこで（AWS） | どこで（手元） |
+|---|---|---|
+| ログ（1行1つの JSON、`traceId` つき） | CloudWatch Logs `/ecs/<prefix>/backend`・`/frontend` | ターミナル |
+| API の呼び出しとキューのタスクのトレース | AWS X-Ray（`tracing_sampling_probability`、リクエストの 10%） | Grafana → Explore → Tempo |
+| ロードバランサー・タスク・DB | CloudWatch のメトリクスと、ダッシュボード `<prefix>`（出力 `dashboard_url`） | – |
+| backend 自身のメトリクス | CloudWatch の名前空間 `<prefix>`：ログインと失敗（`app.audit.events`）、DB 接続の使用中と待ち | Grafana → Explore → Prometheus（全部） |
+| ロードバランサーへの全リクエスト | S3 `<prefix>-alb-logs-<アカウント>`、`alb_log_retention_days`（90日）。Athena で調べる | – |
+
+**アラーム**は SNS トピック `<prefix>-alarms` に送られ、`alarm_email` を入れるとそのアドレスにメールが届きます
+（最初に届く確認メールで承認します）。鳴るのは：ロードバランサーか各サービスの 5xx（5分に10回）、API の遅い 1% が
+15分続けて 2 秒超え、タスクが10分ヘルスチェックに落ち続ける、サービスの CPU かメモリが 85% 超え、DB の CPU が 80% 超え、
+DB の空きが 10% 未満、DB 接続が `db_connection_budget` の 90% 超え、5分でログイン失敗が `login_failure_alarm_threshold`（100回）超え。
+戻ったときも知らせます。
+
+backend は OpenTelemetry（`spring-boot-starter-opentelemetry`）で報告します。HTTP の呼び出し・外の API・Valkey・キューの
+タスクがそれぞれスパンになり、ログの全行にトレース ID が入るので、ログからトレースへ、トレースからログへたどれます。
+AWS では同じタスクの中で OpenTelemetry のコレクター（AWS Distro）が動き、トレースを X-Ray へ、`monitoring.tf` に
+書いたメトリクスだけを CloudWatch へ送ります（CloudWatch はメトリクス1つごとにお金がかかるので、ほかは捨てます）。
+足すときは Micrometer で記録して（`meterRegistry.counter("app.thing", ...)`）、名前をコレクターの `metric_declarations` に
+足します。キューの1秒ごとの見回りはトレースしません（`QueueObservations`。ほかのトレースが埋もれるので）。
+
+手元でトレースとメトリクスを見るときは：
+
+```sh
+docker compose --profile observability up -d
+```
+
+のあと `.env` に `OTLP_EXPORT=true` を入れて `bootRun` を立て直し、アプリを使ってから Grafana
+（http://localhost:3001 、Explore → Tempo がトレース、Prometheus がメトリクス）を開きます。入れなければ何も送らず、何も動かさなくて済みます。
+
 ### バックアップと戻し方
 
 | 何を | どこに | 何日 |
@@ -1325,7 +1399,7 @@ DB のパスワードは自動では変わりません（ECS はタスクの起�
 AWS 専用なのは `infra/terraform` だけです。アプリは AWS のサービスを直接は使いません（ファイルの S3 クライアントは
 S3 の通信の決まりで話すだけで、Google Cloud Storage・Cloudflare R2 なども同じ決まりで話せます。`STORAGE_ENDPOINT` とキーを変えるだけ。
 プッシュ通知も Web Push の標準だけで送るので、`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` を渡せばどこでも動きます。
-Webhook の秘密は `INVENTORY_WEBHOOK_SECRET`、為替レートの向け先は `EXCHANGE_RATES_URL`、回数制限を切るのは `RATE_LIMITS_ENABLED=false` です）。
+Webhook の秘密は `INVENTORY_WEBHOOK_SECRET`、為替レートの向け先は `EXCHANGE_RATES_URL`、回数制限を切るのは `RATE_LIMITS_ENABLED=false` です。トレースとメトリクスは OpenTelemetry の標準なので、`OTLP_EXPORT=true` と `OTLP_ENDPOINT` でどこの監視サービスにも送れます）。
 backend・frontend とも Docker イメージで、設定は環境変数だけなので、Cloud Run・Azure Container Apps・
 Kubernetes・Docker Compose の VM などに載せられます。渡す環境変数と、要るもの（PostgreSQL・
 Valkey・コンテナ2つ・`/api/*` の振り分け）は上の「Running on another cloud」にまとめています。

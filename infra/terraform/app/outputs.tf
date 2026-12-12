@@ -48,3 +48,13 @@ output "files_buckets" {
     copy = local.backup_copy ? aws_s3_bucket.files_copy[0].bucket : null
   }
 }
+
+output "dashboard_url" {
+  description = "CloudWatch dashboard: requests, errors, response times, tasks, database, logins."
+  value       = "https://${var.region}.console.aws.amazon.com/cloudwatch/home?region=${var.region}#dashboards/dashboard/${aws_cloudwatch_dashboard.main.dashboard_name}"
+}
+
+output "alarm_topic_arn" {
+  description = "Alarms are published here; subscribe more endpoints (Slack via Amazon Q Developer, PagerDuty...) to it."
+  value       = aws_sns_topic.alarms.arn
+}

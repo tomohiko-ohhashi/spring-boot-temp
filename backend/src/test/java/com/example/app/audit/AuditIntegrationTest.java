@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.example.app.common.ApiPaths;
 import com.example.app.support.ApiClient;
 import com.example.app.support.IntegrationTest;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,7 @@ class AuditIntegrationTest {
 
   @Autowired JdbcTemplate jdbc;
   @Autowired AuditLog audit;
+  @Autowired MeterRegistry meters;
 
   @Test
   void loginsAndFailedLoginsAreRecordedWithWhereTheyCameFrom() {
@@ -70,6 +72,17 @@ class AuditIntegrationTest {
     assertThat(admin.get(auditPath("?user=" + id)).json().get("items"))
         .extracting(e -> e.get("action").asString())
         .contains("USER_ROLE_CHANGED", "LOGIN", "ACCOUNT_CREATED");
+  }
+
+  @Test
+  void eventsAreCountedAsAMetric() {
+    double before = failedLogins();
+    assertThat(new ApiClient(port).login(newEmail(), "wrong-password-1").status()).isEqualTo(401);
+    assertThat(failedLogins()).isEqualTo(before + 1);
+  }
+
+  private double failedLogins() {
+    return meters.counter(AuditLog.METRIC, "action", "LOGIN_FAILED").count();
   }
 
   @Test

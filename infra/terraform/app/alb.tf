@@ -10,6 +10,14 @@ resource "aws_lb" "main" {
 
   drop_invalid_header_fields = true
   enable_deletion_protection = var.deletion_protection
+
+  # monitoring.tf
+  access_logs {
+    bucket  = aws_s3_bucket.alb_logs.id
+    enabled = true
+  }
+
+  depends_on = [aws_s3_bucket_policy.alb_logs]
 }
 
 resource "aws_lb_target_group" "backend" {

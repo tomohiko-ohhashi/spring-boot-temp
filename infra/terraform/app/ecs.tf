@@ -75,18 +75,28 @@ resource "aws_ecs_task_definition" "backend" {
     cpu_architecture        = "X86_64"
   }
 
-  container_definitions = jsonencode([{
-    name                   = "backend"
-    image                  = "${aws_ecr_repository.app["backend"].repository_url}:${var.backend_image_tag}"
-    essential              = true
-    readonlyRootFilesystem = true
-    portMappings           = [{ containerPort = 8080, protocol = "tcp" }]
-    environment            = concat([{ name = "SPRING_PROFILES_ACTIVE", value = "prod" }], local.backend_environment)
-    secrets                = local.backend_secrets
-    # Tomcat needs a writable temp directory even with a read-only root filesystem.
-    mountPoints      = [{ sourceVolume = "tmp", containerPath = "/tmp" }]
-    logConfiguration = local.log_configuration["backend"]
-  }])
+  container_definitions = jsonencode([
+    {
+      name                   = "backend"
+      image                  = "${aws_ecr_repository.app["backend"].repository_url}:${var.backend_image_tag}"
+      essential              = true
+      readonlyRootFilesystem = true
+      # The rest of the task's memory is the collector's; the JVM sizes its heap from this.
+      memory       = var.backend_memory - local.collector_memory
+      portMappings = [{ containerPort = 8080, protocol = "tcp" }]
+      environment = concat(
+        [{ name = "SPRING_PROFILES_ACTIVE", value = "prod" }],
+        local.backend_environment,
+        local.telemetry_environment,
+      )
+      secrets = local.backend_secrets
+      # Tomcat needs a writable temp directory even with a read-only root filesystem.
+      mountPoints      = [{ sourceVolume = "tmp", containerPath = "/tmp" }]
+      logConfiguration = local.log_configuration["backend"]
+      dependsOn        = [{ containerName = "otel-collector", condition = "START" }]
+    },
+    local.collector_container, # monitoring.tf
+  ])
 
   volume {
     name = "tmp"

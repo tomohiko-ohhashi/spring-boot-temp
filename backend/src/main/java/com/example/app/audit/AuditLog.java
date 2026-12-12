@@ -1,6 +1,8 @@
 package com.example.app.audit;
 
 import com.example.app.auth.AppUserPrincipal;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
 import java.time.Duration;
@@ -18,6 +20,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import tools.jackson.databind.json.JsonMapper;
@@ -46,20 +50,26 @@ public class AuditLog {
   /** Longer user agents are cut; they are for telling devices apart, not for parsing. */
   private static final int MAX_USER_AGENT = 300;
 
+  /** Number of audit events, tagged {@code action}. */
+  public static final String METRIC = "app.audit.events";
+
   private final AuditEventMapper events;
   private final JsonMapper json;
   private final Clock clock;
   private final Duration retention;
+  private final MeterRegistry meters;
 
   AuditLog(
       AuditEventMapper events,
       JsonMapper json,
       Clock clock,
-      @Value("${app.audit.retention}") Duration retention) {
+      @Value("${app.audit.retention}") Duration retention,
+      MeterRegistry meters) {
     this.events = events;
     this.json = json;
     this.clock = clock;
     this.retention = retention;
+    this.meters = meters;
   }
 
   public Event event(AuditAction action) {
@@ -132,6 +142,27 @@ public class AuditLog {
           request == null ? null : request.getRemoteAddr(),
           request == null ? null : userAgent(request),
           json.writeValueAsString(details));
+      count(action);
+    }
+  }
+
+  /**
+   * Counts events as the metric {@value #METRIC}, tagged with the action, so a dashboard or alarm
+   * can watch them (a burst of LOGIN_FAILED is someone guessing passwords). Counted once the
+   * transaction commits: a rolled-back change did not happen.
+   */
+  private void count(AuditAction action) {
+    Counter counter = meters.counter(METRIC, "action", action.name());
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+      TransactionSynchronizationManager.registerSynchronization(
+          new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+              counter.increment();
+            }
+          });
+    } else {
+      counter.increment();
     }
   }
 

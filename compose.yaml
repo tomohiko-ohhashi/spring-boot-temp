@@ -2,6 +2,7 @@
 #
 #   docker compose up -d                  # PostgreSQL + Valkey + Mailpit + SeaweedFS (for bootRun + npm run dev)
 #   docker compose --profile app up -d --build   # everything: db + backend + frontend
+#   docker compose --profile observability up -d # Grafana with traces and metrics (set OTLP_EXPORT=true)
 #
 # Spring Boot's Docker Compose support also starts `db`, `cache`, `mail` and `storage` on bootRun.
 # Host ports default to 5432 / 6379 / 1025 + 8025 / 8333 / 8080 / 3000; put DB_PORT, CACHE_PORT,
@@ -65,6 +66,20 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  observability:
+    # Grafana's all-in-one OpenTelemetry stack (collector, Tempo for traces, Prometheus for
+    # metrics, Loki, Grafana) for trying the backend's traces and metrics locally. Start it with
+    # the profile, put OTLP_EXPORT=true in .env and restart bootRun; Grafana is on
+    # http://localhost:3001 (no login), Explore -> Tempo / Prometheus.
+    profiles: [observability]
+    image: grafana/otel-lgtm:0.43.0
+    labels:
+      # The backend is pointed at it by OTLP_ENDPOINT, not by Spring Boot's Docker Compose support.
+      org.springframework.boot.ignore: "true"
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000" # Grafana
+      - "${OTLP_PORT:-4318}:4318" # OTLP over HTTP
 
   backend:
     profiles: [app]
