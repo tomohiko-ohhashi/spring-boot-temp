@@ -93,6 +93,10 @@ public final class ApiPaths {
   public static final String WEBHOOKS = API + "/webhooks";
 
   public static final String WEBHOOK_INVENTORY = WEBHOOKS + "/inventory";
+
+  /** Settings every page needs, before login too (sign-up open, the announcement). */
+  public static final String SETTINGS_PUBLIC = API + "/settings/public";
+
   public static final String ADMIN = API + "/admin";
   public static final String ADMIN_USERS = ADMIN + "/users";
   public static final String ADMIN_USER = ADMIN_USERS + "/{id}";
@@ -106,6 +110,8 @@ public final class ApiPaths {
   public static final String ADMIN_PRODUCT = ADMIN_PRODUCTS + "/{id}";
   public static final String ADMIN_NOTICES = ADMIN + "/notices";
   public static final String ADMIN_AUDIT_EVENTS = ADMIN + "/audit-events";
+  public static final String ADMIN_SETTINGS = ADMIN + "/settings";
+  public static final String ADMIN_SETTING = ADMIN_SETTINGS + "/{key}";
 
   /** Health checks for the load balancer and container platforms. */
   public static final String HEALTH = "/actuator/health";

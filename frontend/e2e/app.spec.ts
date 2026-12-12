@@ -83,6 +83,53 @@ test("a failed login shows up in the audit log", async ({ page }) => {
   await expect(row).toContainText("reason: wrong-password");
 });
 
+test("an admin sets the announcement; every page shows it", async ({ page }) => {
+  // Settings are shared by every test running at the same time, so this one only touches the
+  // announcement, and puts it back.
+  const text = `Maintenance tonight ${Date.now()}`;
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("admin@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("admin-password");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+  await page.getByRole("link", { name: "Admin", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Admin" })
+    .getByRole("link", { name: "Settings" })
+    .click();
+
+  const form = page.getByRole("form", { name: "announcement" });
+  await form.getByLabel("Value").fill(text);
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("status").filter({ hasText: text })).toBeVisible();
+  await expect(form.getByRole("button", { name: "Back to default" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Notes", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: text })).toBeVisible();
+
+  await page.getByRole("link", { name: "Admin", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Admin" })
+    .getByRole("link", { name: "Settings" })
+    .click();
+  await page
+    .getByRole("form", { name: "announcement" })
+    .getByRole("button", { name: "Back to default" })
+    .click();
+  await expect(page.getByRole("status").filter({ hasText: text })).toHaveCount(0);
+});
+
+test("the sign-up page says when sign-up is closed", async ({ page }) => {
+  // Closing sign-up for real would break the other tests that register; the backend side is
+  // covered by SettingsIntegrationTest.
+  await page.route("**/api/settings/public", (route) =>
+    route.fulfill({ json: { signUpOpen: false, announcement: "" } }),
+  );
+  await page.goto("/register");
+  await expect(page.getByText("Sign-up is closed for now.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create account" })).toHaveCount(0);
+});
+
 test("the cart keeps what you add across reloads", async ({ page }) => {
   const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
   await page.goto("/register");
@@ -682,6 +729,10 @@ test("turn push notifications on and off; logging out turns them off", async ({ 
         return true;
       },
     });
+    // The headless shell (what `npx playwright install chromium` gets, as in CI) still reports
+    // notifications as denied after grantPermissions, so the permission is played too.
+    Object.defineProperty(Notification, "permission", { get: () => "granted" });
+    Notification.requestPermission = async () => "granted";
     PushManager.prototype.getSubscription = async function () {
       const stored = localStorage.getItem(STORE);
       return stored ? (asSubscription(JSON.parse(stored)) as unknown as PushSubscription) : null;

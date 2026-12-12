@@ -3556,6 +3556,119 @@
           "def": "CREATE TRIGGER audit_events_no_update BEFORE UPDATE ON public.audit_events FOR EACH ROW EXECUTE FUNCTION audit_events_no_update()"
         }
       ]
+    },
+    {
+      "name": "public.app_settings",
+      "type": "BASE TABLE",
+      "comment": "Settings changed on the admin screen; a missing row means the default in Setting.java",
+      "columns": [
+        {
+          "name": "key",
+          "type": "varchar(64)",
+          "nullable": false,
+          "comment": "Setting key, e.g. sign-up.open"
+        },
+        {
+          "name": "value",
+          "type": "varchar(2000)",
+          "nullable": false,
+          "comment": "Stored as text for every type: true/false, a number, one line of text"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": true,
+          "comment": "Admin who changed it last"
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default": "0",
+          "comment": "Optimistic locking counter"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "app_settings_pkey",
+          "def": "CREATE UNIQUE INDEX app_settings_pkey ON public.app_settings USING btree (key)",
+          "table": "public.app_settings",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "app_settings_key_not_null",
+          "type": "n",
+          "def": "NOT NULL key",
+          "table": "public.app_settings",
+          "referenced_table": "",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "app_settings_updated_at_not_null",
+          "type": "n",
+          "def": "NOT NULL updated_at",
+          "table": "public.app_settings",
+          "referenced_table": "",
+          "columns": [
+            "updated_at"
+          ]
+        },
+        {
+          "name": "app_settings_value_not_null",
+          "type": "n",
+          "def": "NOT NULL value",
+          "table": "public.app_settings",
+          "referenced_table": "",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "app_settings_version_not_null",
+          "type": "n",
+          "def": "NOT NULL version",
+          "table": "public.app_settings",
+          "referenced_table": "",
+          "columns": [
+            "version"
+          ]
+        },
+        {
+          "name": "app_settings_updated_by_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL",
+          "table": "public.app_settings",
+          "referenced_table": "public.users",
+          "columns": [
+            "updated_by"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "app_settings_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key)",
+          "table": "public.app_settings",
+          "referenced_table": "",
+          "columns": [
+            "key"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -3805,6 +3918,19 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.app_settings",
+      "columns": [
+        "updated_by"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL"
     }
   ],
   "functions": [

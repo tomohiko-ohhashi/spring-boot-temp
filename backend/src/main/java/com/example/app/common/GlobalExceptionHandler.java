@@ -81,6 +81,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     return response.body(body);
   }
 
+  @ExceptionHandler(ForbiddenException.class)
+  ProblemDetail handleForbidden(ForbiddenException ex) {
+    return Problems.of(HttpStatus.FORBIDDEN, Problems.FORBIDDEN, ex.getMessage());
+  }
+
   /** {@code @PreAuthorize} and friends, thrown inside a controller. */
   @ExceptionHandler(AccessDeniedException.class)
   ProblemDetail handleAccessDenied() {

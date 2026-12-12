@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Announcement } from "@/components/announcement";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -20,7 +21,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="min-h-dvh bg-background text-foreground antialiased">
-        <Providers>{children}</Providers>
+        <Providers>
+          <Announcement />
+          {children}
+        </Providers>
       </body>
     </html>
   );

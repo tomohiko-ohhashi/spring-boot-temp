@@ -3,7 +3,10 @@ package com.example.app.auth;
 import com.example.app.audit.AuditAction;
 import com.example.app.audit.AuditLog;
 import com.example.app.common.ConflictException;
+import com.example.app.common.ForbiddenException;
 import com.example.app.notification.NotificationService;
+import com.example.app.settings.Setting;
+import com.example.app.settings.Settings;
 import com.example.app.terms.TermsService;
 import com.example.app.user.Role;
 import com.example.app.user.User;
@@ -25,18 +28,21 @@ class RegistrationService {
   private final TermsService terms;
   private final NotificationService notifications;
   private final AuditLog audit;
+  private final Settings settings;
 
   RegistrationService(
       UserMapper users,
       PasswordEncoder passwordEncoder,
       TermsService terms,
       NotificationService notifications,
-      AuditLog audit) {
+      AuditLog audit,
+      Settings settings) {
     this.users = users;
     this.passwordEncoder = passwordEncoder;
     this.terms = terms;
     this.notifications = notifications;
     this.audit = audit;
+    this.settings = settings;
   }
 
   /**
@@ -45,6 +51,9 @@ class RegistrationService {
    */
   @Transactional
   User register(AuthDtos.RegisterRequest request) {
+    if (!settings.isOn(Setting.SIGN_UP_OPEN)) {
+      throw new ForbiddenException("Sign-up is closed for now.");
+    }
     String email = request.email().trim().toLowerCase(Locale.ROOT);
     if (users.existsByEmail(email)) {
       throw alreadyRegistered();

@@ -66,7 +66,8 @@ export const zUserResponse = z.object({
         'USER_WRITE',
         'PRODUCT_WRITE',
         'NOTICE_SEND',
-        'AUDIT_READ'
+        'AUDIT_READ',
+        'SETTINGS_WRITE'
     ])),
     emailVerified: z.boolean(),
     enabled: z.boolean(),
@@ -76,6 +77,29 @@ export const zUserResponse = z.object({
 
 export const zSetEnabledRequest = z.object({
     enabled: z.boolean().optional()
+});
+
+export const zSettingChangeRequest = z.object({
+    value: z.string().min(0).max(2000),
+    version: z.coerce.bigint().gte(BigInt(0)).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }).nullish()
+});
+
+export const zSettingResponse = z.object({
+    key: z.string(),
+    type: z.enum([
+        'BOOLEAN',
+        'INTEGER',
+        'TEXT'
+    ]),
+    description: z.string(),
+    value: z.string(),
+    defaultValue: z.string(),
+    version: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }).nullable(),
+    updatedAt: z.iso.datetime().nullable(),
+    updatedBy: z.string().nullable(),
+    min: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
+    max: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
+    maxLength: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable()
 });
 
 export const zProductUpdateRequest = z.object({
@@ -222,6 +246,11 @@ export const zDeleteAccountRequest = z.object({
     currentPassword: z.string().min(1)
 });
 
+export const zPublicSettingsResponse = z.object({
+    signUpOpen: z.boolean(),
+    announcement: z.string()
+});
+
 export const zPushKeyResponse = z.object({
     publicKey: z.string()
 });
@@ -309,7 +338,8 @@ export const zRoleResponse = z.object({
         'USER_WRITE',
         'PRODUCT_WRITE',
         'NOTICE_SEND',
-        'AUDIT_READ'
+        'AUDIT_READ',
+        'SETTINGS_WRITE'
     ]))
 });
 
@@ -349,7 +379,9 @@ export const zAuditEventResponse = z.object({
         'USER_PASSWORD_RESET_SENT',
         'PRODUCT_CREATED',
         'PRODUCT_UPDATED',
-        'NOTICE_SENT'
+        'NOTICE_SENT',
+        'SETTING_CHANGED',
+        'SETTING_RESET'
     ]),
     actorId: z.uuid().nullable(),
     actorEmail: z.string().nullable(),
@@ -456,6 +488,30 @@ export const zSetEnabledPath = z.object({
  * OK
  */
 export const zSetEnabledResponse = zUserResponse;
+
+export const zResetSettingPath = z.object({
+    key: z.string()
+});
+
+export const zResetSettingQuery = z.object({
+    version: z.coerce.bigint().gte(BigInt(0)).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' })
+});
+
+/**
+ * OK
+ */
+export const zResetSettingResponse = zSettingResponse;
+
+export const zChangeSettingBody = zSettingChangeRequest;
+
+export const zChangeSettingPath = z.object({
+    key: z.string()
+});
+
+/**
+ * OK
+ */
+export const zChangeSettingResponse = zSettingResponse;
 
 export const zUpdate1Body = zProductUpdateRequest;
 
@@ -719,6 +775,11 @@ export const zDeleteAccountResponse = z.void();
 /**
  * OK
  */
+export const zPublicSettingsResponse2 = zPublicSettingsResponse;
+
+/**
+ * OK
+ */
 export const zPushKeyResponse2 = zPushKeyResponse;
 
 export const zList3Query = z.object({
@@ -809,6 +870,11 @@ export const zGet2Response = zUserDetailResponse;
 /**
  * OK
  */
+export const zSettingsResponse = z.array(zSettingResponse);
+
+/**
+ * OK
+ */
 export const zRolesResponse = z.array(zRoleResponse);
 
 export const zListAuditEventsQuery = z.object({
@@ -837,7 +903,9 @@ export const zListAuditEventsQuery = z.object({
         'USER_PASSWORD_RESET_SENT',
         'PRODUCT_CREATED',
         'PRODUCT_UPDATED',
-        'NOTICE_SENT'
+        'NOTICE_SENT',
+        'SETTING_CHANGED',
+        'SETTING_RESET'
     ]).optional(),
     user: z.uuid().nullish(),
     email: z.string().min(0).max(254).nullish(),
