@@ -3,6 +3,7 @@ package com.example.app.auth;
 import com.example.app.audit.AuditAction;
 import com.example.app.audit.AuditLog;
 import com.example.app.common.ApiPaths;
+import com.example.app.common.Messages;
 import com.example.app.common.Problems;
 import com.example.app.ratelimit.RateLimit;
 import com.example.app.user.RolePermissions;
@@ -66,6 +67,7 @@ public class AuthController {
   private final Clock clock;
   private final RolePermissions rolePermissions;
   private final AuditLog audit;
+  private final Messages messages;
   private final SecurityContextRepository contextRepository =
       new HttpSessionSecurityContextRepository();
   private final SecurityContextHolderStrategy contextHolder =
@@ -83,6 +85,7 @@ public class AuthController {
       UserMapper users,
       RolePermissions rolePermissions,
       AuditLog audit,
+      Messages messages,
       Clock clock) {
     this.authenticationManager = authenticationManager;
     this.sessionStrategy = sessionStrategy;
@@ -95,6 +98,7 @@ public class AuthController {
     this.users = users;
     this.rolePermissions = rolePermissions;
     this.audit = audit;
+    this.messages = messages;
     this.clock = clock;
   }
 
@@ -217,7 +221,7 @@ public class AuthController {
   @ExceptionHandler(PasskeyRejectedException.class)
   ResponseEntity<ProblemDetail> handlePasskeyRejected(PasskeyRejectedException e) {
     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-        .body(Problems.of(HttpStatus.UNAUTHORIZED, Problems.INVALID_CREDENTIALS, e.getMessage()));
+        .body(Problems.of(HttpStatus.UNAUTHORIZED, Problems.INVALID_CREDENTIALS, messages.get(e)));
   }
 
   @Operation(summary = "The logged-in user")
@@ -234,7 +238,7 @@ public class AuthController {
             Problems.of(
                 HttpStatus.TOO_MANY_REQUESTS,
                 Problems.TOO_MANY_REQUESTS,
-                "Too many failed attempts. Try again later."));
+                messages.get("error.tooManyFailedAttempts")));
   }
 
   @ExceptionHandler({BadCredentialsException.class, AuthenticationException.class})
@@ -245,7 +249,7 @@ public class AuthController {
             Problems.of(
                 HttpStatus.UNAUTHORIZED,
                 Problems.INVALID_CREDENTIALS,
-                "Invalid email or password."));
+                messages.get("error.invalidCredentials")));
   }
 
   /**
@@ -276,7 +280,7 @@ public class AuthController {
   @ExceptionHandler(MfaRequiredException.class)
   ResponseEntity<ProblemDetail> handleMfaRequired(MfaRequiredException e) {
     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-        .body(Problems.of(HttpStatus.UNAUTHORIZED, Problems.MFA_REQUIRED, e.getMessage()));
+        .body(Problems.of(HttpStatus.UNAUTHORIZED, Problems.MFA_REQUIRED, messages.get(e)));
   }
 
   private void startSession(

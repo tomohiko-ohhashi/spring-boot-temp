@@ -29,7 +29,7 @@ public final class AuthDtos {
       @NotBlank @Email @Size(max = 254) String email,
       @NotBlank @Size(min = 12, max = 128) String password,
       @NotBlank @Size(max = 100) String displayName,
-      @AssertTrue(message = "Agree to the terms of service and privacy policy.")
+      @AssertTrue(message = "{validation.agreeToTerms}")
           @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
           boolean acceptTerms) {}
 

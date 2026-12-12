@@ -1,6 +1,7 @@
 package com.example.app.ratelimit;
 
 import com.example.app.auth.AppUserPrincipal;
+import com.example.app.common.Durations;
 import com.example.app.common.TooManyRequestsException;
 import com.example.app.ratelimit.RateLimitProperties.By;
 import com.example.app.ratelimit.RateLimitProperties.Policy;
@@ -61,7 +62,7 @@ public class RateLimiter {
     Duration wait = acquire(policyName, policy, subject(policy.by(), request));
     if (wait != null) {
       throw new TooManyRequestsException(
-          "Too many requests. Try again in " + inWords(wait) + ".", wait);
+          wait, "error.tooManyRequests.retryIn", Durations.roundedUp(wait));
     }
   }
 
@@ -91,23 +92,6 @@ public class RateLimiter {
       log.warn("Rate limit {} not checked, Valkey unavailable: {}", name, e.getMessage());
       return null;
     }
-  }
-
-  /** "20 seconds", "3 minutes", "2 hours": rounded up, so the user never comes back too early. */
-  static String inWords(Duration wait) {
-    long seconds = Math.max(1, (wait.toMillis() + 999) / 1000);
-    if (seconds < 60) {
-      return plural(seconds, "second");
-    }
-    long minutes = (seconds + 59) / 60;
-    if (minutes < 60) {
-      return plural(minutes, "minute");
-    }
-    return plural((minutes + 59) / 60, "hour");
-  }
-
-  private static String plural(long n, String unit) {
-    return n + " " + unit + (n == 1 ? "" : "s");
   }
 
   private static String subject(By by, HttpServletRequest request) {

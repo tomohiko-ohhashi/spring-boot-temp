@@ -3,10 +3,11 @@
 <html data-th-replace="~{mail/layout.html :: layout(~{::content})}">
 <body>
 <div data-th-fragment="content">
-  <p style="margin:0 0 16px;">Hello <span data-th-text="${name}">Ada</span>,</p>
+  <p style="margin:0 0 16px;" data-th-text="#{mail.hello(${name})}">Hello Ada,</p>
   <p style="margin:0;" data-th-text="${message}">Two-factor authentication was turned on.</p>
-  <p style="margin:16px 0 0;">If this was not you, reset your password right away.</p>
-  <table data-th-replace="~{mail/parts.html :: button(${resetUrl}, 'Reset your password')}"></table>
+  <p style="margin:16px 0 0;" data-th-text="#{mail.securityNotice.notYou}">If this was not you,
+    reset your password right away.</p>
+  <table data-th-replace="~{mail/parts.html :: button(${resetUrl}, #{mail.securityNotice.button})}"></table>
 </div>
 </body>
 </html>

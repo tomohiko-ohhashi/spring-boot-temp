@@ -8,8 +8,6 @@ import com.example.app.auth.MfaMapper.StoredSecret;
 import com.example.app.common.ConflictException;
 import com.example.app.common.InvalidFieldException;
 import com.example.app.config.SecurityProperties;
-import com.example.app.mail.Mailer;
-import com.example.app.notification.NotificationService;
 import com.example.app.user.User;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -19,7 +17,6 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
@@ -50,14 +47,10 @@ public class MfaService {
 
   private static final SecureRandom RANDOM = new SecureRandom();
 
-  /** Where in-app security notices point: the page with these settings. */
-  private static final String ACCOUNT_PAGE = "/account";
-
   private final MfaMapper mfa;
   private final MfaSecretCipher cipher;
   private final CurrentPasswordCheck passwordCheck;
-  private final Mailer mailer;
-  private final NotificationService notifications;
+  private final SecurityNotices notices;
   private final SecurityProperties properties;
   private final Clock clock;
   private final AuditLog audit;
@@ -66,16 +59,14 @@ public class MfaService {
       MfaMapper mfa,
       MfaSecretCipher cipher,
       CurrentPasswordCheck passwordCheck,
-      Mailer mailer,
-      NotificationService notifications,
+      SecurityNotices notices,
       SecurityProperties properties,
       Clock clock,
       AuditLog audit) {
     this.mfa = mfa;
     this.cipher = cipher;
     this.passwordCheck = passwordCheck;
-    this.mailer = mailer;
-    this.notifications = notifications;
+    this.notices = notices;
     this.properties = properties;
     this.clock = clock;
     this.audit = audit;
@@ -115,7 +106,7 @@ public class MfaService {
   @Transactional
   List<String> enable(User user, String code) {
     StoredSecret stored =
-        mfa.find(user.id()).orElseThrow(() -> new ConflictException("Start the setup first."));
+        mfa.find(user.id()).orElseThrow(() -> new ConflictException("error.mfa.startSetupFirst"));
     if (stored.enabledAt() != null) {
       throw alreadyOn();
     }
@@ -129,10 +120,7 @@ public class MfaService {
     }
     List<String> codes = replaceBackupCodes(user.id());
     audit.event(AuditAction.MFA_ENABLED).target("user", user.id()).record();
-    notify(
-        user,
-        "Two-factor authentication is on",
-        "Logging in to your account now also asks for a code from your authenticator app.");
+    notices.send(user, "mfaEnabled");
     return codes;
   }
 
@@ -140,14 +128,11 @@ public class MfaService {
   void disable(UUID userId, String currentPassword, String clientIp) {
     User user = passwordCheck.check(userId, currentPassword, clientIp);
     if (!mfa.isEnabled(userId)) {
-      throw new ConflictException("Two-factor authentication is already off.");
+      throw new ConflictException("error.mfa.alreadyOff");
     }
     mfa.delete(userId);
     audit.event(AuditAction.MFA_DISABLED).target("user", userId).record();
-    notify(
-        user,
-        "Two-factor authentication was turned off",
-        "Logging in to your account now needs only your password.");
+    notices.send(user, "mfaDisabled");
   }
 
   /** Replaces every backup code, used or not, e.g. when they run low or were seen by someone. */
@@ -155,7 +140,7 @@ public class MfaService {
   List<String> regenerateBackupCodes(UUID userId, String currentPassword, String clientIp) {
     passwordCheck.check(userId, currentPassword, clientIp);
     if (!mfa.isEnabled(userId)) {
-      throw new ConflictException("Turn on two-factor authentication first.");
+      throw new ConflictException("error.mfa.turnOnFirst");
     }
     audit.event(AuditAction.BACKUP_CODES_REPLACED).target("user", userId).record();
     return replaceBackupCodes(userId);
@@ -168,7 +153,7 @@ public class MfaService {
   @Transactional
   public void turnOffForUser(User user) {
     if (!mfa.isEnabled(user.id())) {
-      throw new ConflictException("Two-factor authentication is already off for this user.");
+      throw new ConflictException("error.mfa.alreadyOffForUser");
     }
     mfa.delete(user.id());
     audit
@@ -176,11 +161,7 @@ public class MfaService {
         .target("user", user.id())
         .detail("email", user.email())
         .record();
-    notify(
-        user,
-        "Two-factor authentication was turned off",
-        "An administrator turned off two-factor authentication for your account. Logging in now"
-            + " needs only your password.");
+    notices.send(user, "mfaResetByAdmin");
   }
 
   /**
@@ -203,7 +184,7 @@ public class MfaService {
   }
 
   static InvalidFieldException wrongCode() {
-    return new InvalidFieldException(CODE, "The code is not correct.");
+    return new InvalidFieldException(CODE, "error.mfa.wrongCode");
   }
 
   private List<String> replaceBackupCodes(UUID userId) {
@@ -217,18 +198,6 @@ public class MfaService {
     mfa.deleteBackupCodes(userId);
     mfa.insertBackupCodes(userId, hashes);
     return codes;
-  }
-
-  private void notify(User user, String subject, String what) {
-    notifications.notify(user.id(), subject, what, ACCOUNT_PAGE);
-    mailer.send(
-        user.email(),
-        subject,
-        "security-notice",
-        Map.of(
-            "name", user.displayName(),
-            "message", what,
-            "resetUrl", mailer.page("/forgot-password")));
   }
 
   private static String newBackupCode() {
@@ -253,6 +222,6 @@ public class MfaService {
   }
 
   private static ConflictException alreadyOn() {
-    return new ConflictException("Two-factor authentication is already on.");
+    return new ConflictException("error.mfa.alreadyOn");
   }
 }

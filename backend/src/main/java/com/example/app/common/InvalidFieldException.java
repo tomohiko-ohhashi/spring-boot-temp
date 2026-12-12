@@ -5,12 +5,15 @@ package com.example.app.common;
  * address that is already the user's). Answered like a failed {@code @Valid}: 400 {@code
  * validation-failed} with {@code errors: {field: message}}, so forms show it under the field.
  */
-public class InvalidFieldException extends RuntimeException {
+public class InvalidFieldException extends LocalizedException {
 
   private final String field;
 
-  public InvalidFieldException(String field, String message) {
-    super(message);
+  /**
+   * @param code the key in {@code messages.properties}
+   */
+  public InvalidFieldException(String field, String code, Object... arguments) {
+    super(code, arguments);
     this.field = field;
   }
 

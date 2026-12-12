@@ -2,11 +2,12 @@
 <html data-th-replace="~{mail/layout.html :: layout(~{::content})}">
 <body>
 <div data-th-fragment="content">
-  <p style="margin:0 0 16px;">Hello <span data-th-text="${name}">Ada</span>,</p>
-  <p style="margin:0;">Confirm your email address to finish setting up your account.</p>
-  <table data-th-replace="~{mail/parts.html :: button(${link}, 'Confirm email address')}"></table>
-  <p style="margin:0;">The link works once and expires in <span data-th-text="${expiresIn}">24 hours</span>.
-    If you did not create an account, you can ignore this email.</p>
+  <p style="margin:0 0 16px;" data-th-text="#{mail.hello(${name})}">Hello Ada,</p>
+  <p style="margin:0;" data-th-text="#{mail.verifyEmail.intro}">Confirm your email address to
+    finish setting up your account.</p>
+  <table data-th-replace="~{mail/parts.html :: button(${link}, #{mail.verifyEmail.button})}"></table>
+  <p style="margin:0;" data-th-text="#{mail.verifyEmail.expiry(${expiresIn})}">The link works once
+    and expires in 24 hours. If you did not create an account, you can ignore this email.</p>
   <p data-th-replace="~{mail/parts.html :: fallback(${link})}"></p>
 </div>
 </body>

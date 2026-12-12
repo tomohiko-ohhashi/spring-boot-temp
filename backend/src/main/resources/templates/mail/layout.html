@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--/* The frame around every email. Email clients ignore <style> blocks and most modern CSS, so
      everything is a table with inline styles. Keep it that way. */-->
-<html lang="en" data-th-fragment="layout(content)">
+<html lang="en" data-th-lang="${#locale.language}" data-th-fragment="layout(content)">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -29,9 +29,8 @@
           </tr>
           <tr>
             <td style="padding:16px 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Hiragino Sans','Noto Sans JP',sans-serif;font-size:12px;line-height:1.5;color:#71717a;">
-              This email was sent to <span data-th-text="${to}">you@example.com</span> because it is the
-              address of your <a data-th-href="${siteUrl}" data-th-text="${appName}"
-              style="color:#71717a;">App</a> account.
+              <span data-th-text="#{mail.footer(${to}, ${appName})}">This email was sent to
+                you@example.com because it is the address of your App account.</span>
             </td>
           </tr>
         </table>

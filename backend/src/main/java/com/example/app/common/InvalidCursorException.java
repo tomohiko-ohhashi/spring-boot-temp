@@ -1,9 +1,9 @@
 package com.example.app.common;
 
 /** Thrown when a paging cursor cannot be decoded. */
-public class InvalidCursorException extends RuntimeException {
+public class InvalidCursorException extends LocalizedException {
 
   public InvalidCursorException() {
-    super("The cursor is not valid. Pass back the nextCursor value the API returned.");
+    super("error.invalidCursor");
   }
 }

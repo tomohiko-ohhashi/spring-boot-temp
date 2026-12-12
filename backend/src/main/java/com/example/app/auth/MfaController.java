@@ -65,7 +65,7 @@ public class MfaController {
     var user =
         users
             .findById(principal.id())
-            .orElseThrow(() -> new NotFoundException("Account not found."));
+            .orElseThrow(() -> new NotFoundException("error.notFound.account"));
     return new BackupCodesResponse(mfa.enable(user, body.code()));
   }
 

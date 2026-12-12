@@ -1,6 +1,6 @@
-Hello [(${name})],
+[(#{mail.hello(${name})})]
 
 [(${message})]
 
-If this was not you, reset your password right away: [(${resetUrl})]
+[(#{mail.securityNotice.notYou})] [(${resetUrl})]
 [# th:insert="~{mail/footer.txt}" /]

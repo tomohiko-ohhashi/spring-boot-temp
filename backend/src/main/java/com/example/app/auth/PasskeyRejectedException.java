@@ -1,9 +1,12 @@
 package com.example.app.auth;
 
+import com.example.app.common.LocalizedException;
+
 /** A passkey login did not check out, or its user cannot log in. */
-class PasskeyRejectedException extends RuntimeException {
+class PasskeyRejectedException extends LocalizedException {
 
   PasskeyRejectedException(Throwable cause) {
-    super("This passkey cannot be used to log in.", cause);
+    super("error.passkey.rejected");
+    initCause(cause);
   }
 }

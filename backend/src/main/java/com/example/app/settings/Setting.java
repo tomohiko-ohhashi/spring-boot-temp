@@ -89,7 +89,7 @@ public enum Setting {
       case BOOLEAN -> {
         String lower = trimmed.toLowerCase(Locale.ROOT);
         if (!lower.equals("true") && !lower.equals("false")) {
-          throw invalid("must be true or false");
+          throw invalid("error.setting.boolean");
         }
         yield lower;
       }
@@ -98,26 +98,26 @@ public enum Setting {
         try {
           number = Integer.parseInt(trimmed);
         } catch (NumberFormatException e) {
-          throw invalid("must be a whole number");
+          throw invalid("error.setting.integer");
         }
         if (number < MIN_INTEGER || number > MAX_INTEGER) {
-          throw invalid("must be between " + MIN_INTEGER + " and " + MAX_INTEGER);
+          throw invalid("error.setting.range", MIN_INTEGER, MAX_INTEGER);
         }
         yield Integer.toString(number);
       }
       case TEXT -> {
         if (trimmed.length() > MAX_TEXT_LENGTH) {
-          throw invalid("must be at most " + MAX_TEXT_LENGTH + " characters");
+          throw invalid("error.setting.tooLong", MAX_TEXT_LENGTH);
         }
         if (trimmed.chars().anyMatch(Character::isISOControl)) {
-          throw invalid("must be one line");
+          throw invalid("error.setting.oneLine");
         }
         yield trimmed;
       }
     };
   }
 
-  private static InvalidFieldException invalid(String message) {
-    return new InvalidFieldException("value", message);
+  private static InvalidFieldException invalid(String code, Object... arguments) {
+    return new InvalidFieldException("value", code, arguments);
   }
 }

@@ -100,10 +100,10 @@ class SettingsAdminService {
   }
 
   private static Setting setting(String key) {
-    return Setting.forKey(key).orElseThrow(() -> new NotFoundException("No such setting."));
+    return Setting.forKey(key).orElseThrow(() -> new NotFoundException("error.notFound.setting"));
   }
 
   private static ConflictException stale() {
-    return new ConflictException("Someone else changed this setting. Reload it and try again.");
+    return new ConflictException("error.setting.changed");
   }
 }

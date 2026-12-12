@@ -1,9 +1,11 @@
 package com.example.app.auth;
 
+import com.example.app.common.LocalizedException;
+
 /** The password was right, and the account also needs a code from the authenticator app. */
-class MfaRequiredException extends RuntimeException {
+class MfaRequiredException extends LocalizedException {
 
   MfaRequiredException() {
-    super("Enter the code from your authenticator app.");
+    super("error.mfa.required");
   }
 }

@@ -1,5 +1,6 @@
 package com.example.app.config;
 
+import com.example.app.common.Messages;
 import com.example.app.common.Problems;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -24,9 +25,11 @@ import tools.jackson.databind.json.JsonMapper;
 class ProblemResponseWriter implements AuthenticationEntryPoint, AccessDeniedHandler {
 
   private final JsonMapper json;
+  private final Messages messages;
 
-  ProblemResponseWriter(JsonMapper json) {
+  ProblemResponseWriter(JsonMapper json, Messages messages) {
     this.json = json;
+    this.messages = messages;
   }
 
   /** No session (or it expired). */
@@ -39,7 +42,10 @@ class ProblemResponseWriter implements AuthenticationEntryPoint, AccessDeniedHan
     write(
         request,
         response,
-        Problems.of(HttpStatus.UNAUTHORIZED, Problems.UNAUTHENTICATED, "Log in to continue."));
+        Problems.of(
+            HttpStatus.UNAUTHORIZED,
+            Problems.UNAUTHENTICATED,
+            messages.get("error.unauthenticated")));
   }
 
   /** Logged in but not allowed, or the CSRF token is missing or wrong. */
@@ -54,10 +60,9 @@ class ProblemResponseWriter implements AuthenticationEntryPoint, AccessDeniedHan
             ? Problems.of(
                 HttpStatus.FORBIDDEN,
                 Problems.CSRF_TOKEN_INVALID,
-                "Missing or invalid CSRF token. Read the XSRF-TOKEN cookie and send it as"
-                    + " X-XSRF-TOKEN.")
+                messages.get("error.csrfTokenInvalid"))
             : Problems.of(
-                HttpStatus.FORBIDDEN, Problems.FORBIDDEN, "You are not allowed to do this.");
+                HttpStatus.FORBIDDEN, Problems.FORBIDDEN, messages.get("error.forbidden"));
     write(request, response, problem);
   }
 

@@ -9,8 +9,6 @@ import com.example.app.common.ConflictException;
 import com.example.app.common.InvalidFieldException;
 import com.example.app.common.NotFoundException;
 import com.example.app.config.SecurityProperties;
-import com.example.app.mail.Mailer;
-import com.example.app.notification.NotificationService;
 import com.example.app.user.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -58,15 +56,11 @@ class PasskeyService {
 
   private static final String CREDENTIAL = "credential";
 
-  /** Where in-app security notices point: the page with these settings. */
-  private static final String ACCOUNT_PAGE = "/account";
-
   private final Webauthn4JRelyingPartyOperations relyingParty;
   private final PasskeyMapper passkeys;
   private final PasskeyJson json;
   private final CurrentPasswordCheck passwordCheck;
-  private final Mailer mailer;
-  private final NotificationService notifications;
+  private final SecurityNotices notices;
   private final PublicKeyCredentialCreationOptionsRepository creationOptions =
       new HttpSessionPublicKeyCredentialCreationOptionsRepository();
   private final PublicKeyCredentialRequestOptionsRepository requestOptions =
@@ -77,15 +71,13 @@ class PasskeyService {
       PasskeyMapper passkeys,
       PasskeyJson json,
       CurrentPasswordCheck passwordCheck,
-      Mailer mailer,
-      NotificationService notifications,
+      SecurityNotices notices,
       SecurityProperties properties,
       AuditLog audit) {
     this.passkeys = passkeys;
     this.json = json;
     this.passwordCheck = passwordCheck;
-    this.mailer = mailer;
-    this.notifications = notifications;
+    this.notices = notices;
     this.relyingParty =
         new Webauthn4JRelyingPartyOperations(
             new PasskeyRepositories.UserEntities(passkeys),
@@ -149,7 +141,7 @@ class PasskeyService {
     PublicKeyCredentialCreationOptions options = creationOptions.load(request);
     creationOptions.save(request, response, null);
     if (options == null || !options.getUser().getName().equals(user.email())) {
-      throw new ConflictException("The passkey prompt expired. Start again.");
+      throw new ConflictException("error.passkey.expired");
     }
     byte[] credentialId;
     try {
@@ -162,7 +154,7 @@ class PasskeyService {
               .getCredentialId()
               .getBytes();
     } catch (RuntimeException e) {
-      throw new InvalidFieldException(CREDENTIAL, "The passkey could not be checked. Try again.");
+      throw new InvalidFieldException(CREDENTIAL, "error.passkey.notChecked");
     }
     Passkey saved =
         passkeys
@@ -173,7 +165,7 @@ class PasskeyService {
         .target("user", user.id())
         .detail("label", label.trim())
         .record();
-    notify(user, "A passkey was added", "A passkey named \"" + label.trim() + "\" was added.");
+    notices.send(user, "passkeyAdded", label.trim());
     return toResponse(saved);
   }
 
@@ -189,7 +181,7 @@ class PasskeyService {
       throw notFound();
     }
     audit.event(AuditAction.PASSKEY_REMOVED).target("user", user.id()).record();
-    notify(user, "A passkey was removed", "A passkey can no longer be used to log in.");
+    notices.send(user, "passkeyRemoved");
   }
 
   /**
@@ -231,18 +223,6 @@ class PasskeyService {
     return userEntity.getName();
   }
 
-  private void notify(User user, String subject, String what) {
-    notifications.notify(user.id(), subject, what, ACCOUNT_PAGE);
-    mailer.send(
-        user.email(),
-        subject,
-        "security-notice",
-        Map.of(
-            "name", user.displayName(),
-            "message", what,
-            "resetUrl", mailer.page("/forgot-password")));
-  }
-
   private static PasskeyResponse toResponse(Passkey passkey) {
     return new PasskeyResponse(
         new Bytes(passkey.credentialId()).toBase64UrlString(),
@@ -253,6 +233,6 @@ class PasskeyService {
   }
 
   private static NotFoundException notFound() {
-    return new NotFoundException("Passkey not found.");
+    return new NotFoundException("error.notFound.passkey");
   }
 }

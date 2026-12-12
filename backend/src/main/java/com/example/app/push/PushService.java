@@ -101,20 +101,20 @@ public class PushService {
       @Nullable String userAgent) {
     String key = keys.publicKeyText();
     if (key == null) {
-      throw new ConflictException("Push notifications are not set up on this server.");
+      throw new ConflictException("error.push.notSetUp");
     }
     try {
       sender.checkEndpoint(endpoint);
     } catch (IllegalArgumentException e) {
-      throw new InvalidFieldException("endpoint", "Not a supported push service.");
+      throw new InvalidFieldException("endpoint", "error.push.unsupportedService");
     }
     try {
       VapidKeys.publicKey(p256dh); // a real point on P-256
     } catch (IllegalArgumentException e) {
-      throw new InvalidFieldException("p256dh", "Not a P-256 public key.");
+      throw new InvalidFieldException("p256dh", "error.push.badKey");
     }
     if (decodedLength(auth) != 16) {
-      throw new InvalidFieldException("auth", "Not a 16-byte secret.");
+      throw new InvalidFieldException("auth", "error.push.badSecret");
     }
     subscriptions.upsert(userId, endpoint, p256dh, auth, key, sessionHandle, userAgent);
   }

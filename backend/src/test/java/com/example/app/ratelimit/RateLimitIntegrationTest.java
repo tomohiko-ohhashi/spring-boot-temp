@@ -108,15 +108,6 @@ class RateLimitIntegrationTest {
   }
 
   @Test
-  void theWaitIsSaidInWordsRoundedUp() {
-    assertThat(RateLimiter.inWords(Duration.ofMillis(200))).isEqualTo("1 second");
-    assertThat(RateLimiter.inWords(Duration.ofSeconds(59))).isEqualTo("59 seconds");
-    assertThat(RateLimiter.inWords(Duration.ofSeconds(61))).isEqualTo("2 minutes");
-    assertThat(RateLimiter.inWords(Duration.ofMinutes(60))).isEqualTo("1 hour");
-    assertThat(RateLimiter.inWords(Duration.ofMinutes(61))).isEqualTo("2 hours");
-  }
-
-  @Test
   void offMeansOff() {
     limiter.setEnabled(false);
     ApiClient client = new ApiClient(port, uniqueIp());

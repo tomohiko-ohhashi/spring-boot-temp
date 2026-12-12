@@ -4,11 +4,12 @@ import com.example.app.audit.AuditAction;
 import com.example.app.audit.AuditLog;
 import com.example.app.common.ConflictException;
 import com.example.app.common.ForbiddenException;
+import com.example.app.common.Languages;
+import com.example.app.common.Messages;
 import com.example.app.notification.NotificationService;
 import com.example.app.settings.Setting;
 import com.example.app.settings.Settings;
 import com.example.app.terms.TermsService;
-import com.example.app.user.Languages;
 import com.example.app.user.Role;
 import com.example.app.user.User;
 import com.example.app.user.UserMapper;
@@ -29,6 +30,7 @@ class RegistrationService {
   private final PasswordEncoder passwordEncoder;
   private final TermsService terms;
   private final NotificationService notifications;
+  private final Messages messages;
   private final AuditLog audit;
   private final Settings settings;
 
@@ -37,12 +39,14 @@ class RegistrationService {
       PasswordEncoder passwordEncoder,
       TermsService terms,
       NotificationService notifications,
+      Messages messages,
       AuditLog audit,
       Settings settings) {
     this.users = users;
     this.passwordEncoder = passwordEncoder;
     this.terms = terms;
     this.notifications = notifications;
+    this.messages = messages;
     this.audit = audit;
     this.settings = settings;
   }
@@ -54,7 +58,7 @@ class RegistrationService {
   @Transactional
   User register(AuthDtos.RegisterRequest request) {
     if (!settings.isOn(Setting.SIGN_UP_OPEN)) {
-      throw new ForbiddenException("Sign-up is closed for now.");
+      throw new ForbiddenException("error.signUpClosed");
     }
     String email = request.email().trim().toLowerCase(Locale.ROOT);
     if (users.existsByEmail(email)) {
@@ -80,15 +84,16 @@ class RegistrationService {
         .actor(user.id(), user.email())
         .target("user", user.id())
         .record();
+    Locale locale = Languages.locale(user.locale());
     notifications.notify(
         user.id(),
-        "Welcome, " + user.displayName(),
-        "Your notifications appear here. Start by writing your first note.",
+        messages.get(locale, "notice.welcome.title", user.displayName()),
+        messages.get(locale, "notice.welcome.body"),
         WELCOME_LINK);
     return user;
   }
 
   private static ConflictException alreadyRegistered() {
-    return new ConflictException("That email address is already registered.");
+    return new ConflictException("error.emailTaken");
   }
 }

@@ -67,7 +67,7 @@ class AdminUserService {
 
   /** Logs the user out everywhere, e.g. after a lost phone. Use the account page for yourself. */
   void endSessions(UUID actorId, UUID userId) {
-    User user = find(actorId, userId, "Use the account page to log out your own devices.");
+    User user = find(actorId, userId, "error.admin.self.devices");
     deviceSessions.endAllExcept(user.email(), null);
     targeting(AuditAction.USER_SESSIONS_ENDED, user).record();
   }
@@ -78,12 +78,12 @@ class AdminUserService {
    */
   @Transactional
   void sendPasswordReset(UUID actorId, UUID userId) {
-    User user = find(actorId, userId, "Use the account page to change your own password.");
+    User user = find(actorId, userId, "error.admin.self.password");
     if (!user.enabled()) {
-      throw new ConflictException("This user is disabled. Enable them first.");
+      throw new ConflictException("error.admin.userDisabled");
     }
     if (!passwordReset.sendLink(user)) {
-      throw new TooManyRequestsException("A link was sent a moment ago. Try again later.");
+      throw new TooManyRequestsException("error.linkJustSent");
     }
     targeting(AuditAction.USER_PASSWORD_RESET_SENT, user).record();
   }
@@ -99,14 +99,14 @@ class AdminUserService {
    */
   @Transactional
   void turnOffMfa(UUID actorId, UUID userId) {
-    User user = find(actorId, userId, "Use the account page for your own two-factor settings.");
+    User user = find(actorId, userId, "error.admin.self.mfa");
     mfa.turnOffForUser(user);
     deviceSessions.endAllExcept(user.email(), null);
   }
 
   @Transactional
   User changeRole(UUID actorId, UUID userId, Role role) {
-    User user = find(actorId, userId, "You cannot change your own role.");
+    User user = find(actorId, userId, "error.admin.self.role");
     if (user.role() == role) {
       return user;
     }
@@ -124,7 +124,7 @@ class AdminUserService {
 
   @Transactional
   User setEnabled(UUID actorId, UUID userId, boolean enabled) {
-    User user = find(actorId, userId, "You cannot disable yourself.");
+    User user = find(actorId, userId, "error.admin.self.disable");
     if (user.enabled() == enabled) {
       return user;
     }
@@ -145,9 +145,9 @@ class AdminUserService {
     return audit.event(action).target("user", user.id()).detail("email", user.email());
   }
 
-  private User find(UUID actorId, UUID userId, String selfMessage) {
+  private User find(UUID actorId, UUID userId, String selfMessageCode) {
     if (actorId.equals(userId)) {
-      throw new ConflictException(selfMessage);
+      throw new ConflictException(selfMessageCode);
     }
     return users.findById(userId).orElseThrow(this::notFound);
   }
@@ -155,7 +155,7 @@ class AdminUserService {
   /** Someone must always be able to manage users. */
   private void ensureNotLastAdmin() {
     if (users.countEnabledByRole(Role.ADMIN) <= 1) {
-      throw new ConflictException("This is the last admin. Make someone else an admin first.");
+      throw new ConflictException("error.admin.lastAdmin");
     }
   }
 
@@ -165,6 +165,6 @@ class AdminUserService {
   }
 
   private NotFoundException notFound() {
-    return new NotFoundException("User not found.");
+    return new NotFoundException("error.notFound.user");
   }
 }
