@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -62,6 +63,35 @@ public final class ProductAdminDtos {
           product.version());
     }
   }
+
+  /**
+   * What a CSV import did, or would do: {@code applied} is true only when it saved, which needs a
+   * file without errors and {@code dryRun=false}. The counts are the plan either way.
+   *
+   * @param rows data lines in the file
+   * @param created new SKUs
+   * @param updated SKUs whose name, price or selling flag differ
+   * @param unchanged SKUs already exactly as in the file
+   * @param errorCount every error; {@code errors} lists the first {@value
+   *     ProductCsvService#MAX_ERRORS}
+   */
+  public record ProductImportResponse(
+      int rows,
+      int created,
+      int updated,
+      int unchanged,
+      int errorCount,
+      List<ProductImportError> errors,
+      boolean applied) {}
+
+  /**
+   * One thing to fix in the file.
+   *
+   * @param line the spreadsheet row (the header is row 1)
+   * @param sku the SKU as typed on that line, to find it
+   * @param field the CSV column
+   */
+  public record ProductImportError(long line, String sku, String field, String message) {}
 
   /** Search box text; matches SKU or name, case-insensitively. */
   public record ProductSearch(@Nullable @Size(max = 100) String q) {}

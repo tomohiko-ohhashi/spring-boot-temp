@@ -1,10 +1,12 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { DownloadIcon, UploadIcon } from "lucide-react";
 import { toast } from "sonner";
+import { ProductImportCard } from "@/components/admin/product-import-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -21,6 +23,7 @@ import { ApiError } from "@/lib/api/problem";
 import {
   type AdminProduct,
   type ProductInput,
+  productsCsvUrl,
   useAdminProducts,
   useCreateProduct,
   useUpdateProduct,
@@ -38,6 +41,7 @@ export function AdminProductsView() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const [editing, setEditing] = useState<AdminProduct | "new" | null>(null);
+  const [importing, setImporting] = useState(false);
   const products = useAdminProducts(query, page);
 
   if (products.isError) {
@@ -74,8 +78,18 @@ export function AdminProductsView() {
             {m.admin.search}
           </Button>
         </form>
+        <a href={productsCsvUrl} download className={buttonVariants({ variant: "outline" })}>
+          <DownloadIcon aria-hidden />
+          {t.exportCsv}
+        </a>
+        <Button variant="outline" onClick={() => setImporting(true)}>
+          <UploadIcon aria-hidden />
+          {t.importCsv}
+        </Button>
         <Button onClick={() => setEditing("new")}>{t.new}</Button>
       </div>
+
+      {importing && <ProductImportCard onDone={() => setImporting(false)} />}
 
       {editing && (
         <ProductForm

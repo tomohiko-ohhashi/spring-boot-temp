@@ -35,6 +35,8 @@ public enum AuditAction {
   // Admins acting on everyone
   PRODUCT_CREATED,
   PRODUCT_UPDATED,
+  PRODUCTS_EXPORTED,
+  PRODUCTS_IMPORTED,
   NOTICE_SENT,
   SETTING_CHANGED,
   SETTING_RESET

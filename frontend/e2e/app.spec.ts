@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { linkInLatestEmail } from "./mailbox";
 import { totp } from "./totp";
@@ -353,6 +354,48 @@ test("an admin adds a product, then stops selling it", async ({ page }) => {
   await page.getByRole("link", { name: "Shop", exact: true }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Coffee mug" })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
+});
+
+test("an admin exports the products as CSV, then imports a file after fixing it", async ({
+  page,
+}) => {
+  const sku = `CSV-${Date.now()}`;
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("admin@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("admin-password");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+  await page.goto("/admin/products");
+
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Export CSV" }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe("products.csv");
+  const exported = await readFile(await download.path(), "utf8");
+  expect(exported).toMatch(/^\uFEFFsku,name,price,active\r\n/);
+  expect(exported).toContain("\r\nMUG-001,Coffee mug,");
+
+  await page.getByRole("button", { name: "Import CSV" }).click();
+  const file = (body: string) => ({
+    name: "products.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(`sku,name,price,active\n${body}\n`),
+  });
+  await page.getByLabel("CSV file").setInputFiles(file(`${sku},Imported kettle,"1,200",true`));
+  await expect(page.getByText("1 problem to fix. Nothing was saved.")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: sku })).toContainText(
+    "Use a whole number without commas.",
+  );
+  await expect(page.getByRole("button", { name: "Import 0 changes" })).toBeDisabled();
+
+  await page.getByLabel("CSV file").setInputFiles(file(`${sku},Imported kettle,1200,true`));
+  await expect(page.getByText("1 line: 1 new, 0 changed, 0 unchanged.")).toBeVisible();
+  await page.getByRole("button", { name: "Import 1 change" }).click();
+  await expect(page.getByText("Imported: 1 added, 0 changed.")).toBeVisible();
+
+  await page.getByLabel("Search SKU or name").fill(sku);
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByRole("row").filter({ hasText: sku })).toContainText("Imported kettle");
 });
 
 test("an admin finds a user, emails a reset link and logs them out everywhere", async ({

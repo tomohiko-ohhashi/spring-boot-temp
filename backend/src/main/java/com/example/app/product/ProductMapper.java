@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.cursor.Cursor;
 import org.jspecify.annotations.Nullable;
 
 /** SQL lives in resources/mapper/ProductMapper.xml. */
@@ -28,6 +29,12 @@ public interface ProductMapper {
       @Param("offset") long offset);
 
   long count(@Param("query") @Nullable String query);
+
+  /** Every product, oldest first, read in chunks; use inside a transaction and close it. */
+  Cursor<Product> streamAll();
+
+  /** The products among these SKUs; ones that do not exist are left out. */
+  List<Product> findBySkus(@Param("skus") Collection<String> skus);
 
   Optional<Product> findById(UUID id);
 

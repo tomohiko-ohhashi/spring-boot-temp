@@ -405,6 +405,40 @@ export function useUpdateProduct() {
   });
 }
 
+/** Downloads every product as CSV; a plain link, so the browser saves the file. */
+export const productsCsvUrl = "/api/admin/products/csv";
+
+export type ProductImportResult = components["schemas"]["ProductImportResponse"];
+
+/**
+ * Sends a product CSV. With dryRun the server only checks it and says what would change; without,
+ * it saves when there is no error (all or nothing). Errors in lines come back in the result, not as
+ * a failure; a file that cannot be read at all fails with errors.file.
+ */
+export function useImportProducts() {
+  const invalidate = useInvalidateProducts();
+  return useMutation({
+    mutationFn: async ({ file, dryRun }: { file: File; dryRun: boolean }) =>
+      unwrap(
+        await api.POST("/api/admin/products/csv", {
+          params: { query: { dryRun } },
+          // The generated type says string (binary); the real body is multipart form data.
+          body: { file: "" },
+          bodySerializer: () => {
+            const form = new FormData();
+            form.append("file", file);
+            return form;
+          },
+        }),
+      ),
+    onSuccess: (result) => {
+      if (result.applied) {
+        return invalidate();
+      }
+    },
+  });
+}
+
 export function useCart() {
   return useQuery({
     queryKey: queryKeys.cart,

@@ -47,6 +47,18 @@
     SELECT count(*) FROM products <include refid="matches"/>
   </select>
 
+  <!-- fetchSize makes PostgreSQL send rows in chunks instead of all at once. -->
+  <select id="streamAll" resultType="com.example.app.product.Product" fetchSize="500">
+    SELECT <include refid="columns"/> FROM products ORDER BY created_at, id
+  </select>
+
+  <select id="findBySkus" resultType="com.example.app.product.Product">
+    SELECT <include refid="columns"/>
+    FROM products
+    WHERE sku IN
+    <foreach item="sku" collection="skus" open="(" separator="," close=")">#{sku}</foreach>
+  </select>
+
   <select id="findById" resultType="com.example.app.product.Product">
     SELECT <include refid="columns"/> FROM products WHERE id = #{id}
   </select>

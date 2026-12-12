@@ -12,6 +12,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,7 +40,7 @@ class WebhookIntegrationTest {
 
   @BeforeEach
   void addProduct() {
-    sku = "HOOK-" + UUID.randomUUID().toString().substring(0, 8);
+    sku = "HOOK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
     jdbc.update(
         "INSERT INTO products (sku, name, price, updated_at) VALUES (?, 'Hook test', 1000,"
             + " now() - interval '1 day')",
