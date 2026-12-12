@@ -1,13 +1,14 @@
 # Local development stack.
 #
-#   docker compose up -d                  # PostgreSQL + Valkey + Mailpit + SeaweedFS (for bootRun + npm run dev)
+#   docker compose up -d                  # PostgreSQL + Valkey + Mailpit + SeaweedFS + mock OIDC (for bootRun + npm run dev)
 #   docker compose --profile app up -d --build   # everything: db + backend + frontend
 #   docker compose --profile observability up -d # Grafana with traces and metrics (set OTLP_EXPORT=true)
 #
-# Spring Boot's Docker Compose support also starts `db`, `cache`, `mail` and `storage` on bootRun.
-# Host ports default to 5432 / 6379 / 1025 + 8025 / 8333 / 8080 / 3000; put DB_PORT, CACHE_PORT,
-# MAIL_PORT, MAIL_UI_PORT, STORAGE_PORT, BACKEND_PORT or FRONTEND_PORT in a .env file next to this
-# one to move them
+# Spring Boot's Docker Compose support also starts `db`, `cache`, `mail`, `storage` and `oidc` on
+# bootRun.
+# Host ports default to 5432 / 6379 / 1025 + 8025 / 8333 / 8090 / 8080 / 3000; put DB_PORT,
+# CACHE_PORT, MAIL_PORT, MAIL_UI_PORT, STORAGE_PORT, OIDC_PORT, BACKEND_PORT or FRONTEND_PORT in a
+# .env file next to this one to move them
 # (see .env.example).
 name: app
 
@@ -67,6 +68,16 @@ services:
       timeout: 3s
       retries: 20
 
+  oidc:
+    # A mock OpenID Connect provider for the social login (auth.SocialLogin): its login page
+    # takes any user name, and the claims to send (put "email" and "email_verified": true in them
+    # to make an account). Google and GitHub need real client ids instead.
+    image: ghcr.io/navikt/mock-oauth2-server:8.0.1
+    environment:
+      JSON_CONFIG: '{"interactiveLogin": true}'
+    ports:
+      - "${OIDC_PORT:-8090}:8080"
+
   observability:
     # Grafana's all-in-one OpenTelemetry stack (collector, Tempo for traces, Prometheus for
     # metrics, Loki, Grafana) for trying the backend's traces and metrics locally. Start it with
@@ -112,6 +123,10 @@ services:
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
       # Email links and passkeys use the frontend's address on this machine.
       FRONTEND_PORT: ${FRONTEND_PORT:-3000}
+      # The backend reaches the mock provider by its service name, browsers on this machine by
+      # the published port.
+      OIDC_ISSUER_URI: http://oidc:8080/default
+      OIDC_AUTHORIZATION_URI: http://localhost:${OIDC_PORT:-8090}/default/authorize
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     depends_on:

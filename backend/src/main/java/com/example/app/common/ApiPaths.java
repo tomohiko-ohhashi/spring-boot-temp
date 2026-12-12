@@ -26,6 +26,16 @@ public final class ApiPaths {
   public static final String AUTH_PASSKEY = AUTH + "/passkey";
   public static final String AUTH_PASSKEY_OPTIONS = AUTH_PASSKEY + "/options";
 
+  /**
+   * Social login (Google, GitHub, OpenID Connect). The browser opens {@code START/{provider}}, the
+   * provider sends it back to {@code CALLBACK/{provider}}: register that address with the provider.
+   */
+  public static final String AUTH_SOCIAL = AUTH + "/social";
+
+  public static final String AUTH_SOCIAL_START = AUTH_SOCIAL + "/start";
+  public static final String AUTH_SOCIAL_CALLBACK = AUTH_SOCIAL + "/callback";
+  public static final String AUTH_SOCIAL_CODE = AUTH_SOCIAL + "/code";
+
   /** The logged-in user's own account: profile, password, email address, deletion. */
   public static final String ACCOUNT = API + "/account";
 
@@ -52,6 +62,11 @@ public final class ApiPaths {
 
   public static final String ACCOUNT_PASSKEY_OPTIONS = ACCOUNT_PASSKEYS + "/options";
   public static final String ACCOUNT_PASSKEY = ACCOUNT_PASSKEYS + "/{id}";
+
+  /** Social logins linked to the account. */
+  public static final String ACCOUNT_SOCIAL = ACCOUNT + "/social";
+
+  public static final String ACCOUNT_SOCIAL_PROVIDER = ACCOUNT_SOCIAL + "/{provider}";
 
   public static final String NOTES = API + "/notes";
 

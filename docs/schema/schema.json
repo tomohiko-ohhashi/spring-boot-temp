@@ -138,7 +138,7 @@
     {
       "name": "public.users",
       "type": "BASE TABLE",
-      "comment": "Application users (log in with email + password)",
+      "comment": "Application users (log in with email + password, a passkey or a social login)",
       "columns": [
         {
           "name": "id",
@@ -160,8 +160,8 @@
         {
           "name": "password_hash",
           "type": "varchar(255)",
-          "nullable": false,
-          "comment": "DelegatingPasswordEncoder format, e.g. {bcrypt}..."
+          "nullable": true,
+          "comment": "DelegatingPasswordEncoder format, e.g. {bcrypt}...; NULL: no password (social login only)"
         },
         {
           "name": "role",
@@ -194,7 +194,7 @@
           "name": "last_login_at",
           "type": "timestamp with time zone",
           "nullable": true,
-          "comment": "Last successful password login; NULL if never"
+          "comment": "Last successful login (any method); NULL if never"
         },
         {
           "name": "created_at",
@@ -293,16 +293,6 @@
           "referenced_table": "",
           "columns": [
             "locale"
-          ]
-        },
-        {
-          "name": "users_password_hash_not_null",
-          "type": "n",
-          "def": "NOT NULL password_hash",
-          "table": "public.users",
-          "referenced_table": "",
-          "columns": [
-            "password_hash"
           ]
         },
         {
@@ -3686,6 +3676,153 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.user_identities",
+      "type": "BASE TABLE",
+      "comment": "Social login accounts (Google, GitHub, OpenID Connect) linked to users",
+      "columns": [
+        {
+          "name": "provider",
+          "type": "varchar(32)",
+          "nullable": false,
+          "comment": "Registration id: google, github or oidc (SocialProvider.java)"
+        },
+        {
+          "name": "subject",
+          "type": "varchar(255)",
+          "nullable": false,
+          "comment": "The provider's stable id for the person"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "email",
+          "type": "varchar(254)",
+          "nullable": true,
+          "comment": "The address the provider gave when last used; shown to the user only"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "last_used_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "user_identities_pkey",
+          "def": "CREATE UNIQUE INDEX user_identities_pkey ON public.user_identities USING btree (provider, subject)",
+          "table": "public.user_identities",
+          "columns": [
+            "provider",
+            "subject"
+          ]
+        },
+        {
+          "name": "user_identities_user_provider_key",
+          "def": "CREATE UNIQUE INDEX user_identities_user_provider_key ON public.user_identities USING btree (user_id, provider)",
+          "table": "public.user_identities",
+          "columns": [
+            "user_id",
+            "provider"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "user_identities_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.user_identities",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "user_identities_last_used_at_not_null",
+          "type": "n",
+          "def": "NOT NULL last_used_at",
+          "table": "public.user_identities",
+          "referenced_table": "",
+          "columns": [
+            "last_used_at"
+          ]
+        },
+        {
+          "name": "user_identities_provider_not_null",
+          "type": "n",
+          "def": "NOT NULL provider",
+          "table": "public.user_identities",
+          "referenced_table": "",
+          "columns": [
+            "provider"
+          ]
+        },
+        {
+          "name": "user_identities_subject_not_null",
+          "type": "n",
+          "def": "NOT NULL subject",
+          "table": "public.user_identities",
+          "referenced_table": "",
+          "columns": [
+            "subject"
+          ]
+        },
+        {
+          "name": "user_identities_user_id_not_null",
+          "type": "n",
+          "def": "NOT NULL user_id",
+          "table": "public.user_identities",
+          "referenced_table": "",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "user_identities_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.user_identities",
+          "referenced_table": "public.users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "user_identities_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (provider, subject)",
+          "table": "public.user_identities",
+          "referenced_table": "",
+          "columns": [
+            "provider",
+            "subject"
+          ]
+        },
+        {
+          "name": "user_identities_user_provider_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_id, provider)",
+          "table": "public.user_identities",
+          "referenced_table": "",
+          "columns": [
+            "user_id",
+            "provider"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -3948,6 +4085,19 @@
       ],
       "parent_cardinality": "zero_or_one",
       "def": "FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL"
+    },
+    {
+      "table": "public.user_identities",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
     }
   ],
   "functions": [

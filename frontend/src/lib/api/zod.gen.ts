@@ -69,6 +69,7 @@ export const zUserResponse = z.object({
         'AUDIT_READ',
         'SETTINGS_WRITE'
     ])),
+    hasPassword: z.boolean(),
     emailVerified: z.boolean(),
     enabled: z.boolean(),
     locale: z.enum(['en', 'ja']),
@@ -161,6 +162,10 @@ export const zVerifyEmailRequest = z.object({
     token: z.string().min(1).max(100)
 });
 
+export const zSocialCodeRequest = z.object({
+    code: z.string().min(1).max(20)
+});
+
 export const zRegisterRequest = z.object({
     email: z.email().min(1).max(254),
     password: z.string().min(12).max(128),
@@ -206,6 +211,10 @@ export const zNoticeResponse = z.object({
 
 export const zAcceptTermsRequest = z.object({
     version: z.string().min(1).max(50)
+});
+
+export const zSocialLinkResponse = z.object({
+    url: z.string()
 });
 
 export const zRegisterPasskeyRequest = z.object({
@@ -303,6 +312,15 @@ export const zExchangeRatesResponse = z.object({
     rates: z.record(z.string(), z.number())
 });
 
+export const zSocialProviderResponse = z.object({
+    id: z.enum([
+        'google',
+        'github',
+        'oidc'
+    ]),
+    name: z.string()
+});
+
 export const zCsrfResponse = z.object({
     headerName: z.string(),
     token: z.string()
@@ -374,6 +392,8 @@ export const zAuditEventResponse = z.object({
         'BACKUP_CODES_REPLACED',
         'PASSKEY_ADDED',
         'PASSKEY_REMOVED',
+        'SOCIAL_LOGIN_LINKED',
+        'SOCIAL_LOGIN_UNLINKED',
         'SESSION_ENDED',
         'OTHER_SESSIONS_ENDED',
         'USER_ROLE_CHANGED',
@@ -406,6 +426,18 @@ export const zTermsStatusResponse = z.object({
     version: z.string(),
     accepted: z.boolean(),
     acceptedAt: z.iso.datetime()
+});
+
+export const zSocialLoginResponse = z.object({
+    provider: z.enum([
+        'google',
+        'github',
+        'oidc'
+    ]),
+    name: z.string(),
+    email: z.string(),
+    createdAt: z.iso.datetime(),
+    lastUsedAt: z.iso.datetime()
 });
 
 export const zMfaStatusResponse = z.object({
@@ -640,6 +672,13 @@ export const zVerifyEmailResponse = z.void();
  */
 export const zResendVerificationResponse = z.void();
 
+export const zSocialCodeBody = zSocialCodeRequest;
+
+/**
+ * OK
+ */
+export const zSocialCodeResponse = zUserResponse;
+
 export const zRegisterBody = zRegisterRequest;
 
 /**
@@ -720,6 +759,24 @@ export const zAcceptTermsBody = zAcceptTermsRequest;
  * No Content
  */
 export const zAcceptTermsResponse = z.void();
+
+export const zUnlinkSocialLoginPath = z.object({
+    provider: z.string()
+});
+
+/**
+ * No Content
+ */
+export const zUnlinkSocialLoginResponse = z.void();
+
+export const zLinkSocialLoginPath = z.object({
+    provider: z.string()
+});
+
+/**
+ * OK
+ */
+export const zLinkSocialLoginResponse = zSocialLinkResponse;
 
 /**
  * OK
@@ -846,6 +903,11 @@ export const zGet1Response = zCartResponse;
 /**
  * OK
  */
+export const zSocialProvidersResponse = z.array(zSocialProviderResponse);
+
+/**
+ * OK
+ */
 export const zMeResponse = zUserResponse;
 
 /**
@@ -905,6 +967,8 @@ export const zListAuditEventsQuery = z.object({
         'BACKUP_CODES_REPLACED',
         'PASSKEY_ADDED',
         'PASSKEY_REMOVED',
+        'SOCIAL_LOGIN_LINKED',
+        'SOCIAL_LOGIN_UNLINKED',
         'SESSION_ENDED',
         'OTHER_SESSIONS_ENDED',
         'USER_ROLE_CHANGED',
@@ -931,6 +995,11 @@ export const zListAuditEventsQuery = z.object({
  * OK
  */
 export const zListAuditEventsResponse = zCursorPageAuditEventResponse;
+
+/**
+ * OK
+ */
+export const zSocialLoginsResponse = z.array(zSocialLoginResponse);
 
 /**
  * No Content

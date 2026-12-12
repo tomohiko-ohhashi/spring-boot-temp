@@ -351,6 +351,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/social/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a social login with a two-factor code
+         * @description After a social login of an account with two-factor authentication, the browser lands on /login?step=code. A wrong code is 400 validation-failed on code; after 10 minutes the code field says to log in again.
+         */
+        post: operations["socialCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/register": {
         parameters: {
             query?: never;
@@ -545,6 +565,30 @@ export interface paths {
          */
         post: operations["acceptTerms"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/social/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start linking a social login
+         * @description Then open the returned url in the browser. A POST, so that another site cannot link its own account at the provider to this one.
+         */
+        post: operations["linkSocialLogin"];
+        /**
+         * Unlink a social login
+         * @description 409 when it is the only way left to log in (no password, passkey or other social login).
+         */
+        delete: operations["unlinkSocialLogin"];
         options?: never;
         head?: never;
         patch?: never;
@@ -867,6 +911,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/social": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Social logins that are turned on
+         * @description Empty when none has a client id (app.social.* in application.yaml).
+         */
+        get: operations["socialProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/me": {
         parameters: {
             query?: never;
@@ -981,6 +1045,23 @@ export interface paths {
          * @description Logins, account changes and what admins did. Filters combine with AND.
          */
         get: operations["listAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/social": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The social logins linked to the account */
+        get: operations["socialLogins"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1173,6 +1254,7 @@ export interface components {
             /** @enum {string} */
             role: "USER" | "SUPPORT" | "ADMIN";
             permissions: ("USER_READ" | "USER_WRITE" | "PRODUCT_WRITE" | "NOTICE_SEND" | "AUDIT_READ" | "SETTINGS_WRITE")[];
+            hasPassword: boolean;
             emailVerified: boolean;
             enabled: boolean;
             /** @enum {string} */
@@ -1269,6 +1351,9 @@ export interface components {
         VerifyEmailRequest: {
             token: string;
         };
+        SocialCodeRequest: {
+            code: string;
+        };
         RegisterRequest: {
             /** Format: email */
             email: string;
@@ -1314,6 +1399,9 @@ export interface components {
         };
         AcceptTermsRequest: {
             version: string;
+        };
+        SocialLinkResponse: {
+            url: string;
         };
         RegisterPasskeyRequest: {
             /** @description PublicKeyCredential.toJSON() of the new passkey */
@@ -1409,6 +1497,11 @@ export interface components {
                 [key: string]: number;
             };
         };
+        SocialProviderResponse: {
+            /** @enum {string} */
+            id: "google" | "github" | "oidc";
+            name: string;
+        };
         CsrfResponse: {
             headerName: string;
             token: string;
@@ -1462,7 +1555,7 @@ export interface components {
             /** Format: date-time */
             occurredAt: string;
             /** @enum {string} */
-            action: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "ACCOUNT_CREATED" | "EMAIL_CONFIRMED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "EMAIL_CHANGED" | "ACCOUNT_DELETED" | "MFA_ENABLED" | "MFA_DISABLED" | "BACKUP_CODES_REPLACED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "SESSION_ENDED" | "OTHER_SESSIONS_ENDED" | "USER_ROLE_CHANGED" | "USER_ENABLED" | "USER_DISABLED" | "USER_SESSIONS_ENDED" | "USER_MFA_RESET" | "USER_PASSWORD_RESET_SENT" | "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "NOTICE_SENT" | "SETTING_CHANGED" | "SETTING_RESET";
+            action: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "ACCOUNT_CREATED" | "EMAIL_CONFIRMED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "EMAIL_CHANGED" | "ACCOUNT_DELETED" | "MFA_ENABLED" | "MFA_DISABLED" | "BACKUP_CODES_REPLACED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "SOCIAL_LOGIN_LINKED" | "SOCIAL_LOGIN_UNLINKED" | "SESSION_ENDED" | "OTHER_SESSIONS_ENDED" | "USER_ROLE_CHANGED" | "USER_ENABLED" | "USER_DISABLED" | "USER_SESSIONS_ENDED" | "USER_MFA_RESET" | "USER_PASSWORD_RESET_SENT" | "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "NOTICE_SENT" | "SETTING_CHANGED" | "SETTING_RESET";
             /** Format: uuid */
             actorId: string | null;
             actorEmail: string | null;
@@ -1483,6 +1576,16 @@ export interface components {
             accepted: boolean;
             /** Format: date-time */
             acceptedAt: string;
+        };
+        SocialLoginResponse: {
+            /** @enum {string} */
+            provider: "google" | "github" | "oidc";
+            name: string;
+            email: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string;
         };
         MfaStatusResponse: {
             enabled: boolean;
@@ -2546,6 +2649,48 @@ export interface operations {
             };
         };
     };
+    socialCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     register: {
         parameters: {
             query?: never;
@@ -3006,6 +3151,84 @@ export interface operations {
                 "application/json": components["schemas"]["AcceptTermsRequest"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    linkSocialLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SocialLinkResponse"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    unlinkSocialLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {
@@ -3831,6 +4054,44 @@ export interface operations {
             };
         };
     };
+    socialProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SocialProviderResponse"][];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -4070,7 +4331,7 @@ export interface operations {
     listAuditEvents: {
         parameters: {
             query?: {
-                action?: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "ACCOUNT_CREATED" | "EMAIL_CONFIRMED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "EMAIL_CHANGED" | "ACCOUNT_DELETED" | "MFA_ENABLED" | "MFA_DISABLED" | "BACKUP_CODES_REPLACED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "SESSION_ENDED" | "OTHER_SESSIONS_ENDED" | "USER_ROLE_CHANGED" | "USER_ENABLED" | "USER_DISABLED" | "USER_SESSIONS_ENDED" | "USER_MFA_RESET" | "USER_PASSWORD_RESET_SENT" | "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "NOTICE_SENT" | "SETTING_CHANGED" | "SETTING_RESET" | null;
+                action?: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "ACCOUNT_CREATED" | "EMAIL_CONFIRMED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "EMAIL_CHANGED" | "ACCOUNT_DELETED" | "MFA_ENABLED" | "MFA_DISABLED" | "BACKUP_CODES_REPLACED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "SOCIAL_LOGIN_LINKED" | "SOCIAL_LOGIN_UNLINKED" | "SESSION_ENDED" | "OTHER_SESSIONS_ENDED" | "USER_ROLE_CHANGED" | "USER_ENABLED" | "USER_DISABLED" | "USER_SESSIONS_ENDED" | "USER_MFA_RESET" | "USER_PASSWORD_RESET_SENT" | "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "NOTICE_SENT" | "SETTING_CHANGED" | "SETTING_RESET" | null;
                 user?: string | null;
                 email?: string | null;
                 from?: string | null;
@@ -4091,6 +4352,44 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CursorPageAuditEventResponse"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    socialLogins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SocialLoginResponse"][];
                 };
             };
             /** @description Client error */

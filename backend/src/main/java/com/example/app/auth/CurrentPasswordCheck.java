@@ -12,7 +12,8 @@ import org.springframework.stereotype.Component;
 /**
  * Asks a logged-in user for their current password before a sensitive change, so a session left
  * open on a shared computer is not enough to take the account over. Wrong guesses count towards the
- * same lockout as failed logins.
+ * same lockout as failed logins. An account without a password (made with a social login) is asked
+ * to set one first.
  */
 @Component
 class CurrentPasswordCheck {
@@ -42,7 +43,12 @@ class CurrentPasswordCheck {
     if (loginThrottle.isLocked(user.email(), clientIp)) {
       throw new TooManyRequestsException("error.tooManyFailedAttempts");
     }
-    if (!passwordEncoder.matches(password, user.passwordHash())) {
+    String hash = user.passwordHash();
+    if (hash == null) {
+      // An account made with a social login: it sets a password through the reset link first.
+      throw new InvalidFieldException(FIELD, "error.passwordNotSet");
+    }
+    if (!passwordEncoder.matches(password, hash)) {
       loginThrottle.recordFailure(user.email(), clientIp);
       throw new InvalidFieldException(FIELD, "error.wrongPassword");
     }

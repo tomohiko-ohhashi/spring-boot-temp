@@ -128,6 +128,23 @@ app:
     app-name: ${APP_NAME:App}
     # Links in emails point at the frontend.
     link-base-url: ${APP_BASE_URL:http://localhost:${FRONTEND_PORT:3000}}
+  social:
+    # Social login (auth.SocialLogin). A provider is on when it has a client id. Register
+    # <APP_BASE_URL>/api/auth/social/callback/<google|github|oidc> as its redirect address.
+    google:
+      client-id: ${GOOGLE_CLIENT_ID:}
+      client-secret: ${GOOGLE_CLIENT_SECRET:}
+    github:
+      client-id: ${GITHUB_CLIENT_ID:}
+      client-secret: ${GITHUB_CLIENT_SECRET:}
+    oidc:
+      # Any OpenID Connect provider. Locally the mock one in compose.yaml, where any user name
+      # logs in; production turns it off unless OIDC_* is set (application-prod.yaml).
+      name: ${OIDC_NAME:Test login (mock)}
+      client-id: ${OIDC_CLIENT_ID:local}
+      client-secret: ${OIDC_CLIENT_SECRET:local}
+      issuer-uri: ${OIDC_ISSUER_URI:http://localhost:${OIDC_PORT:8090}/default}
+      authorization-uri: ${OIDC_AUTHORIZATION_URI:}
   terms:
     # The version of the terms of service and privacy policy. Change it when their text changes:
     # every user is then asked to agree again.

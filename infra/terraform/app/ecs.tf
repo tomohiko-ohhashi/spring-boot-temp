@@ -49,7 +49,7 @@ locals {
     # Passkeys belong to the site's host name and need HTTPS (a certificate or site_url).
     { name = "PASSKEY_RP_ID", value = regex("^https?://([^/:]+)", local.public_url)[0] },
     { name = "PASSKEY_ORIGINS", value = trimsuffix(local.public_url, "/") },
-  ], local.mail_environment)
+  ], local.mail_environment, local.social_environment)
   backend_secrets = concat([
     { name = "DB_PASSWORD", valueFrom = aws_secretsmanager_secret.db["app"].arn },
     { name = "DB_MIGRATION_PASSWORD", valueFrom = aws_secretsmanager_secret.db["master"].arn },
@@ -58,7 +58,7 @@ locals {
     { name = "VAPID_PUBLIC_KEY", valueFrom = "${aws_secretsmanager_secret.vapid.arn}:public_key::" },
     { name = "VAPID_PRIVATE_KEY", valueFrom = "${aws_secretsmanager_secret.vapid.arn}:private_key::" },
     { name = "INVENTORY_WEBHOOK_SECRET", valueFrom = aws_secretsmanager_secret.inventory_webhook.arn },
-  ], local.mail_secrets)
+  ], local.mail_secrets, local.social_secrets)
 }
 
 resource "aws_ecs_task_definition" "backend" {

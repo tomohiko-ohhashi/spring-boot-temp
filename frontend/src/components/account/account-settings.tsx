@@ -23,6 +23,7 @@ import {
   useChangePassword,
   useDeleteAccount,
   useRequestEmailChange,
+  useRequestPasswordReset,
   useUpdateLocale,
   useUpdateProfile,
 } from "@/lib/queries";
@@ -33,6 +34,7 @@ import { DevicesCard } from "./devices-card";
 import { MfaCard } from "./mfa-card";
 import { PasskeysCard } from "./passkeys-card";
 import { PushCard } from "./push-card";
+import { SocialCard } from "./social-card";
 
 /** The account page: one card per thing the user can change about themselves. */
 export function AccountSettings({ user }: { user: User }) {
@@ -43,6 +45,7 @@ export function AccountSettings({ user }: { user: User }) {
       <ProfileCard user={user} />
       <LanguageCard user={user} />
       <PasswordCard user={user} />
+      <SocialCard />
       <PasskeysCard />
       <MfaCard />
       <DevicesCard />
@@ -137,6 +140,38 @@ function LanguageCard({ user }: { user: User }) {
 }
 
 function PasswordCard({ user }: { user: User }) {
+  return user.hasPassword ? <ChangePasswordCard user={user} /> : <SetPasswordCard user={user} />;
+}
+
+/**
+ * An account made with a social login has no password. It sets one through the same emailed link
+ * as a forgotten password; the settings that ask for the password need one first.
+ */
+function SetPasswordCard({ user }: { user: User }) {
+  const { m } = useI18n();
+  const t = m.account.password;
+  const send = useRequestPasswordReset();
+  return (
+    <Section title={t.title} description={t.none}>
+      {send.isSuccess ? (
+        <p className="text-sm" role="status">
+          {t.sent(user.email)}
+        </p>
+      ) : (
+        <Button
+          variant="outline"
+          className="self-start"
+          disabled={send.isPending}
+          onClick={() => send.mutate(user.email, { onError: (e) => toast.error(e.message) })}
+        >
+          {send.isPending ? t.sending : t.sendLink}
+        </Button>
+      )}
+    </Section>
+  );
+}
+
+function ChangePasswordCard({ user }: { user: User }) {
   const { m } = useI18n();
   const t = m.account.password;
   const change = useChangePassword();

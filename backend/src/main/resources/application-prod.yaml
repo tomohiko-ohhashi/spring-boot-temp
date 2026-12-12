@@ -66,6 +66,13 @@ app:
     # Keys from Secrets Manager (infra/terraform/app/push.tf). Never generated here: every
     # instance must sign with the same key. Without them push notifications are off.
     generate-keys: false
+  social:
+    # Client secrets from Secrets Manager (infra/terraform/app/social.tf). No mock provider here.
+    oidc:
+      name: ${OIDC_NAME:OpenID Connect}
+      client-id: ${OIDC_CLIENT_ID:}
+      client-secret: ${OIDC_CLIENT_SECRET:}
+      issuer-uri: ${OIDC_ISSUER_URI:}
   security:
     secure-cookies: true
     # Required: no default in production (see infra/terraform/app/mfa.tf).

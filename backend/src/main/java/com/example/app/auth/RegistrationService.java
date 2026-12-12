@@ -13,6 +13,7 @@ import com.example.app.terms.TermsService;
 import com.example.app.user.Role;
 import com.example.app.user.User;
 import com.example.app.user.UserMapper;
+import java.time.Instant;
 import java.util.Locale;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.DuplicateKeyException;
@@ -79,10 +80,41 @@ class RegistrationService {
       throw alreadyRegistered();
     }
     terms.acceptCurrent(user.id());
+    welcome(user, "password");
+    return user;
+  }
+
+  /**
+   * Creates an account for someone who logged in with a social login for the first time. It has no
+   * password, and its email address is verified (only verified addresses get this far). The terms
+   * are not agreed yet: the app asks right after (TermsDialog).
+   *
+   * @param email lower-cased
+   */
+  @Transactional
+  User registerSocial(String email, String displayName, SocialProvider provider, Instant now) {
+    if (!settings.isOn(Setting.SIGN_UP_OPEN)) {
+      throw new SocialLoginException(SocialLoginException.Reason.SIGN_UP_CLOSED);
+    }
+    User user;
+    try {
+      user =
+          users.insert(
+              email, displayName, null, Role.USER, Languages.of(LocaleContextHolder.getLocale()));
+    } catch (DuplicateKeyException e) {
+      throw new SocialLoginException(SocialLoginException.Reason.EMAIL_TAKEN);
+    }
+    users.markEmailVerified(user.id(), now);
+    welcome(user, provider.id());
+    return users.findById(user.id()).orElseThrow();
+  }
+
+  private void welcome(User user, String method) {
     audit
         .event(AuditAction.ACCOUNT_CREATED)
         .actor(user.id(), user.email())
         .target("user", user.id())
+        .detail("method", method)
         .record();
     Locale locale = Languages.locale(user.locale());
     notifications.notify(
@@ -90,7 +122,6 @@ class RegistrationService {
         messages.get(locale, "notice.welcome.title", user.displayName()),
         messages.get(locale, "notice.welcome.body"),
         WELCOME_LINK);
-    return user;
   }
 
   private static ConflictException alreadyRegistered() {

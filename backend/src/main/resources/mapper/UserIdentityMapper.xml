@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.auth.UserIdentityMapper">
+
+  <sql id="columns">
+    provider, subject, user_id, email, created_at, last_used_at
+  </sql>
+
+  <select id="find" resultType="com.example.app.auth.UserIdentity">
+    SELECT <include refid="columns"/>
+    FROM user_identities
+    WHERE provider = #{provider} AND subject = #{subject}
+  </select>
+
+  <select id="findByUserId" resultType="com.example.app.auth.UserIdentity">
+    SELECT <include refid="columns"/>
+    FROM user_identities
+    WHERE user_id = #{userId}
+    ORDER BY provider
+  </select>
+
+  <insert id="insert">
+    INSERT INTO user_identities (<include refid="columns"/>)
+    VALUES (#{provider}, #{subject}, #{userId}, #{email}, #{createdAt}, #{lastUsedAt})
+  </insert>
+
+  <update id="recordUse">
+    UPDATE user_identities
+    SET email = #{email}, last_used_at = #{now}
+    WHERE provider = #{provider} AND subject = #{subject}
+  </update>
+
+  <delete id="delete">
+    DELETE FROM user_identities WHERE user_id = #{userId} AND provider = #{provider}
+  </delete>
+</mapper>

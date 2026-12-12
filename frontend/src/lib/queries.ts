@@ -35,6 +35,7 @@ export type ProductInput = components["schemas"]["ProductRequest"];
 export type AppNotification = components["schemas"]["NotificationResponse"];
 export type Attachment = components["schemas"]["AttachmentResponse"];
 export type AdminSetting = components["schemas"]["SettingResponse"];
+export type SocialProvider = components["schemas"]["SocialProviderResponse"];
 
 export const queryKeys = {
   me: ["me"] as const,
@@ -52,6 +53,8 @@ export const queryKeys = {
   sessions: ["account", "sessions"] as const,
   mfa: ["account", "mfa"] as const,
   passkeys: ["account", "passkeys"] as const,
+  socialProviders: ["social", "providers"] as const,
+  socialLogins: ["account", "social"] as const,
   terms: ["account", "terms"] as const,
   notifications: ["notifications"] as const,
   push: ["push"] as const,
@@ -718,6 +721,64 @@ export function usePasskeyLogin() {
       );
     },
     onSuccess: (user) => queryClient.setQueryData(queryKeys.me, user),
+  });
+}
+
+/** The social logins that are turned on (Google, GitHub, OpenID Connect); often none. */
+export function useSocialProviders() {
+  return useQuery({
+    queryKey: queryKeys.socialProviders,
+    queryFn: async () => unwrap(await api.GET("/api/auth/social")),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/**
+ * Where the browser goes to log in with a provider. A page load, not fetch: it leaves for the
+ * provider and comes back logged in (or to /login?socialError=...).
+ */
+export function socialStartUrl(provider: string, next?: string | null) {
+  const url = `/api/auth/social/start/${encodeURIComponent(provider)}`;
+  return next ? `${url}?next=${encodeURIComponent(next)}` : url;
+}
+
+/** After a social login of an account with two-factor authentication: the code. */
+export function useSocialCode() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (code: string) => {
+      validate(v.zSocialCodeRequest, { code });
+      return unwrap(await api.POST("/api/auth/social/code", { body: { code } }));
+    },
+    onSuccess: (user) => queryClient.setQueryData(queryKeys.me, user),
+  });
+}
+
+/** The social logins linked to the account. */
+export function useSocialLogins() {
+  return useQuery({
+    queryKey: queryKeys.socialLogins,
+    queryFn: async () => unwrap(await api.GET("/api/account/social")),
+  });
+}
+
+/** Asks to link a provider, then leaves for it; the account page opens again after. */
+export function useLinkSocialLogin() {
+  return useMutation({
+    mutationFn: async (provider: string) =>
+      unwrap(await api.POST("/api/account/social/{provider}", { params: { path: { provider } } })),
+    onSuccess: ({ url }) => window.location.assign(url),
+  });
+}
+
+export function useUnlinkSocialLogin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (provider: string) =>
+      unwrap(
+        await api.DELETE("/api/account/social/{provider}", { params: { path: { provider } } }),
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.socialLogins }),
   });
 }
 
