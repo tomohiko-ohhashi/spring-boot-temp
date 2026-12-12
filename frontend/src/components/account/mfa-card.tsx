@@ -25,6 +25,7 @@ import {
   useRegenerateBackupCodes,
   useStartMfaSetup,
 } from "@/lib/queries";
+import { useI18n } from "@/i18n/provider";
 import { asError, GeneralError, Section, TextField } from "./account-parts";
 
 type Setup = { secret: string; otpauthUri: string };
@@ -34,6 +35,8 @@ type Setup = { secret: string; otpauthUri: string };
  * the app, so nobody is locked out by a half-finished setup; the backup codes are shown once.
  */
 export function MfaCard() {
+  const { m } = useI18n();
+  const t = m.account.mfa;
   const { data: status } = useMfaStatus();
   const [setup, setSetup] = useState<Setup>();
   const [backupCodes, setBackupCodes] = useState<string[]>();
@@ -67,16 +70,15 @@ export function MfaCard() {
   }
 
   return (
-    <Section
-      title="Two-factor authentication"
-      description="After your password, logging in also asks for a code from an authenticator app such as Google Authenticator or 1Password."
-    >
+    <Section title={t.title} description={t.description}>
       {body}
     </Section>
   );
 }
 
 function StartSetup({ onStarted }: { onStarted: (setup: Setup) => void }) {
+  const { m } = useI18n();
+  const t = m.account.mfa;
   const start = useStartMfaSetup();
   const [error, setError] = useState<Error>();
 
@@ -87,23 +89,23 @@ function StartSetup({ onStarted }: { onStarted: (setup: Setup) => void }) {
     try {
       onStarted(await start.mutateAsync({ currentPassword }));
     } catch (e) {
-      setError(asError(e));
+      setError(asError(e, m.account.somethingWrong));
     }
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate aria-label="Set up two-factor authentication">
+    <form onSubmit={onSubmit} noValidate aria-label={t.setUpLabel}>
       <FieldGroup>
         <GeneralError error={error} />
         <TextField
           name="currentPassword"
-          label="Current password"
+          label={m.account.currentPassword}
           type="password"
           autoComplete="current-password"
           error={error}
         />
         <Button type="submit" className="self-start" disabled={start.isPending}>
-          {start.isPending ? "Starting…" : "Set up"}
+          {start.isPending ? t.starting : t.setUp}
         </Button>
       </FieldGroup>
     </form>
@@ -119,6 +121,8 @@ function FinishSetup({
   onCancel: () => void;
   onEnabled: (codes: string[]) => void;
 }) {
+  const { m } = useI18n();
+  const t = m.account.mfa;
   const enable = useEnableMfa();
   const [error, setError] = useState<Error>();
   const [qr, setQr] = useState<string>();
@@ -139,19 +143,19 @@ function FinishSetup({
     const code = String(new FormData(event.currentTarget).get("code"));
     try {
       const { codes } = await enable.mutateAsync({ code });
-      toast.success("Two-factor authentication is on.");
+      toast.success(t.turnedOn);
       onEnabled(codes);
     } catch (e) {
-      setError(asError(e));
+      setError(asError(e, m.account.somethingWrong));
     }
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate aria-label="Finish two-factor setup">
+    <form onSubmit={onSubmit} noValidate aria-label={t.finishLabel}>
       <FieldGroup>
         <ol className="text-muted-foreground list-decimal space-y-1 pl-5 text-sm">
-          <li>Scan the QR code with your authenticator app.</li>
-          <li>Enter the 6-digit code the app shows.</li>
+          <li>{t.scan}</li>
+          <li>{t.enterCode}</li>
         </ol>
         <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
           {qr ? (
@@ -159,7 +163,7 @@ function FinishSetup({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={qr}
-              alt="QR code for your authenticator app"
+              alt={t.qrAlt}
               width={192}
               height={192}
               className="rounded-md border bg-white"
@@ -168,25 +172,20 @@ function FinishSetup({
             <Skeleton className="size-48" />
           )}
           <div className="text-sm">
-            <p className="text-muted-foreground">Cannot scan? Enter this key instead:</p>
+            <p className="text-muted-foreground">{t.cannotScan}</p>
             <code className="font-mono break-all" data-testid="mfa-secret">
               {setup.secret.match(/.{1,4}/g)?.join(" ")}
             </code>
           </div>
         </div>
         <GeneralError error={error} />
-        <TextField
-          name="code"
-          label="Code from the app"
-          autoComplete="one-time-code"
-          error={error}
-        />
+        <TextField name="code" label={t.code} autoComplete="one-time-code" error={error} />
         <div className="flex gap-2">
           <Button type="submit" disabled={enable.isPending}>
-            {enable.isPending ? "Checking…" : "Turn on"}
+            {enable.isPending ? t.checking : t.turnOn}
           </Button>
           <Button type="button" variant="ghost" onClick={onCancel}>
-            Cancel
+            {m.common.cancel}
           </Button>
         </div>
       </FieldGroup>
@@ -195,11 +194,13 @@ function FinishSetup({
 }
 
 function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+  const { m } = useI18n();
+  const t = m.account.mfa;
   const text = codes.join("\n") + "\n";
 
   async function copy() {
     await navigator.clipboard.writeText(text);
-    toast.success("Backup codes copied.");
+    toast.success(t.codesCopied);
   }
 
   function download() {
@@ -214,12 +215,9 @@ function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void })
   return (
     <div className="flex flex-col gap-4">
       <Alert>
-        <AlertDescription>
-          Save these backup codes somewhere safe. Each one logs you in once if you lose your phone.
-          They are not shown again.
-        </AlertDescription>
+        <AlertDescription>{t.saveCodes}</AlertDescription>
       </Alert>
-      <ul aria-label="Backup codes" className="grid grid-cols-2 gap-2 font-mono text-sm">
+      <ul aria-label={t.backupCodes} className="grid grid-cols-2 gap-2 font-mono text-sm">
         {codes.map((code) => (
           <li key={code} className="bg-muted rounded px-2 py-1">
             {code}
@@ -229,14 +227,14 @@ function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void })
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={copy}>
           <CopyIcon aria-hidden />
-          Copy
+          {t.copy}
         </Button>
         <Button type="button" variant="outline" onClick={download}>
           <DownloadIcon aria-hidden />
-          Download
+          {t.download}
         </Button>
         <Button type="button" onClick={onDone}>
-          I saved them
+          {t.savedThem}
         </Button>
       </div>
     </div>
@@ -252,6 +250,8 @@ function Enabled({
   backupCodesLeft: number;
   onNewCodes: (codes: string[]) => void;
 }) {
+  const { m, format } = useI18n();
+  const t = m.account.mfa;
   const regenerate = useRegenerateBackupCodes();
   const disable = useDisableMfa();
 
@@ -259,15 +259,14 @@ function Enabled({
     <div className="flex flex-col gap-4">
       <p className="flex items-center gap-2 text-sm">
         <ShieldCheckIcon aria-hidden className="size-4" />
-        On{enabledAt && ` since ${new Date(enabledAt).toLocaleDateString()}`}. {backupCodesLeft}{" "}
-        backup {backupCodesLeft === 1 ? "code" : "codes"} left.
+        {t.status(enabledAt && format.date(enabledAt), backupCodesLeft)}
       </p>
       <div className="flex flex-wrap gap-2">
         <PasswordDialog
-          trigger="New backup codes"
-          title="Make new backup codes?"
-          description="Your old backup codes stop working. Enter your password to continue."
-          confirm="Make new codes"
+          trigger={t.newCodes}
+          title={t.newCodesTitle}
+          description={t.newCodesText}
+          confirm={t.makeNewCodes}
           pending={regenerate.isPending}
           onConfirm={async (currentPassword) => {
             const { codes } = await regenerate.mutateAsync({ currentPassword });
@@ -275,15 +274,15 @@ function Enabled({
           }}
         />
         <PasswordDialog
-          trigger="Turn off"
-          title="Turn off two-factor authentication?"
-          description="Logging in will need only your password. Enter it to confirm."
-          confirm="Turn off"
+          trigger={t.turnOff}
+          title={t.turnOffTitle}
+          description={t.turnOffText}
+          confirm={t.turnOff}
           destructive
           pending={disable.isPending}
           onConfirm={async (currentPassword) => {
             await disable.mutateAsync({ currentPassword });
-            toast.success("Two-factor authentication is off.");
+            toast.success(t.turnedOff);
           }}
         />
       </div>
@@ -309,6 +308,7 @@ function PasswordDialog({
   pending: boolean;
   onConfirm: (currentPassword: string) => Promise<void>;
 }) {
+  const { m } = useI18n();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<Error>();
 
@@ -320,7 +320,7 @@ function PasswordDialog({
       await onConfirm(currentPassword);
       setOpen(false);
     } catch (e) {
-      setError(asError(e));
+      setError(asError(e, m.account.somethingWrong));
     }
   }
 
@@ -345,14 +345,14 @@ function PasswordDialog({
             <GeneralError error={error} />
             <TextField
               name="currentPassword"
-              label="Password"
+              label={m.auth.password}
               type="password"
               autoComplete="current-password"
               error={error}
             />
           </FieldGroup>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{m.common.cancel}</AlertDialogCancel>
             <Button
               type="submit"
               variant={destructive ? "destructive" : "default"}

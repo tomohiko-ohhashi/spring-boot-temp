@@ -71,6 +71,7 @@ export const zUserResponse = z.object({
     ])),
     emailVerified: z.boolean(),
     enabled: z.boolean(),
+    locale: z.enum(['en', 'ja']),
     lastLoginAt: z.iso.datetime(),
     createdAt: z.iso.datetime()
 });
@@ -128,6 +129,10 @@ export const zUpdateProfileRequest = z.object({
 export const zChangePasswordRequest = z.object({
     currentPassword: z.string().min(1),
     newPassword: z.string().min(12).max(128)
+});
+
+export const zUpdateLocaleRequest = z.object({
+    locale: z.enum(['en', 'ja'])
 });
 
 export const zPushUnsubscribeRequest = z.object({
@@ -537,6 +542,13 @@ export const zChangePasswordBody = zChangePasswordRequest;
  * No Content
  */
 export const zChangePasswordResponse = z.void();
+
+export const zUpdateLocaleBody = zUpdateLocaleRequest;
+
+/**
+ * OK
+ */
+export const zUpdateLocaleResponse = zUserResponse;
 
 export const zReceiveInventoryWebhookBody = z.string();
 

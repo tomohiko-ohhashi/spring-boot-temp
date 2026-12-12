@@ -1,7 +1,5 @@
 "use client";
-import type { Route } from "next";
 
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -22,10 +20,14 @@ import { KeyRoundIcon } from "lucide-react";
 import { offerToSavePassword } from "@/lib/save-password";
 import { safeNextPath } from "@/lib/redirect";
 import { useHydrated } from "@/lib/use-hydrated";
+import { useAppRouter } from "@/lib/use-app-router";
+import { useI18n } from "@/i18n/provider";
 
 export function LoginForm() {
+  const { m } = useI18n();
+  const t = m.auth.login;
   const hydrated = useHydrated();
-  const router = useRouter();
+  const router = useAppRouter();
   const login = useLogin();
   const passkeyLogin = usePasskeyLogin();
   const [error, setError] = useState<Error>();
@@ -34,12 +36,12 @@ export function LoginForm() {
 
   function goNext() {
     const next = new URLSearchParams(window.location.search).get("next");
-    router.replace(safeNextPath(next) as Route);
+    router.replace(safeNextPath(next));
   }
 
   async function onPasskey() {
     setError(undefined);
-    const blocker = passkeyBlocker();
+    const blocker = passkeyBlocker(m);
     if (blocker) {
       setError(new Error(blocker));
       return;
@@ -48,7 +50,7 @@ export function LoginForm() {
       await passkeyLogin.mutateAsync();
       goNext();
     } catch (e) {
-      if (!isPasskeyCancel(e)) setError(e instanceof Error ? e : new Error("Login failed."));
+      if (!isPasskeyCancel(e)) setError(e instanceof Error ? e : new Error(t.failed));
     }
   }
 
@@ -68,7 +70,7 @@ export function LoginForm() {
         setNeedsCode(true);
         return;
       }
-      setError(e instanceof Error ? e : new Error("Login failed."));
+      setError(e instanceof Error ? e : new Error(t.failed));
     }
   }
 
@@ -85,7 +87,7 @@ export function LoginForm() {
           </Alert>
         )}
         <Field data-invalid={!!fieldError("email")}>
-          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <FieldLabel htmlFor="email">{m.auth.email}</FieldLabel>
           <Input
             id="email"
             name="email"
@@ -97,7 +99,7 @@ export function LoginForm() {
           <FieldError>{fieldError("email")}</FieldError>
         </Field>
         <Field data-invalid={!!fieldError("password")}>
-          <FieldLabel htmlFor="password">Password</FieldLabel>
+          <FieldLabel htmlFor="password">{m.auth.password}</FieldLabel>
           <PasswordInput
             id="password"
             name="password"
@@ -109,7 +111,7 @@ export function LoginForm() {
         </Field>
         {needsCode && (
           <Field data-invalid={!!fieldError("code")}>
-            <FieldLabel htmlFor="code">Authentication code</FieldLabel>
+            <FieldLabel htmlFor="code">{t.code}</FieldLabel>
             <Input
               id="code"
               name="code"
@@ -121,16 +123,14 @@ export function LoginForm() {
             {fieldError("code") ? (
               <FieldError>{fieldError("code")}</FieldError>
             ) : (
-              <FieldDescription>
-                The 6-digit code from your authenticator app, or one of your backup codes.
-              </FieldDescription>
+              <FieldDescription>{t.codeHint}</FieldDescription>
             )}
           </Field>
         )}
         <Button type="submit" disabled={!hydrated || login.isPending}>
-          {login.isPending ? "Logging in…" : needsCode ? "Verify" : "Log in"}
+          {login.isPending ? t.loggingIn : needsCode ? t.verify : t.title}
         </Button>
-        <FieldSeparator>or</FieldSeparator>
+        <FieldSeparator>{t.or}</FieldSeparator>
         <Button
           type="button"
           variant="outline"
@@ -138,7 +138,7 @@ export function LoginForm() {
           disabled={!hydrated || passkeyLogin.isPending}
         >
           <KeyRoundIcon aria-hidden />
-          {passkeyLogin.isPending ? "Waiting for your passkey…" : "Log in with a passkey"}
+          {passkeyLogin.isPending ? t.waitingForPasskey : t.passkey}
         </Button>
       </FieldGroup>
     </form>

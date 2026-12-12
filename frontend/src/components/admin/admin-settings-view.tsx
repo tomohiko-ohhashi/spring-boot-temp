@@ -17,23 +17,23 @@ import {
   useChangeSetting,
   useResetSetting,
 } from "@/lib/queries";
+import type { Messages } from "@/i18n/messages";
+import { useI18n } from "@/i18n/provider";
 
 /**
  * Settings admins change while the app runs. Each one saves on its own, with the version it was
  * shown at, so two admins cannot silently overwrite each other.
  */
 export function AdminSettingsView() {
+  const { m } = useI18n();
+  const t = m.admin.settings;
   const settings = useAdminSettings();
 
   if (settings.isError) {
     const forbidden = settings.error instanceof ApiError && settings.error.status === 403;
     return (
       <Alert variant="destructive">
-        <AlertDescription>
-          {forbidden
-            ? "You do not have permission to change settings (SETTINGS_WRITE)."
-            : settings.error.message}
-        </AlertDescription>
+        <AlertDescription>{forbidden ? t.forbidden : settings.error.message}</AlertDescription>
       </Alert>
     );
   }
@@ -41,11 +41,8 @@ export function AdminSettingsView() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-        <p className="text-sm text-muted-foreground">
-          Changes apply at once here and within 30 seconds on every other server. Each change is
-          kept in the audit log.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">{m.admin.sections.settings}</h1>
+        <p className="text-sm text-muted-foreground">{t.text}</p>
       </div>
       {settings.isPending ? (
         <Skeleton className="h-64" />
@@ -61,6 +58,8 @@ export function AdminSettingsView() {
 
 function SettingForm({ setting }: { setting: AdminSetting }) {
   const id = useId();
+  const { m, format } = useI18n();
+  const t = m.admin.settings;
   const change = useChangeSetting();
   const reset = useResetSetting();
   const error = change.error ?? reset.error ?? undefined;
@@ -75,7 +74,7 @@ function SettingForm({ setting }: { setting: AdminSetting }) {
     reset.reset();
     change.mutate(
       { key: setting.key, value, version: setting.version },
-      { onSuccess: () => toast.success(`${setting.key} saved.`) },
+      { onSuccess: () => toast.success(t.saved(setting.key)) },
     );
   }
 
@@ -84,7 +83,7 @@ function SettingForm({ setting }: { setting: AdminSetting }) {
     change.reset();
     reset.mutate(
       { key: setting.key, version: setting.version },
-      { onSuccess: () => toast.success(`${setting.key} is back to its default.`) },
+      { onSuccess: () => toast.success(t.backToDefaultDone(setting.key)) },
     );
   }
 
@@ -94,10 +93,10 @@ function SettingForm({ setting }: { setting: AdminSetting }) {
         <CardTitle className="flex flex-wrap items-center gap-2 font-mono text-base">
           {setting.key}
           <Badge variant={atDefault ? "outline" : "secondary"}>
-            {atDefault ? "Default" : "Changed"}
+            {atDefault ? t.default : t.changed}
           </Badge>
         </CardTitle>
-        <CardDescription>{setting.description}</CardDescription>
+        <CardDescription>{t.descriptions[setting.key] ?? setting.description}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} noValidate aria-label={setting.key} className="flex flex-col gap-3">
@@ -105,11 +104,11 @@ function SettingForm({ setting }: { setting: AdminSetting }) {
             {setting.type === "BOOLEAN" ? (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="value" defaultChecked={setting.value === "true"} />
-                On
+                {t.on}
               </label>
             ) : (
               <>
-                <FieldLabel htmlFor={id}>Value</FieldLabel>
+                <FieldLabel htmlFor={id}>{t.value}</FieldLabel>
                 <Input
                   id={id}
                   name="value"
@@ -127,11 +126,13 @@ function SettingForm({ setting }: { setting: AdminSetting }) {
               <FieldError>{fieldError}</FieldError>
             ) : (
               <FieldDescription>
-                Default: {describe(setting, setting.defaultValue)}
-                {setting.type === "INTEGER" && ` (${setting.min} to ${setting.max})`}
+                {t.defaultIs(describe(setting, setting.defaultValue, m))}
+                {setting.type === "INTEGER" &&
+                  setting.min != null &&
+                  setting.max != null &&
+                  t.range(setting.min, setting.max)}
                 {setting.updatedAt &&
-                  ` · changed ${new Date(setting.updatedAt).toLocaleString()}` +
-                    (setting.updatedBy ? ` by ${setting.updatedBy}` : "")}
+                  t.changedAt(format.dateTime(setting.updatedAt), setting.updatedBy ?? undefined)}
               </FieldDescription>
             )}
           </Field>
@@ -142,7 +143,7 @@ function SettingForm({ setting }: { setting: AdminSetting }) {
           )}
           <div className="flex gap-2">
             <Button type="submit" disabled={change.isPending}>
-              Save
+              {m.common.save}
             </Button>
             {!atDefault && (
               <Button
@@ -152,7 +153,7 @@ function SettingForm({ setting }: { setting: AdminSetting }) {
                 onClick={backToDefault}
               >
                 <RotateCcwIcon />
-                Back to default
+                {t.backToDefault}
               </Button>
             )}
           </div>
@@ -162,8 +163,9 @@ function SettingForm({ setting }: { setting: AdminSetting }) {
   );
 }
 
-function describe(setting: AdminSetting, value: string): string {
-  if (setting.type === "BOOLEAN") return value === "true" ? "on" : "off";
-  if (setting.type === "TEXT") return value === "" ? "empty" : `“${value}”`;
+function describe(setting: AdminSetting, value: string, m: Messages): string {
+  const t = m.admin.settings;
+  if (setting.type === "BOOLEAN") return value === "true" ? t.valueOn : t.valueOff;
+  if (setting.type === "TEXT") return value === "" ? t.empty : `“${value}”`;
   return value;
 }

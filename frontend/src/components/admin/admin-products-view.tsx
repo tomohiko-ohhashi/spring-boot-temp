@@ -26,12 +26,15 @@ import {
   useUpdateProduct,
 } from "@/lib/queries";
 import { formatPrice } from "@/lib/money";
+import { useI18n } from "@/i18n/provider";
 
 /**
  * A typical master maintenance screen: search, a list, and one form that adds or edits. Products
  * are never deleted; "Selling" off hides one from the shop and keeps old carts valid.
  */
 export function AdminProductsView() {
+  const { m, format } = useI18n();
+  const t = m.admin.products;
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const [editing, setEditing] = useState<AdminProduct | "new" | null>(null);
@@ -41,11 +44,7 @@ export function AdminProductsView() {
     const forbidden = products.error instanceof ApiError && products.error.status === 403;
     return (
       <Alert variant="destructive">
-        <AlertDescription>
-          {forbidden
-            ? "You do not have permission to maintain products (PRODUCT_WRITE)."
-            : products.error.message}
-        </AlertDescription>
+        <AlertDescription>{forbidden ? t.forbidden : products.error.message}</AlertDescription>
       </Alert>
     );
   }
@@ -53,7 +52,7 @@ export function AdminProductsView() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Products</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{m.admin.sections.products}</h1>
         <form
           role="search"
           className="ml-auto flex gap-2"
@@ -67,15 +66,15 @@ export function AdminProductsView() {
           <Input
             name="q"
             type="search"
-            aria-label="Search SKU or name"
-            placeholder="SKU or name"
+            aria-label={t.searchLabel}
+            placeholder={t.searchPlaceholder}
             className="w-48"
           />
           <Button type="submit" variant="outline">
-            Search
+            {m.admin.search}
           </Button>
         </form>
-        <Button onClick={() => setEditing("new")}>New product</Button>
+        <Button onClick={() => setEditing("new")}>{t.new}</Button>
       </div>
 
       {editing && (
@@ -89,18 +88,16 @@ export function AdminProductsView() {
       {products.isPending ? (
         <Skeleton className="h-48" />
       ) : products.data.content.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {query ? `No product matches “${query}”.` : "No products yet."}
-        </p>
+        <p className="text-sm text-muted-foreground">{query ? t.noMatch(query) : t.none}</p>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>SKU</TableHead>
-              <TableHead>Name</TableHead>
-              <TableHead className="text-right">Price</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Updated</TableHead>
+              <TableHead>{m.admin.name}</TableHead>
+              <TableHead className="text-right">{t.price}</TableHead>
+              <TableHead>{m.admin.status}</TableHead>
+              <TableHead className="text-right">{t.updated}</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -114,20 +111,18 @@ export function AdminProductsView() {
                 </TableCell>
                 <TableCell>
                   <Badge variant={product.active ? "secondary" : "outline"}>
-                    {product.active ? "Selling" : "Stopped"}
+                    {product.active ? t.selling : t.stopped}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-right">
-                  {new Date(product.updatedAt).toLocaleString()}
-                </TableCell>
+                <TableCell className="text-right">{format.dateTime(product.updatedAt)}</TableCell>
                 <TableCell className="text-right">
                   <Button
                     variant="outline"
                     size="sm"
-                    aria-label={`Edit ${product.sku}`}
+                    aria-label={t.edit(product.sku)}
                     onClick={() => setEditing(product)}
                   >
-                    Edit
+                    {m.common.edit}
                   </Button>
                 </TableCell>
               </TableRow>
@@ -138,16 +133,16 @@ export function AdminProductsView() {
 
       {products.data && products.data.totalPages > 1 && (
         <div className="flex items-center justify-end gap-2 text-sm text-muted-foreground">
-          {products.data.totalElements} products
+          {t.count(products.data.totalElements)}
           <Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>
-            Previous
+            {m.admin.previous}
           </Button>
           <Button
             variant="outline"
             disabled={page + 1 >= products.data.totalPages}
             onClick={() => setPage(page + 1)}
           >
-            Next
+            {m.admin.next}
           </Button>
         </div>
       )}
@@ -157,6 +152,8 @@ export function AdminProductsView() {
 
 /** Adds a product, or edits one with the version it was loaded at (optimistic locking). */
 function ProductForm({ product, onDone }: { product?: AdminProduct; onDone: () => void }) {
+  const { m } = useI18n();
+  const t = m.admin.products;
   const create = useCreateProduct();
   const update = useUpdateProduct();
   const mutation = product ? update : create;
@@ -174,7 +171,7 @@ function ProductForm({ product, onDone }: { product?: AdminProduct; onDone: () =
       active: form.get("active") === "on",
     };
     const onSuccess = (saved: AdminProduct) => {
-      toast.success(`${saved.sku} saved.`);
+      toast.success(t.saved(saved.sku));
       onDone();
     };
     if (product) {
@@ -187,25 +184,28 @@ function ProductForm({ product, onDone }: { product?: AdminProduct; onDone: () =
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{product ? `Edit ${product.sku}` : "New product"}</CardTitle>
-        <CardDescription>
-          Products are never deleted. Turn off “Selling” to take one out of the shop.
-        </CardDescription>
+        <CardTitle>{product ? t.edit(product.sku) : t.new}</CardTitle>
+        <CardDescription>{t.neverDeleted}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} noValidate aria-label={product ? "Edit product" : "New product"}>
+        <form onSubmit={submit} noValidate aria-label={product ? t.editLabel : t.new}>
           <FieldGroup>
             <TextField
               name="sku"
               label="SKU"
-              hint="Upper-case letters, digits and hyphens, e.g. MUG-001."
+              hint={t.skuHint}
               defaultValue={product?.sku}
               error={error}
             />
-            <TextField name="name" label="Name" defaultValue={product?.name} error={error} />
+            <TextField
+              name="name"
+              label={m.admin.name}
+              defaultValue={product?.name}
+              error={error}
+            />
             <TextField
               name="price"
-              label="Price (yen)"
+              label={t.priceYen}
               type="number"
               min={0}
               max={10_000_000}
@@ -214,7 +214,7 @@ function ProductForm({ product, onDone }: { product?: AdminProduct; onDone: () =
             />
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="active" defaultChecked={product?.active ?? true} />
-              Selling
+              {t.selling}
             </label>
             {error && !(error instanceof ApiError && error.problem.errors) && (
               <Alert variant="destructive">
@@ -223,10 +223,10 @@ function ProductForm({ product, onDone }: { product?: AdminProduct; onDone: () =
             )}
             <div className="flex gap-2">
               <Button type="submit" disabled={mutation.isPending}>
-                {product ? "Save" : "Add"}
+                {product ? m.common.save : t.add}
               </Button>
               <Button type="button" variant="outline" onClick={onDone}>
-                {conflict && product ? "Close and reload" : "Cancel"}
+                {conflict && product ? t.closeAndReload : m.common.cancel}
               </Button>
             </div>
           </FieldGroup>

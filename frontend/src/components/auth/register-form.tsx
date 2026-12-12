@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/link";
 import { useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,10 +12,14 @@ import { ApiError } from "@/lib/api/problem";
 import { usePublicSettings, useRegister } from "@/lib/queries";
 import { offerToSavePassword } from "@/lib/save-password";
 import { useHydrated } from "@/lib/use-hydrated";
+import { useAppRouter } from "@/lib/use-app-router";
+import { useI18n } from "@/i18n/provider";
 
 export function RegisterForm() {
+  const { m } = useI18n();
+  const t = m.auth.register;
   const hydrated = useHydrated();
-  const router = useRouter();
+  const router = useAppRouter();
   const register = useRegister();
   const [error, setError] = useState<ApiError | Error>();
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -34,7 +37,7 @@ export function RegisterForm() {
       offerToSavePassword(email, password, displayName);
       router.replace("/notes");
     } catch (e) {
-      setError(e instanceof Error ? e : new Error("Registration failed."));
+      setError(e instanceof Error ? e : new Error(t.failed));
     }
   }
 
@@ -46,11 +49,11 @@ export function RegisterForm() {
     return (
       <Alert>
         <AlertDescription>
-          Sign-up is closed for now. If you already have an account,{" "}
-          <Link href="/login" className="underline underline-offset-4">
-            log in
-          </Link>
-          .
+          {t.closed(
+            <Link href="/login" className="underline underline-offset-4">
+              {t.closedLogIn}
+            </Link>,
+          )}
         </AlertDescription>
       </Alert>
     );
@@ -65,17 +68,17 @@ export function RegisterForm() {
           </Alert>
         )}
         <Field data-invalid={!!fieldError("displayName")}>
-          <FieldLabel htmlFor="displayName">Name</FieldLabel>
+          <FieldLabel htmlFor="displayName">{m.auth.name}</FieldLabel>
           <Input id="displayName" name="displayName" autoComplete="name" required />
           <FieldError>{fieldError("displayName")}</FieldError>
         </Field>
         <Field data-invalid={!!fieldError("email")}>
-          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <FieldLabel htmlFor="email">{m.auth.email}</FieldLabel>
           <Input id="email" name="email" type="email" autoComplete="username" required />
           <FieldError>{fieldError("email")}</FieldError>
         </Field>
         <Field data-invalid={!!fieldError("password")}>
-          <FieldLabel htmlFor="password">Password</FieldLabel>
+          <FieldLabel htmlFor="password">{m.auth.password}</FieldLabel>
           <PasswordInput
             id="password"
             name="password"
@@ -86,7 +89,7 @@ export function RegisterForm() {
           {fieldError("password") ? (
             <FieldError>{fieldError("password")}</FieldError>
           ) : (
-            <FieldDescription>At least 12 characters.</FieldDescription>
+            <FieldDescription>{m.auth.atLeast12}</FieldDescription>
           )}
         </Field>
         <Field orientation="horizontal" data-invalid={!!fieldError("acceptTerms")}>
@@ -98,20 +101,20 @@ export function RegisterForm() {
           />
           <FieldLabel htmlFor="acceptTerms" className="font-normal">
             <span>
-              I agree to the{" "}
-              <Link href="/terms" target="_blank" className="underline underline-offset-4">
-                Terms of Service
-              </Link>{" "}
-              and the{" "}
-              <Link href="/privacy" target="_blank" className="underline underline-offset-4">
-                Privacy Policy
-              </Link>
+              {t.agree(
+                <Link href="/terms" target="_blank" className="underline underline-offset-4">
+                  {m.legal.terms}
+                </Link>,
+                <Link href="/privacy" target="_blank" className="underline underline-offset-4">
+                  {m.legal.privacy}
+                </Link>,
+              )}
             </span>
           </FieldLabel>
         </Field>
         <FieldError>{fieldError("acceptTerms")}</FieldError>
         <Button type="submit" disabled={!hydrated || register.isPending}>
-          {register.isPending ? "Creating account…" : "Create account"}
+          {register.isPending ? t.creating : t.create}
         </Button>
       </FieldGroup>
     </form>

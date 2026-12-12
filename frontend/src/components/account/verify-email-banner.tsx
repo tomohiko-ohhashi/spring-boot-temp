@@ -4,22 +4,25 @@ import { MailIcon } from "lucide-react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useResendVerification, type User } from "@/lib/queries";
+import { useI18n } from "@/i18n/provider";
 
 /** Shown until the user opens the confirmation link sent when they registered. */
 export function VerifyEmailBanner({ user }: { user: User }) {
+  const { m } = useI18n();
+  const t = m.auth.verify;
   const resend = useResendVerification();
   if (user.emailVerified) return null;
 
   return (
     <Alert className="mb-6">
       <MailIcon />
-      <AlertTitle>Confirm your email address</AlertTitle>
+      <AlertTitle>{t.bannerTitle}</AlertTitle>
       <AlertDescription>
         {resend.isSuccess
-          ? `A new link is on its way to ${user.email}.`
+          ? t.bannerResent(user.email)
           : resend.isError
             ? resend.error.message
-            : `We sent a link to ${user.email}. Open it to confirm the address.`}
+            : t.bannerSent(user.email)}
       </AlertDescription>
       <AlertAction>
         <Button
@@ -28,7 +31,7 @@ export function VerifyEmailBanner({ user }: { user: User }) {
           disabled={resend.isPending || resend.isSuccess}
           onClick={() => resend.mutate()}
         >
-          Send again
+          {t.sendAgain}
         </Button>
       </AlertAction>
     </Alert>

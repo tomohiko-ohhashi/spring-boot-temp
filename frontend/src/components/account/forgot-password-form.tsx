@@ -8,8 +8,11 @@ import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/problem";
 import { useRequestPasswordReset } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
+import { useI18n } from "@/i18n/provider";
 
 export function ForgotPasswordForm() {
+  const { m } = useI18n();
+  const t = m.auth.forgot;
   const hydrated = useHydrated();
   const request = useRequestPasswordReset();
   const [sentTo, setSentTo] = useState<string>();
@@ -23,17 +26,14 @@ export function ForgotPasswordForm() {
       await request.mutateAsync(email);
       setSentTo(email);
     } catch (e) {
-      setError(e instanceof Error ? e : new Error("Could not send the link."));
+      setError(e instanceof Error ? e : new Error(t.failed));
     }
   }
 
   if (sentTo) {
     return (
       <Alert>
-        <AlertDescription>
-          If {sentTo} has an account, a link to reset the password is on its way. It works once and
-          expires in an hour.
-        </AlertDescription>
+        <AlertDescription>{t.sent(sentTo)}</AlertDescription>
       </Alert>
     );
   }
@@ -49,7 +49,7 @@ export function ForgotPasswordForm() {
           </Alert>
         )}
         <Field data-invalid={!!emailError}>
-          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <FieldLabel htmlFor="email">{m.auth.email}</FieldLabel>
           <Input
             id="email"
             name="email"
@@ -61,7 +61,7 @@ export function ForgotPasswordForm() {
           <FieldError>{emailError}</FieldError>
         </Field>
         <Button type="submit" disabled={!hydrated || request.isPending}>
-          {request.isPending ? "Sending…" : "Send reset link"}
+          {request.isPending ? t.sending : t.send}
         </Button>
       </FieldGroup>
     </form>

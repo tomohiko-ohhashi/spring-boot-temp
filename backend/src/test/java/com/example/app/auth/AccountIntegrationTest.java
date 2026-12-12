@@ -36,6 +36,53 @@ class AccountIntegrationTest {
   }
 
   @Test
+  void theLanguageComesFromSignUpAndCanBeChanged() {
+    String email = newEmail();
+    ApiClient japanese = new ApiClient(port).acceptLanguage("ja-JP,ja;q=0.9,en;q=0.8");
+    var registered =
+        japanese.post(
+            ApiPaths.AUTH_REGISTER,
+            Map.of(
+                "email",
+                email,
+                "password",
+                PASSWORD,
+                "displayName",
+                "Language Test",
+                "acceptTerms",
+                true));
+    assertThat(registered.status()).isEqualTo(201);
+    assertThat(registered.json().get("locale").asString()).isEqualTo("ja");
+
+    var changed = japanese.put(ApiPaths.ACCOUNT_LOCALE, Map.of("locale", "en"));
+    assertThat(changed.status()).isEqualTo(200);
+    assertThat(changed.json().get("locale").asString()).isEqualTo("en");
+    assertThat(japanese.get(ApiPaths.AUTH_ME).json().get("locale").asString()).isEqualTo("en");
+
+    var unsupported = japanese.put(ApiPaths.ACCOUNT_LOCALE, Map.of("locale", "fr"));
+    assertThat(unsupported.status()).isEqualTo(400);
+    assertThat(unsupported.json().at("/errors/locale").isMissingNode()).isFalse();
+  }
+
+  @Test
+  void anUnsupportedBrowserLanguageSignsUpInEnglish() {
+    ApiClient french = new ApiClient(port).acceptLanguage("fr-FR,fr;q=0.9");
+    var registered =
+        french.post(
+            ApiPaths.AUTH_REGISTER,
+            Map.of(
+                "email",
+                newEmail(),
+                "password",
+                PASSWORD,
+                "displayName",
+                "Language Test",
+                "acceptTerms",
+                true));
+    assertThat(registered.json().get("locale").asString()).isEqualTo("en");
+  }
+
+  @Test
   void changingThePasswordKeepsThisDeviceAndLogsOutTheOthers() {
     String email = newEmail();
     ApiClient client = register(email);

@@ -30,6 +30,7 @@ public final class ApiPaths {
   public static final String ACCOUNT = API + "/account";
 
   public static final String ACCOUNT_PROFILE = ACCOUNT + "/profile";
+  public static final String ACCOUNT_LOCALE = ACCOUNT + "/locale";
   public static final String ACCOUNT_PASSWORD = ACCOUNT + "/password";
   public static final String ACCOUNT_EMAIL = ACCOUNT + "/email";
   public static final String ACCOUNT_EMAIL_CONFIRM = ACCOUNT_EMAIL + "/confirm";

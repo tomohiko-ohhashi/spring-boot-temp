@@ -22,6 +22,7 @@ export async function graphql<T = unknown>(
   const headers = new Headers({ "Content-Type": "application/json", Accept: "application/json" });
   const token = await csrfToken();
   if (token) headers.set(CSRF_HEADER, token);
+  if (document.documentElement.lang) headers.set("Accept-Language", document.documentElement.lang);
   const response = await fetch("/api/graphql", {
     method: "POST",
     credentials: "same-origin",

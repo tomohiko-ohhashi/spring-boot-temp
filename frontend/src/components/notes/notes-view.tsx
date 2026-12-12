@@ -27,28 +27,31 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/problem";
 import { type Note, useCreateNote, useDeleteNote, useNotes, useUpdateNote } from "@/lib/queries";
+import { useI18n } from "@/i18n/provider";
 import { NoteAttachments } from "./note-attachments";
 import { NoteForm } from "./note-form";
 
 export function NotesView() {
+  const { m } = useI18n();
+  const t = m.notes;
   const notes = useNotes();
   const create = useCreateNote();
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Notes</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
 
       <Card>
         <CardHeader>
-          <CardTitle>New note</CardTitle>
+          <CardTitle>{t.new}</CardTitle>
         </CardHeader>
         <CardContent>
           <NoteForm
-            submitLabel="Add note"
+            submitLabel={t.add}
             pending={create.isPending}
             onSubmit={(draft) =>
               create.mutateAsync(draft).then(
-                () => toast.success("Note added."),
+                () => toast.success(t.added),
                 (e: Error) => toast.error(e.message),
               )
             }
@@ -63,12 +66,10 @@ export function NotesView() {
         </div>
       ) : notes.isError ? (
         <Alert variant="destructive">
-          <AlertDescription>Could not load notes: {notes.error.message}</AlertDescription>
+          <AlertDescription>{t.loadFailed(notes.error.message)}</AlertDescription>
         </Alert>
       ) : notes.data.pages[0].items.length === 0 ? (
-        <p className="py-8 text-center text-muted-foreground">
-          No notes yet. Write your first one.
-        </p>
+        <p className="py-8 text-center text-muted-foreground">{t.none}</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {notes.data.pages.flatMap((page) =>
@@ -88,7 +89,7 @@ export function NotesView() {
           disabled={notes.isFetchingNextPage}
           onClick={() => notes.fetchNextPage()}
         >
-          {notes.isFetchingNextPage ? "Loading..." : "Load more"}
+          {notes.isFetchingNextPage ? m.common.loading : m.common.loadMore}
         </Button>
       )}
     </div>
@@ -96,10 +97,12 @@ export function NotesView() {
 }
 
 function NoteCard({ note }: { note: Note }) {
+  const { m, format } = useI18n();
+  const t = m.notes;
   const [editing, setEditing] = useState(false);
   const update = useUpdateNote();
   const remove = useDeleteNote();
-  const updatedAt = new Date(note.updatedAt).toLocaleString();
+  const updatedAt = format.dateTime(note.updatedAt);
 
   if (editing) {
     return (
@@ -107,20 +110,18 @@ function NoteCard({ note }: { note: Note }) {
         <CardContent>
           <NoteForm
             initial={note}
-            submitLabel="Save"
+            submitLabel={m.common.save}
             pending={update.isPending}
             onCancel={() => setEditing(false)}
             onSubmit={(draft) =>
               update.mutateAsync({ id: note.id, version: note.version, ...draft }).then(
                 () => {
                   setEditing(false);
-                  toast.success("Note saved.");
+                  toast.success(t.saved);
                 },
                 (e: Error) =>
                   toast.error(
-                    e instanceof ApiError && e.type === "conflict"
-                      ? "Someone else changed this note. It has been reloaded."
-                      : e.message,
+                    e instanceof ApiError && e.type === "conflict" ? t.conflict : e.message,
                   ),
               )
             }
@@ -134,36 +135,39 @@ function NoteCard({ note }: { note: Note }) {
     <Card>
       <CardHeader>
         <CardTitle>{note.title}</CardTitle>
-        <CardDescription>Updated {updatedAt}</CardDescription>
+        <CardDescription>{t.updated(updatedAt)}</CardDescription>
         <CardAction className="flex gap-1">
-          <Button variant="ghost" size="icon-sm" aria-label="Edit" onClick={() => setEditing(true)}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={m.common.edit}
+            onClick={() => setEditing(true)}
+          >
             <PencilIcon />
           </Button>
           <AlertDialog>
             <AlertDialogTrigger
-              render={<Button variant="ghost" size="icon-sm" aria-label="Delete" />}
+              render={<Button variant="ghost" size="icon-sm" aria-label={m.common.delete} />}
             >
               <Trash2Icon />
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Delete this note?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  “{note.title}” will be gone for good.
-                </AlertDialogDescription>
+                <AlertDialogTitle>{t.deleteTitle}</AlertDialogTitle>
+                <AlertDialogDescription>{t.deleteText(note.title)}</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogCancel>{m.common.cancel}</AlertDialogCancel>
                 <AlertDialogAction
                   variant="destructive"
                   onClick={() =>
                     remove.mutate(note.id, {
-                      onSuccess: () => toast.success("Note deleted."),
+                      onSuccess: () => toast.success(t.deleted),
                       onError: (e) => toast.error(e.message),
                     })
                   }
                 >
-                  Delete
+                  {m.common.delete}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

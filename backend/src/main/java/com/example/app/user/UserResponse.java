@@ -1,5 +1,6 @@
 package com.example.app.user;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -11,6 +12,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param emailVerified whether the user opened the confirmation link sent to {@code email}
  * @param enabled false when an admin disabled the account
+ * @param locale the language the user chose for the app and for emails
  * @param lastLoginAt the last successful login, if any
  * @param permissions what the user's role may do; the frontend hides what is not allowed (the
  *     backend still checks every call)
@@ -23,6 +25,7 @@ public record UserResponse(
     List<Permission> permissions,
     boolean emailVerified,
     boolean enabled,
+    @Schema(allowableValues = {"en", "ja"}) String locale,
     @Nullable Instant lastLoginAt,
     Instant createdAt) {
 
@@ -35,6 +38,7 @@ public record UserResponse(
         permissions.stream().sorted().toList(),
         user.emailVerifiedAt() != null,
         user.enabled(),
+        user.locale(),
         user.lastLoginAt(),
         user.createdAt());
   }

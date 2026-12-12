@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { fieldErrors } from "@/lib/api/validation";
 import { zCreateNoteRequest } from "@/lib/api/zod.gen";
+import { useI18n } from "@/i18n/provider";
 
 export type NoteDraft = { title: string; body: string };
 
@@ -24,6 +25,8 @@ export function NoteForm({
   onSubmit: (draft: NoteDraft) => Promise<unknown>;
   onCancel?: () => void;
 }) {
+  const { m } = useI18n();
+  const id = useId();
   const [titleError, setTitleError] = useState<string>();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -42,9 +45,9 @@ export function NoteForm({
     <form onSubmit={handleSubmit} noValidate>
       <FieldGroup>
         <Field data-invalid={!!titleError}>
-          <FieldLabel htmlFor={`title-${submitLabel}`}>Title</FieldLabel>
+          <FieldLabel htmlFor={`title-${id}`}>{m.notes.fieldTitle}</FieldLabel>
           <Input
-            id={`title-${submitLabel}`}
+            id={`title-${id}`}
             name="title"
             defaultValue={initial.title}
             aria-invalid={!!titleError}
@@ -53,8 +56,8 @@ export function NoteForm({
           <FieldError>{titleError}</FieldError>
         </Field>
         <Field>
-          <FieldLabel htmlFor={`body-${submitLabel}`}>Body</FieldLabel>
-          <Textarea id={`body-${submitLabel}`} name="body" defaultValue={initial.body} rows={4} />
+          <FieldLabel htmlFor={`body-${id}`}>{m.notes.fieldBody}</FieldLabel>
+          <Textarea id={`body-${id}`} name="body" defaultValue={initial.body} rows={4} />
         </Field>
         <div className="flex gap-2">
           <Button type="submit" disabled={pending}>
@@ -62,7 +65,7 @@ export function NoteForm({
           </Button>
           {onCancel && (
             <Button type="button" variant="ghost" onClick={onCancel}>
-              Cancel
+              {m.common.cancel}
             </Button>
           )}
         </div>

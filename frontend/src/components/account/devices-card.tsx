@@ -9,9 +9,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEndOtherSessions, useEndSession, useSessions } from "@/lib/queries";
 import { describeUserAgent } from "@/lib/user-agent";
+import { useI18n } from "@/i18n/provider";
 
 /** Where the user is logged in, with a way to log out a lost or shared device. */
 export function DevicesCard() {
+  const { m, format } = useI18n();
+  const t = m.account.devices;
   const sessions = useSessions();
   const end = useEndSession();
   const endOthers = useEndOtherSessions();
@@ -20,31 +23,29 @@ export function DevicesCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Devices</CardTitle>
-        <CardDescription>
-          Where you are logged in. Log out anything you do not recognize, then change your password.
-        </CardDescription>
+        <CardTitle>{t.title}</CardTitle>
+        <CardDescription>{t.description}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {sessions.isPending ? (
           <Skeleton className="h-16" />
         ) : sessions.isError ? (
           <Alert variant="destructive">
-            <AlertDescription>Could not load devices: {sessions.error.message}</AlertDescription>
+            <AlertDescription>{t.loadFailed(sessions.error.message)}</AlertDescription>
           </Alert>
         ) : (
-          <ul className="flex flex-col divide-y" aria-label="Devices">
+          <ul className="flex flex-col divide-y" aria-label={t.title}>
             {sessions.data.map((session) => (
               <li key={session.id} className="flex items-center gap-3 py-3">
                 <LaptopIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
                 <div className="flex min-w-0 flex-1 flex-col text-sm">
                   <span className="flex items-center gap-2 font-medium">
-                    {describeUserAgent(session.userAgent)}
-                    {session.current && <Badge variant="secondary">This device</Badge>}
+                    {describeUserAgent(session.userAgent, t)}
+                    {session.current && <Badge variant="secondary">{t.thisDevice}</Badge>}
                   </span>
                   <span className="truncate text-muted-foreground">
-                    {session.ipAddress ?? "Unknown address"} · active{" "}
-                    {new Date(session.lastActiveAt).toLocaleString()}
+                    {session.ipAddress ?? t.unknownAddress} ·{" "}
+                    {t.active(format.dateTime(session.lastActiveAt))}
                   </span>
                 </div>
                 {!session.current && (
@@ -54,12 +55,12 @@ export function DevicesCard() {
                     disabled={end.isPending}
                     onClick={() =>
                       end.mutate(session.id, {
-                        onSuccess: () => toast.success("That device was logged out."),
+                        onSuccess: () => toast.success(t.loggedOut),
                         onError: (e) => toast.error(e.message),
                       })
                     }
                   >
-                    Log out
+                    {m.common.logOut}
                   </Button>
                 )}
               </li>
@@ -73,12 +74,12 @@ export function DevicesCard() {
             disabled={endOthers.isPending}
             onClick={() =>
               endOthers.mutate(undefined, {
-                onSuccess: () => toast.success("Every other device was logged out."),
+                onSuccess: () => toast.success(t.othersLoggedOut),
                 onError: (e) => toast.error(e.message),
               })
             }
           >
-            Log out every other device
+            {t.logOutOthers}
           </Button>
         )}
       </CardContent>

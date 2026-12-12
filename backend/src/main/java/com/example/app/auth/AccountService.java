@@ -90,6 +90,13 @@ class AccountService {
         .orElseThrow(() -> new NotFoundException("Account not found."));
   }
 
+  @Transactional
+  User updateLocale(UUID userId, AccountDtos.UpdateLocaleRequest request) {
+    return users
+        .updateLocale(userId, request.locale(), clock.instant())
+        .orElseThrow(() -> new NotFoundException("Account not found."));
+  }
+
   /**
    * Sets a new password and logs out every other session; the one making the change stays.
    *

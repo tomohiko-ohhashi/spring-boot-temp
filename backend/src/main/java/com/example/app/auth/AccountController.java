@@ -60,6 +60,17 @@ public class AccountController {
   }
 
   @Operation(
+      summary = "Change the language",
+      description = "The language of the app and of the emails the user gets.")
+  @PutMapping(ApiPaths.ACCOUNT_LOCALE)
+  public UserResponse updateLocale(
+      @AuthenticationPrincipal AppUserPrincipal principal,
+      @Valid @RequestBody AccountDtos.UpdateLocaleRequest body) {
+    User user = accounts.updateLocale(principal.id(), body);
+    return UserResponse.from(user, rolePermissions.of(user.role()));
+  }
+
+  @Operation(
       summary = "Change the password",
       description = "Needs the current password. Logs out every other device and emails the user.")
   @PutMapping(ApiPaths.ACCOUNT_PASSWORD)

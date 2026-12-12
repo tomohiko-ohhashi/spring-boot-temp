@@ -178,6 +178,13 @@
           "comment": "false: an admin disabled the account; it cannot log in"
         },
         {
+          "name": "locale",
+          "type": "varchar(8)",
+          "nullable": false,
+          "default": "'en'::character varying",
+          "comment": "Language of the app and of emails: en or ja (Languages.java)"
+        },
+        {
           "name": "email_verified_at",
           "type": "timestamp with time zone",
           "nullable": true,
@@ -276,6 +283,16 @@
           "referenced_table": "",
           "columns": [
             "id"
+          ]
+        },
+        {
+          "name": "users_locale_not_null",
+          "type": "n",
+          "def": "NOT NULL locale",
+          "table": "public.users",
+          "referenced_table": "",
+          "columns": [
+            "locale"
           ]
         },
         {

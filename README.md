@@ -30,6 +30,7 @@ Terraform for AWS. Clone it and start building features on day one.
 | Frontend | Next.js (App Router, Cache Components, React Compiler) / React | 16.5.1 / 19.3 |
 | UI | shadcn/ui (Base UI) + Tailwind CSS | 4.3 |
 | Data fetching | TanStack Query + openapi-fetch (types generated from the backend) | |
+| Languages | English and Japanese: typed dictionaries, no library; both prerendered, picked by a cookie | – |
 | Node.js | LTS | 26 |
 | Tests | JUnit 5 + Testcontainers, Vitest + Testing Library, Playwright | |
 | Load tests | k6 | 2.4 |
@@ -232,7 +233,7 @@ everyone's access at once.
 - Search escapes `%` and `_`, so they match themselves.
 
 The Admin menu shows only the screens the user's permissions allow (`adminSections` in
-`frontend/src/lib/permissions.ts`); add a screen there and in `app/(app)/admin/`.
+`frontend/src/lib/permissions.ts`); add a screen there and in `app/[lang]/(app)/admin/`.
 
 ### In-app notifications
 
@@ -536,10 +537,34 @@ Each common page shape has one working example to copy:
 | Search in the URL | `/shop?q=mug` | `next/form` submits as a client-side navigation; the URL can be shared and Back undoes a search, and the form works before JavaScript loads |
 | Optimistic update | cart `+` / `-` / Add to cart | `useSetCartQuantity` changes the cached cart at once (`lib/cart.ts`), rolls back on error, then takes the server's cart |
 | Infinite scroll | `/notifications` | `LoadMore` (`components/layout/load-more.tsx`) loads the next cursor page near the bottom (IntersectionObserver) and is a real button too. `/notes` keeps an explicit "Load more" |
-| Loading | `(app)/loading.tsx` | Shown at once while a page is prepared |
-| Errors | `(app)/error.tsx`, `global-error.tsx` | "Try again" re-renders the page (`retry()`); the header stays |
-| 404 | `app/not-found.tsx` | A ghost that floats (still for users who ask for less motion) and talks when poked |
+| Loading | `[lang]/(app)/loading.tsx` | Shown at once while a page is prepared |
+| Errors | `[lang]/(app)/error.tsx`, `global-error.tsx` | "Try again" re-renders the page (`retry()`); the header stays |
+| 404 | `app/[lang]/not-found.tsx` (`[...missing]` sends unknown URLs there) | A ghost that floats (still for users who ask for less motion) and talks when poked |
 | Dark mode | header and home page | `ThemeToggle` cycles light, dark, system; next-themes sets the `dark` class before the page paints |
+
+### Languages (English and Japanese)
+
+Every screen is in English and Japanese, and **the URL does not say which**: `/notes` is the
+same address in both.
+
+- **Which language**: the `locale` cookie, else the browser's Accept-Language (then kept in the
+  cookie). `src/proxy.ts` rewrites `/notes` to `app/[lang]/notes`, and both languages are
+  prerendered (`generateStaticParams` in `app/[lang]/layout.tsx`), so pages stay static.
+  `/ja/notes` switches to Japanese and redirects to `/notes`, for a link that must open in one.
+- **The account remembers it**: `users.locale` is set at sign-up from the page's language and
+  changed on the Account page (`PUT /api/account/locale`). After logging in on another browser,
+  the app switches to the account's language.
+- **Text**: one file per area in `frontend/src/i18n/messages/` with `en` and `ja` side by side;
+  `ja` is typed by `en`, so a missing translation fails `npm run typecheck`. Client components
+  use `const { m, format } = useI18n()`; pages use `pageI18n(params)` and
+  `titleFrom((m) => m.notes.title)`. Dates go through `format.dateTime()` / `format.date()`.
+- **Links**: pages live under `[lang]` but URLs have no language, so use `@/components/link`
+  and `useAppRouter()` (`lib/routes.ts` types their hrefs); ESLint forbids `next/link` and
+  `next/navigation`'s `useRouter` and `redirect`.
+- **Backend**: the frontend sends the page's language as `Accept-Language`. Problem details and
+  emails are still English; they move to `messages.properties` next.
+- **Another language**: add it to `locales` in `src/i18n/config.ts` and `Languages.java`, then
+  add it to every messages file (the typecheck lists what is missing).
 
 ### GraphQL sample (for learning)
 
@@ -577,7 +602,8 @@ REST stays simpler: HTTP caching works, and errors are status codes. Not needed?
    a service with `@Transactional`, a `@RestController` with validated request records.
 3. **Types**: `npm run gen:api` updates `frontend/src/lib/api/schema.d.ts`.
 4. **Frontend**: hooks in `src/lib/queries.ts`, components with shadcn/ui
-   (`npx shadcn@latest add dialog`), a page under `src/app/(app)/`.
+   (`npx shadcn@latest add dialog`), a page under `src/app/[lang]/(app)/`, its text in
+   `src/i18n/messages/` (English and Japanese).
 5. **Tests**: an integration test with `ApiClient` (backend) and a Playwright scenario.
 
 ## Project layout
@@ -600,7 +626,8 @@ backend/                 Spring Boot (Gradle Kotlin DSL)
   src/main/resources/db/seed        demo users and products (local only)
   src/main/resources/mapper         MyBatis XML
 frontend/                Next.js (App Router)
-  src/app                  pages ((app)/ = logged-in area)
+  src/app/[lang]           pages, once per language ((app)/ = logged-in area)
+  src/i18n                 languages: config, messages (en + ja), useI18n
   src/components/ui        shadcn/ui components
   src/lib/api              typed API client, CSRF, error handling
   public/sw.js             service worker for push notifications
@@ -1111,7 +1138,7 @@ API は `@RequirePermission(Permission.USER_WRITE)` のように守ります。
 - 検索の `%` `_` は文字そのものとして探します
 
 Admin のメニューは権限で見られる画面だけ出します（`frontend/src/lib/permissions.ts` の `adminSections`）。
-画面を足すときはここと `app/(app)/admin/` に足します。
+画面を足すときはここと `app/[lang]/(app)/admin/` に足します。
 
 ### ファイルのアップロード（メモの添付）
 
@@ -1314,11 +1341,22 @@ docker compose run --rm -e PROFILE=load -e VUS=50 k6
 | サーバーで描画（SSR） | `/shop` の商品一覧 | Server Component（`components/shop/product-list.tsx`）が `serverApi()`（`lib/api/server.ts`。ブラウザと同じ型つきで、セッションの Cookie を渡す）で API を呼びます。`<Suspense>` の中なので、枠がすぐ出て商品があとから流れこみます |
 | 検索を URL に | `/shop?q=mug` | `next/form` が画面内の移動として送ります。URL を共有でき、戻るで検索を戻せ、JS が届く前でも動きます |
 | 楽観的更新 | カートの `+` `-`・Add to cart | `useSetCartQuantity` がキャッシュのカートをすぐ変え（`lib/cart.ts`）、失敗したら戻し、最後はサーバーのカートに合わせます |
-| 無限スクロール | `/notifications` | `LoadMore`（`components/layout/load-more.tsx`）が下に近づくと次のページを読みます（IntersectionObserver）。ボタンとしても押せます。`/notes` は「Load more」のまま |
-| 読み込み中 | `(app)/loading.tsx` | 画面の用意ができるまで、すぐに出ます |
-| エラー | `(app)/error.tsx`・`global-error.tsx` | 「Try again」で描き直します（`retry()`）。ヘッダーは残ります |
-| 404 | `app/not-found.tsx` | ふわふわ浮くおばけ（動きを減らす設定の人には止まって見えます）。つつくとしゃべります |
+| 無限スクロール | `/notifications` | `LoadMore`（`components/layout/load-more.tsx`）が下に近づくと次のページを読みます（IntersectionObserver）。ボタンとしても押せます。`/notes` は「もっと見る」ボタンのまま |
+| 読み込み中 | `[lang]/(app)/loading.tsx` | 画面の用意ができるまで、すぐに出ます |
+| エラー | `[lang]/(app)/error.tsx`・`global-error.tsx` | 「もう一度」で描き直します（`retry()`）。ヘッダーは残ります |
+| 404 | `app/[lang]/not-found.tsx`（知らない URL は `[...missing]` がここへ送ります） | ふわふわ浮くおばけ（動きを減らす設定の人には止まって見えます）。つつくとしゃべります |
 | ダークモード | ヘッダーとトップページ | `ThemeToggle` でライト → ダーク → OS に合わせる、の順に切りかえ。next-themes が描く前に `dark` クラスをつけるので、ちらつきません |
+
+### 多言語（英語・日本語）
+
+画面はすべて英語と日本語があり、**URL には言語が出ません**（`/notes` はどちらでも `/notes`）。
+
+- **どの言語で出すか**：Cookie の `locale`、なければブラウザの Accept-Language（そのあと Cookie に残します）。`src/proxy.ts` が `/notes` を `app/[lang]/notes` に書きかえ、両方の言語を事前描画しておくので（`app/[lang]/layout.tsx` の `generateStaticParams`）、ページは静的なままです。`/ja/notes` のように言語つきで開くと、その言語に切りかえて `/notes` に移ります
+- **アカウントが覚える**：`users.locale` は登録したときの画面の言語で、アカウント画面で変えられます（`PUT /api/account/locale`）。別のブラウザでログインすると、アカウントの言語に切りかわります
+- **文**：`frontend/src/i18n/messages/` に場所ごとのファイルがあり、`en` と `ja` を並べて書きます。`ja` は `en` の型なので、訳し忘れは `npm run typecheck` で落ちます。クライアントのコンポーネントは `const { m, format } = useI18n()`、ページは `pageI18n(params)` と `titleFrom((m) => m.notes.title)`。日時は `format.dateTime()`・`format.date()` で
+- **リンク**：ページは `[lang]` の下ですが URL には言語がないので、`@/components/link` と `useAppRouter()` を使います（`lib/routes.ts` が href の型を作ります）。`next/link` と `next/navigation` の `useRouter`・`redirect` は ESLint で禁止しています
+- **バックエンド**：画面の言語を `Accept-Language` で送ります。エラーの文とメールはまだ英語で、次に `messages.properties` へ移します
+- **言語を足すとき**：`src/i18n/config.ts` の `locales` と `Languages.java` に足し、messages のファイルすべてに書きます（足りない所は typecheck が教えてくれます）
 
 ### GraphQL のサンプル（勉強用）
 

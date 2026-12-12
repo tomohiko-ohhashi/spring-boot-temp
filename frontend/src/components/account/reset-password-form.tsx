@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -10,8 +10,11 @@ import { ApiError } from "@/lib/api/problem";
 import { useConfirmPasswordReset } from "@/lib/queries";
 import { useLinkToken } from "@/lib/use-link-token";
 import { useHydrated } from "@/lib/use-hydrated";
+import { useI18n } from "@/i18n/provider";
 
 export function ResetPasswordForm() {
+  const { m } = useI18n();
+  const t = m.auth.reset;
   const hydrated = useHydrated();
   const token = useLinkToken();
   const reset = useConfirmPasswordReset();
@@ -25,11 +28,11 @@ export function ResetPasswordForm() {
     return (
       <Alert>
         <AlertDescription>
-          Your password was changed and every device was logged out.{" "}
-          <Link href="/login" className="underline underline-offset-4">
-            Log in
-          </Link>{" "}
-          with the new one.
+          {t.done(
+            <Link href="/login" className="underline underline-offset-4">
+              {m.auth.logIn}
+            </Link>,
+          )}
         </AlertDescription>
       </Alert>
     );
@@ -48,7 +51,7 @@ export function ResetPasswordForm() {
     try {
       await reset.mutateAsync({ token: token!, newPassword });
     } catch (e) {
-      setError(e instanceof Error ? e : new Error("Could not change the password."));
+      setError(e instanceof Error ? e : new Error(t.failed));
     }
   }
 
@@ -64,7 +67,7 @@ export function ResetPasswordForm() {
           </Alert>
         )}
         <Field data-invalid={!!passwordError}>
-          <FieldLabel htmlFor="newPassword">New password</FieldLabel>
+          <FieldLabel htmlFor="newPassword">{t.newPassword}</FieldLabel>
           <PasswordInput
             id="newPassword"
             name="newPassword"
@@ -76,11 +79,11 @@ export function ResetPasswordForm() {
           {passwordError ? (
             <FieldError>{passwordError}</FieldError>
           ) : (
-            <FieldDescription>At least 12 characters.</FieldDescription>
+            <FieldDescription>{m.auth.atLeast12}</FieldDescription>
           )}
         </Field>
         <Field data-invalid={mismatch}>
-          <FieldLabel htmlFor="confirmPassword">Repeat the new password</FieldLabel>
+          <FieldLabel htmlFor="confirmPassword">{t.repeat}</FieldLabel>
           <PasswordInput
             id="confirmPassword"
             name="confirmPassword"
@@ -88,10 +91,10 @@ export function ResetPasswordForm() {
             required
             aria-invalid={mismatch}
           />
-          {mismatch && <FieldError>The passwords do not match.</FieldError>}
+          {mismatch && <FieldError>{t.mismatch}</FieldError>}
         </Field>
         <Button type="submit" disabled={!hydrated || reset.isPending}>
-          {reset.isPending ? "Saving…" : "Set new password"}
+          {reset.isPending ? t.saving : t.submit}
         </Button>
       </FieldGroup>
     </form>
@@ -99,14 +102,15 @@ export function ResetPasswordForm() {
 }
 
 function InvalidLink() {
+  const { m } = useI18n();
   return (
     <Alert variant="destructive">
       <AlertDescription>
-        This link is invalid or has expired.{" "}
-        <Link href="/forgot-password" className="underline underline-offset-4">
-          Ask for a new one
-        </Link>
-        .
+        {m.auth.reset.invalid(
+          <Link href="/forgot-password" className="underline underline-offset-4">
+            {m.auth.reset.askAgain}
+          </Link>,
+        )}
       </AlertDescription>
     </Alert>
   );

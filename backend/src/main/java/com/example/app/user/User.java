@@ -4,7 +4,11 @@ import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/** A row of the {@code users} table (see V1__create_users.sql). */
+/**
+ * A row of the {@code users} table (see V1__create_users.sql).
+ *
+ * @param locale the user's language, one of {@link Languages#SUPPORTED}
+ */
 public record User(
     UUID id,
     String email,
@@ -12,6 +16,7 @@ public record User(
     String passwordHash,
     Role role,
     boolean enabled,
+    String locale,
     @Nullable Instant emailVerifiedAt,
     @Nullable Instant lastLoginAt,
     Instant createdAt,

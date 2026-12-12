@@ -7,6 +7,7 @@ import { unwrap } from "./api/problem";
 import { validate } from "./api/validation";
 import * as v from "./api/zod.gen";
 import type { components } from "./api/schema";
+import type { Locale } from "@/i18n/config";
 import { type CartProduct, withQuantity } from "./cart";
 import {
   currentSubscription,
@@ -517,6 +518,18 @@ export function useUpdateProfile() {
     mutationFn: async (body: { displayName: string }) => {
       validate(v.zUpdateProfileRequest, body);
       return unwrap(await api.PUT("/api/account/profile", { body }));
+    },
+    onSuccess: (user) => queryClient.setQueryData(queryKeys.me, user),
+  });
+}
+
+/** Saves the user's language. The caller then reloads the page in it (i18n/switch-locale.ts). */
+export function useUpdateLocale() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { locale: Locale }) => {
+      validate(v.zUpdateLocaleRequest, body);
+      return unwrap(await api.PUT("/api/account/locale", { body }));
     },
     onSuccess: (user) => queryClient.setQueryData(queryKeys.me, user),
   });

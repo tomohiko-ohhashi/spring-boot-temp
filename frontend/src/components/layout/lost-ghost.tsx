@@ -2,20 +2,14 @@
 
 import { GhostIcon } from "lucide-react";
 import { useState } from "react";
-
-const LINES = [
-  "Boo! (Sorry. Reflex.)",
-  "I'm not the page you're looking for.",
-  "I checked under the sofa. Nothing.",
-  "Have you tried the home page? I hear it's lovely.",
-  "Okay, a secret: I'm 100% vector. Scales forever.",
-  "You really like poking ghosts, huh.",
-];
+import { useI18n } from "@/i18n/provider";
 
 /** The 404 page's mascot: it floats, and says something new each time it is poked. */
 export function LostGhost() {
+  const { m } = useI18n();
+  const lines = m.shell.notFound.lines;
   const [pokes, setPokes] = useState(0);
-  const line = pokes === 0 ? "…" : LINES[(pokes - 1) % LINES.length];
+  const line = pokes === 0 ? "…" : lines[(pokes - 1) % lines.length];
 
   return (
     <div className="flex flex-col items-center gap-3">
@@ -29,7 +23,7 @@ export function LostGhost() {
       <button
         type="button"
         onClick={() => setPokes((n) => n + 1)}
-        aria-label="Poke the ghost"
+        aria-label={m.shell.notFound.poke}
         className="rounded-full p-5 text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <span className="block motion-safe:animate-float">

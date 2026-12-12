@@ -4,7 +4,7 @@
 
   <!-- Columns map to the User record by name (map-underscore-to-camel-case). -->
   <sql id="columns">
-    id, email, display_name, password_hash, role, enabled, email_verified_at, last_login_at,
+    id, email, display_name, password_hash, role, enabled, locale, email_verified_at, last_login_at,
     created_at, updated_at, version
   </sql>
 
@@ -22,8 +22,8 @@
 
   <!-- INSERT ... RETURNING gives back the row with PostgreSQL defaults (uuidv7 id, timestamps). -->
   <select id="insert" resultType="com.example.app.user.User" flushCache="true" useCache="false">
-    INSERT INTO users (email, display_name, password_hash, role)
-    VALUES (#{email}, #{displayName}, #{passwordHash}, #{role})
+    INSERT INTO users (email, display_name, password_hash, role, locale)
+    VALUES (#{email}, #{displayName}, #{passwordHash}, #{role}, #{locale})
     RETURNING <include refid="columns"/>
   </select>
 
@@ -46,6 +46,14 @@
       useCache="false">
     UPDATE users
     SET display_name = #{displayName}, updated_at = #{now}, version = version + 1
+    WHERE id = #{id}
+    RETURNING <include refid="columns"/>
+  </select>
+
+  <select id="updateLocale" resultType="com.example.app.user.User" flushCache="true"
+      useCache="false">
+    UPDATE users
+    SET locale = #{locale}, updated_at = #{now}, version = version + 1
     WHERE id = #{id}
     RETURNING <include refid="columns"/>
   </select>

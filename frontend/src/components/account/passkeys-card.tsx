@@ -22,48 +22,47 @@ import { isPasskeyCancel, passkeyBlocker } from "@/lib/passkey-support";
 import { useAddPasskey, useDeletePasskey, usePasskeys } from "@/lib/queries";
 import { describeUserAgent } from "@/lib/user-agent";
 import { useHydrated } from "@/lib/use-hydrated";
+import { useI18n } from "@/i18n/provider";
 import { asError, GeneralError, Section, TextField } from "./account-parts";
 
 /** Passkeys: log in with the device's screen lock instead of the password. */
 export function PasskeysCard() {
+  const { m, format } = useI18n();
+  const t = m.account.passkeys;
   const { data: passkeys } = usePasskeys();
   const remove = useDeletePasskey();
   const hydrated = useHydrated();
-  const blocker = hydrated ? passkeyBlocker() : undefined;
+  const blocker = hydrated ? passkeyBlocker(m) : undefined;
 
   return (
-    <Section
-      title="Passkeys"
-      description="Log in with your fingerprint, face or screen lock instead of your password. A passkey works only on this site, so it cannot be phished."
-    >
+    <Section title={t.title} description={t.description}>
       <div className="flex flex-col gap-4">
         {!passkeys ? (
           <Skeleton className="h-10" />
         ) : passkeys.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No passkeys yet.</p>
+          <p className="text-muted-foreground text-sm">{t.none}</p>
         ) : (
-          <ul className="flex flex-col divide-y" aria-label="Passkeys">
+          <ul className="flex flex-col divide-y" aria-label={t.title}>
             {passkeys.map((passkey) => (
               <li key={passkey.id} className="flex items-center gap-3 py-3 text-sm">
                 <KeyRoundIcon className="text-muted-foreground size-5 shrink-0" aria-hidden />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="flex items-center gap-2 font-medium">
                     {passkey.label}
-                    {passkey.synced && <Badge variant="secondary">Synced</Badge>}
+                    {passkey.synced && <Badge variant="secondary">{t.synced}</Badge>}
                   </span>
                   <span className="text-muted-foreground truncate">
-                    Added {new Date(passkey.createdAt).toLocaleDateString()} · last used{" "}
-                    {new Date(passkey.lastUsedAt).toLocaleString()}
+                    {t.used(format.date(passkey.createdAt), format.dateTime(passkey.lastUsedAt))}
                   </span>
                 </div>
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={`Remove ${passkey.label}`}
+                  aria-label={t.remove(passkey.label)}
                   disabled={remove.isPending}
                   onClick={() =>
                     remove.mutate(passkey.id, {
-                      onSuccess: () => toast.success(`${passkey.label} was removed.`),
+                      onSuccess: () => toast.success(t.removed(passkey.label)),
                       onError: (e) => toast.error(e.message),
                     })
                   }
@@ -87,6 +86,8 @@ export function PasskeysCard() {
 }
 
 function AddPasskeyDialog() {
+  const { m } = useI18n();
+  const t = m.account.passkeys;
   const add = useAddPasskey();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<Error>();
@@ -100,10 +101,10 @@ function AddPasskeyDialog() {
         currentPassword: String(data.get("currentPassword")),
         label: String(data.get("label")),
       });
-      toast.success(`${passkey.label} was added.`);
+      toast.success(t.added(passkey.label));
       setOpen(false);
     } catch (e) {
-      if (!isPasskeyCancel(e)) setError(asError(e));
+      if (!isPasskeyCancel(e)) setError(asError(e, m.account.somethingWrong));
     }
   }
 
@@ -117,37 +118,35 @@ function AddPasskeyDialog() {
     >
       <AlertDialogTrigger render={<Button variant="outline" className="self-start" />}>
         <KeyRoundIcon aria-hidden />
-        Add a passkey
+        {t.add}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
           <AlertDialogHeader>
-            <AlertDialogTitle>Add a passkey</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your browser will ask for your fingerprint, face or screen lock.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t.add}</AlertDialogTitle>
+            <AlertDialogDescription>{t.addText}</AlertDialogDescription>
           </AlertDialogHeader>
           <FieldGroup>
             <GeneralError error={error} />
             <TextField
               name="label"
-              label="Name"
-              defaultValue={describeUserAgent(navigator.userAgent)}
-              hint="So you can tell your passkeys apart."
+              label={m.auth.name}
+              defaultValue={describeUserAgent(navigator.userAgent, m.account.devices)}
+              hint={t.labelHint}
               error={error}
             />
             <TextField
               name="currentPassword"
-              label="Password"
+              label={m.auth.password}
               type="password"
               autoComplete="current-password"
               error={error}
             />
           </FieldGroup>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{m.common.cancel}</AlertDialogCancel>
             <Button type="submit" disabled={add.isPending}>
-              {add.isPending ? "Waiting for your passkey…" : "Continue"}
+              {add.isPending ? t.waiting : t.continue}
             </Button>
           </AlertDialogFooter>
         </form>

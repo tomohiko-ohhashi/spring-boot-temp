@@ -10,9 +10,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api/problem";
 import { useSendNotice } from "@/lib/queries";
+import { useI18n } from "@/i18n/provider";
 
 /** Sends a notice, such as planned maintenance, to every user's bell. */
 export function AdminNoticesView() {
+  const { m } = useI18n();
+  const t = m.admin.notices;
   const send = useSendNotice();
   const [error, setError] = useState<Error>();
 
@@ -28,10 +31,10 @@ export function AdminNoticesView() {
         body: String(form.get("body")).trim(),
         ...(link ? { link } : {}),
       });
-      toast.success(`Sent to ${recipients} ${recipients === 1 ? "user" : "users"}.`);
+      toast.success(t.sent(recipients));
       formElement.reset();
     } catch (e) {
-      setError(e instanceof Error ? e : new Error("Could not send the notice."));
+      setError(e instanceof Error ? e : new Error(t.failed));
     }
   }
 
@@ -43,45 +46,38 @@ export function AdminNoticesView() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Send a notice</CardTitle>
-        <CardDescription>
-          Every user sees it under the bell, for example to announce maintenance. It cannot be taken
-          back.
-        </CardDescription>
+        <CardTitle>{t.title}</CardTitle>
+        <CardDescription>{t.text}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} noValidate>
           <FieldGroup>
             {generalError && (
               <Alert variant="destructive">
-                <AlertDescription>
-                  {forbidden
-                    ? "You do not have permission to send notices (NOTICE_SEND)."
-                    : error.message}
-                </AlertDescription>
+                <AlertDescription>{forbidden ? t.forbidden : error.message}</AlertDescription>
               </Alert>
             )}
             <Field data-invalid={!!fieldError("title")}>
-              <FieldLabel htmlFor="title">Title</FieldLabel>
+              <FieldLabel htmlFor="title">{t.fieldTitle}</FieldLabel>
               <Input id="title" name="title" required maxLength={200} />
               <FieldError>{fieldError("title")}</FieldError>
             </Field>
             <Field data-invalid={!!fieldError("body")}>
-              <FieldLabel htmlFor="body">Message</FieldLabel>
+              <FieldLabel htmlFor="body">{t.fieldBody}</FieldLabel>
               <Textarea id="body" name="body" rows={4} maxLength={2000} />
               <FieldError>{fieldError("body")}</FieldError>
             </Field>
             <Field data-invalid={!!fieldError("link")}>
-              <FieldLabel htmlFor="link">Link (optional)</FieldLabel>
+              <FieldLabel htmlFor="link">{t.fieldLink}</FieldLabel>
               <Input id="link" name="link" placeholder="/shop" />
               {fieldError("link") ? (
                 <FieldError>{fieldError("link")}</FieldError>
               ) : (
-                <FieldDescription>A page in this app, starting with /.</FieldDescription>
+                <FieldDescription>{t.linkHint}</FieldDescription>
               )}
             </Field>
             <Button type="submit" className="self-start" disabled={send.isPending}>
-              {send.isPending ? "Sending…" : "Send to everyone"}
+              {send.isPending ? t.sending : t.send}
             </Button>
           </FieldGroup>
         </form>

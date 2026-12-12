@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { Locale } from "@/i18n/config";
+import { getMessages, type Messages } from "@/i18n/messages";
 import { serverApi } from "@/lib/api/server";
 import { formatPrice } from "@/lib/money";
 import { AddToCartButton } from "./cart";
@@ -16,10 +18,13 @@ import { AddToCartButton } from "./cart";
  * turns the submit into a client-side navigation once it has.
  */
 export async function ProductList({
+  locale,
   searchParams,
 }: {
+  locale: Locale;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const m = getMessages(locale);
   const api = await serverApi();
   const raw = (await searchParams).q;
   const q = (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? "";
@@ -31,17 +36,17 @@ export async function ProductList({
   if (!products) {
     return (
       <Alert variant="destructive">
-        <AlertDescription>Could not load products ({response.status}).</AlertDescription>
+        <AlertDescription>{m.shop.loadFailed(response.status)}</AlertDescription>
       </Alert>
     );
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <SearchForm q={q} />
+      <SearchForm q={q} m={m} />
       {products.length === 0 ? (
         <p className="py-8 text-center text-muted-foreground">
-          {q ? `No product matches “${q}”.` : "No products yet."}
+          {q ? m.shop.noMatch(q) : m.shop.none}
         </p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
@@ -65,7 +70,7 @@ export async function ProductList({
   );
 }
 
-function SearchForm({ q }: { q: string }) {
+function SearchForm({ q, m }: { q: string; m: Messages }) {
   return (
     <Form action="/shop" role="search" className="flex gap-2">
       <Input
@@ -74,13 +79,13 @@ function SearchForm({ q }: { q: string }) {
         name="q"
         type="search"
         defaultValue={q}
-        aria-label="Search products"
-        placeholder="Search by name or SKU"
+        aria-label={m.shop.searchLabel}
+        placeholder={m.shop.searchPlaceholder}
         className="max-w-xs"
       />
       <Button type="submit" variant="outline">
         <SearchIcon data-icon="inline-start" />
-        Search
+        {m.shop.search}
       </Button>
     </Form>
   );

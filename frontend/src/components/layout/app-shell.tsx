@@ -1,8 +1,7 @@
 "use client";
-import type { Route } from "next";
 
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import Link from "@/components/link";
+import { usePathname } from "next/navigation";
 import { Suspense, useEffect, type ReactNode } from "react";
 import { BellIcon, LogOutIcon } from "lucide-react";
 import { VerifyEmailBanner } from "@/components/account/verify-email-banner";
@@ -11,6 +10,10 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useI18n } from "@/i18n/provider";
+import { switchLocale } from "@/i18n/switch-locale";
+import type { AppPath } from "@/lib/routes";
+import { useAppRouter } from "@/lib/use-app-router";
 import { syncPushSubscription, useCurrentUser, useLogout, useUnreadCount } from "@/lib/queries";
 import { adminSections } from "@/lib/permissions";
 import { roleLabel } from "@/lib/roles";
@@ -24,7 +27,8 @@ import { cn } from "@/lib/utils";
  * the rest of the shell around it.
  */
 export function AppShell({ children }: { children: ReactNode }) {
-  const router = useRouter();
+  const { m, locale } = useI18n();
+  const router = useAppRouter();
   const { data: user, isPending } = useCurrentUser();
   const logout = useLogout();
 
@@ -36,14 +40,26 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (userId) syncPushSubscription(userId).catch(() => {});
   }, [userId]);
 
+  // The account's language wins over this browser's: right after logging in, or when it was
+  // changed on another device, switch to it (once; the cookie then matches).
+  const userLocale = user?.locale;
+  useEffect(() => {
+    if (userLocale && userLocale !== locale) switchLocale(userLocale);
+  }, [userLocale, locale]);
+
   const admin = adminSections(user);
   const nav: NavItem[] = [
-    { href: "/notes", area: "/notes", label: "Notes", show: true },
-    { href: "/shop", area: "/shop", label: "Shop", show: true },
-    // The GraphQL study sample; remove this line and src/app/(app)/graphql if you do not need it.
-    { href: "/graphql", area: "/graphql", label: "GraphQL", show: true },
+    { href: "/notes", area: "/notes", label: m.shell.nav.notes, show: true },
+    { href: "/shop", area: "/shop", label: m.shell.nav.shop, show: true },
+    // The GraphQL study sample; remove this line and src/app/[lang]/(app)/graphql if you do not need it.
+    { href: "/graphql", area: "/graphql", label: m.shell.nav.graphql, show: true },
     // Opens the first admin screen the user may see.
-    { href: admin[0]?.href ?? "/admin", area: "/admin", label: "Admin", show: admin.length > 0 },
+    {
+      href: admin[0]?.href ?? "/admin",
+      area: "/admin",
+      label: m.shell.nav.admin,
+      show: admin.length > 0,
+    },
   ];
 
   return (
@@ -55,7 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header className="border-b">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-6 px-6">
           <Link href="/" className="font-semibold">
-            App
+            {m.common.appName}
           </Link>
           <Suspense fallback={<Nav items={nav} pathname="" />}>
             <CurrentNav items={nav} />
@@ -69,11 +85,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 >
                   <CurrentNavLink href="/account" area="/account" label={user.displayName} />
                 </Suspense>
-                {user.role !== "USER" && <Badge variant="secondary">{roleLabel(user.role)}</Badge>}
+                {user.role !== "USER" && (
+                  <Badge variant="secondary">{roleLabel(user.role, m)}</Badge>
+                )}
                 <NotificationBell />
                 <Button variant="ghost" size="sm" onClick={logOut}>
                   <LogOutIcon data-icon="inline-start" />
-                  Log out
+                  {m.common.logOut}
                 </Button>
               </>
             ) : (
@@ -98,12 +116,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-type NavItem = { href: Route; area: string; label: string; show: boolean };
+type NavItem = { href: AppPath; area: string; label: string; show: boolean };
 
 /** Opens /notifications; the dot shows how many are unread. */
 function NotificationBell() {
+  const { m } = useI18n();
   const { data: unread = 0 } = useUnreadCount(true);
-  const label = unread > 0 ? `Notifications, ${unread} unread` : "Notifications";
+  const label = unread > 0 ? m.shell.notificationsUnread(unread) : m.shell.notifications;
   return (
     <Link
       href="/notifications"
@@ -123,11 +142,11 @@ function NotificationBell() {
 
 /** Sends a logged-out visitor to /login, remembering where they were. */
 function LoginRedirect({ loggedOut }: { loggedOut: boolean }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const pathname = usePathname();
   useEffect(() => {
     if (loggedOut) {
-      router.replace(`/login?next=${encodeURIComponent(pathname)}` as Route);
+      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
     }
   }, [loggedOut, pathname, router]);
   return null;
@@ -154,11 +173,11 @@ function Nav({ items, pathname }: { items: NavItem[]; pathname: string }) {
   );
 }
 
-function CurrentNavLink({ href, area, label }: { href: Route; area: string; label: string }) {
+function CurrentNavLink({ href, area, label }: { href: AppPath; area: string; label: string }) {
   return <NavLink href={href} label={label} active={usePathname().startsWith(area)} />;
 }
 
-function NavLink({ href, label, active }: { href: Route; label: string; active: boolean }) {
+function NavLink({ href, label, active }: { href: AppPath; label: string; active: boolean }) {
   return (
     <Link
       href={href}
