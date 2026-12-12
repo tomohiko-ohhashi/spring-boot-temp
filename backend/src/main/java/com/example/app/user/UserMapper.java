@@ -24,7 +24,8 @@ public interface UserMapper {
       @Param("email") String email,
       @Param("displayName") String displayName,
       @Param("passwordHash") String passwordHash,
-      @Param("role") Role role);
+      @Param("role") Role role,
+      @Param("locale") String locale);
 
   /** Sets {@code email_verified_at} unless it is already set. */
   void markEmailVerified(@Param("id") UUID id, @Param("now") Instant now);
@@ -39,6 +40,10 @@ public interface UserMapper {
   /** Sets the display name and returns the updated row (empty if the user is gone). */
   Optional<User> updateDisplayName(
       @Param("id") UUID id, @Param("displayName") String displayName, @Param("now") Instant now);
+
+  /** Sets the language and returns the updated row (empty if the user is gone). */
+  Optional<User> updateLocale(
+      @Param("id") UUID id, @Param("locale") String locale, @Param("now") Instant now);
 
   /** Replaces the password hash of a logged-in user (no email proof involved). */
   void changePassword(

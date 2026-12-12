@@ -8,10 +8,12 @@ import com.example.app.notification.NotificationService;
 import com.example.app.settings.Setting;
 import com.example.app.settings.Settings;
 import com.example.app.terms.TermsService;
+import com.example.app.user.Languages;
 import com.example.app.user.Role;
 import com.example.app.user.User;
 import com.example.app.user.UserMapper;
 import java.util.Locale;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -65,7 +67,9 @@ class RegistrationService {
               email,
               request.displayName().trim(),
               passwordEncoder.encode(request.password()),
-              Role.USER);
+              Role.USER,
+              // The language the page was shown in (the frontend sends it as Accept-Language).
+              Languages.of(LocaleContextHolder.getLocale()));
     } catch (DuplicateKeyException e) {
       // Two sign-ups with the same email at once: the unique index decides.
       throw alreadyRegistered();

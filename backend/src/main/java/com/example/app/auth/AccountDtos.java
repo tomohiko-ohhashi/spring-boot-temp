@@ -1,7 +1,11 @@
 package com.example.app.auth;
 
+import com.example.app.user.Languages;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
@@ -12,6 +16,15 @@ public final class AccountDtos {
   private AccountDtos() {}
 
   public record UpdateProfileRequest(@NotBlank @Size(max = 100) String displayName) {}
+
+  /**
+   * The language of the app and of emails.
+   *
+   * @param locale a language tag the app supports
+   */
+  public record UpdateLocaleRequest(
+      @Schema(allowableValues = {"en", "ja"}) @NotNull @Pattern(regexp = Languages.PATTERN)
+          String locale) {}
 
   public record ChangePasswordRequest(
       @NotBlank String currentPassword, @NotBlank @Size(min = 12, max = 128) String newPassword) {}

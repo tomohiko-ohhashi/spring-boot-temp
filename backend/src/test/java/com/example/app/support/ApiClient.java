@@ -4,6 +4,7 @@ import java.net.CookieManager;
 import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpClient;
+import org.jspecify.annotations.Nullable;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -25,6 +26,7 @@ public final class ApiClient {
   private final CookieManager cookies = new CookieManager();
   private final RestClient rest;
   private final String baseUrl;
+  private @Nullable String acceptLanguage;
 
   public ApiClient(int port) {
     this(port, null);
@@ -45,9 +47,21 @@ public final class ApiClient {
                 headers.set("X-Forwarded-For", clientIp);
               }
             })
+            .requestInterceptor((request, body, execution) -> {
+              if (acceptLanguage != null) {
+                request.getHeaders().set(HttpHeaders.ACCEPT_LANGUAGE, acceptLanguage);
+              }
+              return execution.execute(request, body);
+            })
             .requestFactory(new JdkClientHttpRequestFactory(http))
             .defaultStatusHandler(status -> true, (request, response) -> {})
             .build();
+  }
+
+  /** Sends this Accept-Language from now on, as the frontend does with the page's language. */
+  public ApiClient acceptLanguage(String value) {
+    this.acceptLanguage = value;
+    return this;
   }
 
   public Response get(String path) {

@@ -22,6 +22,7 @@ import {
   useDeleteAttachment,
   useUploadAttachment,
 } from "@/lib/queries";
+import { useI18n } from "@/i18n/provider";
 
 /**
  * The files of one note. Collapsed by default, so the notes page does not load every note's
@@ -29,7 +30,8 @@ import {
  */
 export function NoteAttachments({ noteId, count }: { noteId: string; count: number }) {
   const [open, setOpen] = useState(false);
-  const label = count === 1 ? "1 file" : `${count} files`;
+  const { m } = useI18n();
+  const label = m.notes.files.count(count);
 
   return (
     <div className="flex flex-col gap-3">
@@ -53,12 +55,14 @@ function AttachmentList({ noteId }: { noteId: string }) {
   const attachments = useAttachments(noteId);
   const upload = useUploadAttachment(noteId);
   const inputId = useId();
+  const { m } = useI18n();
+  const t = m.notes.files;
 
   if (attachments.isPending) return <Skeleton className="h-16" />;
   if (attachments.isError) {
     return (
       <Alert variant="destructive">
-        <AlertDescription>Could not load files: {attachments.error.message}</AlertDescription>
+        <AlertDescription>{t.loadFailed(attachments.error.message)}</AlertDescription>
       </Alert>
     );
   }
@@ -69,10 +73,10 @@ function AttachmentList({ noteId }: { noteId: string }) {
   // The backend checks all of this again (and the file's content); this only saves a round trip.
   function check(file: File): string | undefined {
     if (!allowedTypes.includes(fileExtension(file.name))) {
-      return `Only these file types can be attached: ${allowedTypes.join(", ")}.`;
+      return t.wrongType(allowedTypes.join(", "));
     }
-    if (file.size === 0) return "The file is empty.";
-    if (file.size > maxSize) return `Files can be at most ${formatFileSize(maxSize)}.`;
+    if (file.size === 0) return t.empty;
+    if (file.size > maxSize) return t.tooBig(formatFileSize(maxSize));
     return undefined;
   }
 
@@ -86,7 +90,7 @@ function AttachmentList({ noteId }: { noteId: string }) {
       return;
     }
     upload.mutate(file, {
-      onSuccess: (saved) => toast.success(`Attached ${saved.fileName}.`),
+      onSuccess: (saved) => toast.success(t.attached(saved.fileName)),
       onError: (e) => toast.error(e.message),
     });
   }
@@ -122,12 +126,12 @@ function AttachmentList({ noteId }: { noteId: string }) {
           })}
         >
           <UploadIcon />
-          {upload.isPending ? "Uploading..." : "Attach a file"}
+          {upload.isPending ? t.uploading : t.attach}
         </label>
         <span className="text-xs text-muted-foreground">
           {full
-            ? `This note has the most files it can hold (${maxCount}).`
-            : `Up to ${formatFileSize(maxSize)} each, ${maxCount} per note: ${allowedTypes.join(", ")}`}
+            ? t.full(maxCount)
+            : t.limits(formatFileSize(maxSize), maxCount, allowedTypes.join(", "))}
         </span>
       </div>
     </div>
@@ -137,6 +141,8 @@ function AttachmentList({ noteId }: { noteId: string }) {
 function AttachmentRow({ noteId, attachment }: { noteId: string; attachment: Attachment }) {
   const remove = useDeleteAttachment(noteId);
   const url = attachmentUrl(noteId, attachment.id);
+  const { m } = useI18n();
+  const t = m.notes.files;
 
   return (
     <div className="flex items-center gap-3 rounded-lg border p-2">
@@ -168,7 +174,7 @@ function AttachmentRow({ noteId, attachment }: { noteId: string; attachment: Att
       <a
         href={url}
         download={attachment.fileName}
-        aria-label={`Download ${attachment.fileName}`}
+        aria-label={t.download(attachment.fileName)}
         className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
       >
         <DownloadIcon />
@@ -176,11 +182,11 @@ function AttachmentRow({ noteId, attachment }: { noteId: string; attachment: Att
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label={`Delete ${attachment.fileName}`}
+        aria-label={t.delete(attachment.fileName)}
         disabled={remove.isPending}
         onClick={() =>
           remove.mutate(attachment.id, {
-            onSuccess: () => toast.success(`Deleted ${attachment.fileName}.`),
+            onSuccess: () => toast.success(t.deleted(attachment.fileName)),
             onError: (e) => toast.error(e.message),
           })
         }

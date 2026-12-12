@@ -32,7 +32,7 @@ class NoteMapperTest {
   void setUp() {
     ownerId =
         users
-            .insert("mapper-" + UUID.randomUUID() + "@example.com", "M", "{noop}x", Role.USER)
+            .insert("mapper-" + UUID.randomUUID() + "@example.com", "M", "{noop}x", Role.USER, "en")
             .id();
   }
 

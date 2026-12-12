@@ -1,7 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -15,14 +14,19 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { FieldGroup } from "@/components/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { isLocale, localeNames, locales } from "@/i18n/config";
+import { switchLocale } from "@/i18n/switch-locale";
+import { useI18n } from "@/i18n/provider";
 import {
   type User,
   useChangePassword,
   useDeleteAccount,
   useRequestEmailChange,
+  useUpdateLocale,
   useUpdateProfile,
 } from "@/lib/queries";
+import { useAppRouter } from "@/lib/use-app-router";
 import { offerToSavePassword } from "@/lib/save-password";
 import { asError, GeneralError, Section, TextField } from "./account-parts";
 import { DevicesCard } from "./devices-card";
@@ -32,10 +36,12 @@ import { PushCard } from "./push-card";
 
 /** The account page: one card per thing the user can change about themselves. */
 export function AccountSettings({ user }: { user: User }) {
+  const { m } = useI18n();
   return (
     <div className="flex max-w-xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Account</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{m.account.title}</h1>
       <ProfileCard user={user} />
+      <LanguageCard user={user} />
       <PasswordCard user={user} />
       <PasskeysCard />
       <MfaCard />
@@ -48,6 +54,8 @@ export function AccountSettings({ user }: { user: User }) {
 }
 
 function ProfileCard({ user }: { user: User }) {
+  const { m } = useI18n();
+  const t = m.account.profile;
   const update = useUpdateProfile();
   const [error, setError] = useState<Error>();
 
@@ -57,26 +65,26 @@ function ProfileCard({ user }: { user: User }) {
     const displayName = String(new FormData(event.currentTarget).get("displayName"));
     try {
       await update.mutateAsync({ displayName });
-      toast.success("Name saved.");
+      toast.success(t.saved);
     } catch (e) {
-      setError(asError(e));
+      setError(asError(e, m.account.somethingWrong));
     }
   }
 
   return (
-    <Section title="Profile">
-      <form onSubmit={onSubmit} noValidate aria-label="Profile">
+    <Section title={t.title}>
+      <form onSubmit={onSubmit} noValidate aria-label={t.title}>
         <FieldGroup>
           <GeneralError error={error} />
           <TextField
             name="displayName"
-            label="Display name"
+            label={t.displayName}
             defaultValue={user.displayName}
             autoComplete="name"
             error={error}
           />
           <Button type="submit" className="self-start" disabled={update.isPending}>
-            {update.isPending ? "Saving…" : "Save"}
+            {update.isPending ? m.common.saving : m.common.save}
           </Button>
         </FieldGroup>
       </form>
@@ -84,7 +92,53 @@ function ProfileCard({ user }: { user: User }) {
   );
 }
 
+/**
+ * The language of the app and of the emails. Saved on the account (users.locale), so it follows
+ * the user to other devices; the page reloads in the new language.
+ */
+function LanguageCard({ user }: { user: User }) {
+  const { m, locale } = useI18n();
+  const t = m.account.language;
+  const update = useUpdateLocale();
+  const id = useId();
+
+  function onChange(value: string) {
+    if (!isLocale(value) || value === locale) return;
+    update.mutate(
+      { locale: value },
+      {
+        onSuccess: () => switchLocale(value),
+        onError: (e) => toast.error(e.message),
+      },
+    );
+  }
+
+  return (
+    <Section title={t.title}>
+      <Field>
+        <FieldLabel htmlFor={id}>{t.label}</FieldLabel>
+        <select
+          id={id}
+          value={user.locale}
+          disabled={update.isPending}
+          onChange={(e) => onChange(e.currentTarget.value)}
+          className="h-8 w-full max-w-60 rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 md:text-sm dark:bg-input/30"
+        >
+          {locales.map((value) => (
+            <option key={value} value={value}>
+              {localeNames[value]}
+            </option>
+          ))}
+        </select>
+        <FieldDescription>{t.description}</FieldDescription>
+      </Field>
+    </Section>
+  );
+}
+
 function PasswordCard({ user }: { user: User }) {
+  const { m } = useI18n();
+  const t = m.account.password;
   const change = useChangePassword();
   const [error, setError] = useState<Error>();
 
@@ -101,15 +155,15 @@ function PasswordCard({ user }: { user: User }) {
       });
       offerToSavePassword(user.email, newPassword, user.displayName);
       form.reset();
-      toast.success("Password changed. Other devices were logged out.");
+      toast.success(t.changed);
     } catch (e) {
-      setError(asError(e));
+      setError(asError(e, m.account.somethingWrong));
     }
   }
 
   return (
-    <Section title="Password" description="Every other device is logged out when you change it.">
-      <form onSubmit={onSubmit} noValidate aria-label="Password">
+    <Section title={t.title} description={t.description}>
+      <form onSubmit={onSubmit} noValidate aria-label={t.title}>
         {/* Tells password managers whose password this is, so they update the saved one. */}
         <input
           type="email"
@@ -123,21 +177,21 @@ function PasswordCard({ user }: { user: User }) {
           <GeneralError error={error} />
           <TextField
             name="currentPassword"
-            label="Current password"
+            label={m.account.currentPassword}
             type="password"
             autoComplete="current-password"
             error={error}
           />
           <TextField
             name="newPassword"
-            label="New password"
+            label={t.newPassword}
             type="password"
             autoComplete="new-password"
-            hint="At least 12 characters."
+            hint={t.hint}
             error={error}
           />
           <Button type="submit" className="self-start" disabled={change.isPending}>
-            {change.isPending ? "Saving…" : "Change password"}
+            {change.isPending ? m.common.saving : t.submit}
           </Button>
         </FieldGroup>
       </form>
@@ -146,6 +200,8 @@ function PasswordCard({ user }: { user: User }) {
 }
 
 function EmailCard({ user }: { user: User }) {
+  const { m } = useI18n();
+  const t = m.account.email;
   const request = useRequestEmailChange();
   const [error, setError] = useState<Error>();
   const [sentTo, setSentTo] = useState<string>();
@@ -164,42 +220,36 @@ function EmailCard({ user }: { user: User }) {
       form.reset();
       setSentTo(newEmail);
     } catch (e) {
-      setError(asError(e));
+      setError(asError(e, m.account.somethingWrong));
     }
   }
 
   return (
-    <Section
-      title="Email address"
-      description={`You log in with ${user.email}. It stays in use until you open the link we send to the new address.`}
-    >
-      <form onSubmit={onSubmit} noValidate aria-label="Email address">
+    <Section title={t.title} description={t.description(user.email)}>
+      <form onSubmit={onSubmit} noValidate aria-label={t.title}>
         <FieldGroup>
           {sentTo && (
             <Alert>
-              <AlertDescription>
-                We sent a link to {sentTo}. Open it to switch; you will then log in again with the
-                new address.
-              </AlertDescription>
+              <AlertDescription>{t.sent(sentTo)}</AlertDescription>
             </Alert>
           )}
           <GeneralError error={error} />
           <TextField
             name="newEmail"
-            label="New email address"
+            label={t.newEmail}
             type="email"
             autoComplete="email"
             error={error}
           />
           <TextField
             name="currentPassword"
-            label="Current password"
+            label={m.account.currentPassword}
             type="password"
             autoComplete="current-password"
             error={error}
           />
           <Button type="submit" className="self-start" disabled={request.isPending}>
-            {request.isPending ? "Sending…" : "Send confirmation link"}
+            {request.isPending ? t.sending : t.submit}
           </Button>
         </FieldGroup>
       </form>
@@ -208,7 +258,9 @@ function EmailCard({ user }: { user: User }) {
 }
 
 function DeleteCard() {
-  const router = useRouter();
+  const { m } = useI18n();
+  const t = m.account.remove;
+  const router = useAppRouter();
   const remove = useDeleteAccount();
   const [error, setError] = useState<Error>();
 
@@ -218,44 +270,39 @@ function DeleteCard() {
     const currentPassword = String(new FormData(event.currentTarget).get("currentPassword"));
     try {
       await remove.mutateAsync({ currentPassword });
-      toast.success("Your account was deleted.");
+      toast.success(t.deleted);
       router.replace("/");
     } catch (e) {
-      setError(asError(e));
+      setError(asError(e, m.account.somethingWrong));
     }
   }
 
   return (
-    <Section
-      title="Delete account"
-      description="Your notes, cart and account are deleted for good. This cannot be undone."
-    >
+    <Section title={t.title} description={t.description}>
       <AlertDialog onOpenChange={() => setError(undefined)}>
         <AlertDialogTrigger render={<Button variant="destructive" className="self-start" />}>
-          Delete account
+          {t.title}
         </AlertDialogTrigger>
         <AlertDialogContent>
           <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete your account?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Everything you saved here is deleted for good. Enter your password to confirm.
-              </AlertDialogDescription>
+              <AlertDialogTitle>{t.dialogTitle}</AlertDialogTitle>
+              <AlertDialogDescription>{t.dialogText}</AlertDialogDescription>
             </AlertDialogHeader>
             <FieldGroup>
               <GeneralError error={error} />
               <TextField
                 name="currentPassword"
-                label="Password"
+                label={m.auth.password}
                 type="password"
                 autoComplete="current-password"
                 error={error}
               />
             </FieldGroup>
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogCancel>{m.common.cancel}</AlertDialogCancel>
               <Button type="submit" variant="destructive" disabled={remove.isPending}>
-                {remove.isPending ? "Deleting…" : "Delete for good"}
+                {remove.isPending ? t.deleting : t.submit}
               </Button>
             </AlertDialogFooter>
           </form>

@@ -78,6 +78,6 @@ export function GeneralError({ error }: { error?: Error }) {
   );
 }
 
-export function asError(e: unknown): Error {
-  return e instanceof Error ? e : new Error("Something went wrong.");
+export function asError(e: unknown, fallback = "Something went wrong."): Error {
+  return e instanceof Error ? e : new Error(fallback);
 }

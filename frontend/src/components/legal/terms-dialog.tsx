@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { useState } from "react";
 import {
   AlertDialog,
@@ -13,12 +13,14 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useAcceptTerms, useTerms } from "@/lib/queries";
+import { useI18n } from "@/i18n/provider";
 
 /**
  * Asks a logged-in user to agree to the current terms when they have not yet (an account from
  * before the terms existed, or the version changed). It cannot be dismissed: agree or log out.
  */
 export function TermsDialog({ loggedIn, onLogOut }: { loggedIn: boolean; onLogOut: () => void }) {
+  const { m } = useI18n();
   const { data: terms } = useTerms(loggedIn);
   const accept = useAcceptTerms();
   const [error, setError] = useState<Error>();
@@ -35,17 +37,17 @@ export function TermsDialog({ loggedIn, onLogOut }: { loggedIn: boolean; onLogOu
     <AlertDialog open={open}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Please review our terms</AlertDialogTitle>
+          <AlertDialogTitle>{m.auth.terms.title}</AlertDialogTitle>
           <AlertDialogDescription>
-            To keep using the app, agree to the{" "}
-            <Link href="/terms" target="_blank" className="underline underline-offset-4">
-              Terms of Service
-            </Link>{" "}
-            and the{" "}
-            <Link href="/privacy" target="_blank" className="underline underline-offset-4">
-              Privacy Policy
-            </Link>{" "}
-            (version {terms?.version}).
+            {m.auth.terms.text(
+              <Link href="/terms" target="_blank" className="underline underline-offset-4">
+                {m.legal.terms}
+              </Link>,
+              <Link href="/privacy" target="_blank" className="underline underline-offset-4">
+                {m.legal.privacy}
+              </Link>,
+              terms?.version ?? "",
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && (
@@ -55,10 +57,10 @@ export function TermsDialog({ loggedIn, onLogOut }: { loggedIn: boolean; onLogOu
         )}
         <AlertDialogFooter>
           <Button variant="outline" onClick={onLogOut}>
-            Log out
+            {m.common.logOut}
           </Button>
           <Button onClick={agree} disabled={accept.isPending}>
-            {accept.isPending ? "Saving…" : "I agree"}
+            {accept.isPending ? m.common.saving : m.auth.terms.agree}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

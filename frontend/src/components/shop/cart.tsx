@@ -24,11 +24,13 @@ import {
 } from "@/lib/queries";
 import { formatConverted, formatPrice } from "@/lib/money";
 import { useHydrated } from "@/lib/use-hydrated";
+import { useI18n } from "@/i18n/provider";
 
 const MAX_QUANTITY = 99;
 
 /** Adds one more of the product; the cart shows it at once (optimistic update). */
 export function AddToCartButton({ product }: { product: Product }) {
+  const { m } = useI18n();
   const hydrated = useHydrated();
   const cart = useCart();
   const setQuantity = useSetCartQuantity();
@@ -43,14 +45,14 @@ export function AddToCartButton({ product }: { product: Product }) {
         setQuantity.mutate(
           { productId: product.id, quantity: inCart + 1, product },
           {
-            onSuccess: () => toast.success(`Added ${product.name} to the cart.`),
+            onSuccess: () => toast.success(m.shop.added(product.name)),
             onError: (e) => toast.error(e.message),
           },
         )
       }
     >
       <PlusIcon data-icon="inline-start" />
-      Add to cart
+      {m.shop.add}
     </Button>
   );
 }
@@ -60,6 +62,8 @@ export function AddToCartButton({ product }: { product: Product }) {
  * a week without changes. Quantity changes show at once and roll back if the server refuses.
  */
 export function CartPanel() {
+  const { m, format } = useI18n();
+  const t = m.shop;
   const { data: cart, isPending: pending, error } = useCart();
   const setQuantity = useSetCartQuantity();
   const remove = useRemoveFromCart();
@@ -69,16 +73,14 @@ export function CartPanel() {
   const onError = (e: Error) => toast.error(e.message);
 
   return (
-    <Card aria-label="Cart">
+    <Card aria-label={t.cart}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <ShoppingCartIcon className="size-4" aria-hidden />
-          Cart
+          {t.cart}
         </CardTitle>
         {cart?.expiresAt && (
-          <CardDescription>
-            Kept until {new Date(cart.expiresAt).toLocaleDateString()} if left untouched
-          </CardDescription>
+          <CardDescription>{t.keptUntil(format.date(cart.expiresAt))}</CardDescription>
         )}
         {cart && cart.items.length > 0 && (
           <CardAction>
@@ -88,7 +90,7 @@ export function CartPanel() {
               disabled={busy}
               onClick={() => clear.mutate(undefined, { onError })}
             >
-              Empty
+              {t.empty}
             </Button>
           </CardAction>
         )}
@@ -98,10 +100,10 @@ export function CartPanel() {
           <Skeleton className="h-24" />
         ) : error ? (
           <Alert variant="destructive">
-            <AlertDescription>Could not load the cart: {error.message}</AlertDescription>
+            <AlertDescription>{t.cartLoadFailed(error.message)}</AlertDescription>
           </Alert>
         ) : !cart || cart.items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Your cart is empty.</p>
+          <p className="text-sm text-muted-foreground">{t.cartEmpty}</p>
         ) : (
           <>
             <ul className="flex flex-col gap-3">
@@ -115,7 +117,7 @@ export function CartPanel() {
                     <Button
                       variant="outline"
                       size="icon-xs"
-                      aria-label={`One less ${item.name}`}
+                      aria-label={t.oneLess(item.name)}
                       disabled={busy || item.quantity <= 1}
                       onClick={() =>
                         setQuantity.mutate(
@@ -126,13 +128,13 @@ export function CartPanel() {
                     >
                       <MinusIcon />
                     </Button>
-                    <span className="w-8 text-center text-sm tabular-nums" aria-label="Quantity">
+                    <span className="w-8 text-center text-sm tabular-nums" aria-label={t.quantity}>
                       {item.quantity}
                     </span>
                     <Button
                       variant="outline"
                       size="icon-xs"
-                      aria-label={`One more ${item.name}`}
+                      aria-label={t.oneMore(item.name)}
                       disabled={busy || item.quantity >= MAX_QUANTITY}
                       onClick={() =>
                         setQuantity.mutate(
@@ -150,7 +152,7 @@ export function CartPanel() {
                       variant="ghost"
                       size="icon-xs"
                       className="ml-auto"
-                      aria-label={`Remove ${item.name}`}
+                      aria-label={t.remove(item.name)}
                       disabled={busy}
                       onClick={() => remove.mutate(item.productId, { onError })}
                     >
@@ -162,9 +164,7 @@ export function CartPanel() {
             </ul>
             <Separator />
             <div className="flex items-baseline justify-between font-medium">
-              <span>
-                Total ({cart.itemCount} {cart.itemCount === 1 ? "item" : "items"})
-              </span>
+              <span>{t.total(cart.itemCount)}</span>
               <span className="tabular-nums" data-testid="cart-total">
                 {formatPrice(cart.total)}
               </span>
@@ -182,6 +182,7 @@ export function CartPanel() {
  * nothing while they load or when the service is down: the yen total is what is charged anyway.
  */
 function ConvertedTotal({ total }: { total: number }) {
+  const { m } = useI18n();
   const { data } = useExchangeRates();
   // Dollars first, then the rest in a stable order (the API sorts them by code).
   const rates = Object.entries(data?.rates ?? {}).sort(
@@ -193,7 +194,7 @@ function ConvertedTotal({ total }: { total: number }) {
   return (
     <p className="text-right text-xs text-muted-foreground" data-testid="cart-converted">
       ≈ {rates.map(([currency, rate]) => formatConverted(total, currency, rate)).join(" · ")}
-      <span className="block">ECB reference rates of {data.date}</span>
+      <span className="block">{m.shop.rates(data.date)}</span>
     </p>
   );
 }

@@ -14,9 +14,13 @@ import {
   useTurnOffPush,
   useTurnOnPush,
 } from "@/lib/queries";
+import { useI18n } from "@/i18n/provider";
+import { PushBlockedError } from "@/lib/push";
 
 /** Web Push: the bell's notifications on this device, even while the app is closed. */
 export function PushCard({ userId }: { userId: string }) {
+  const { m } = useI18n();
+  const t = m.account.push;
   const key = usePushKey();
   const state = usePushState(userId);
   const turnOn = useTurnOnPush();
@@ -29,13 +33,10 @@ export function PushCard({ userId }: { userId: string }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <BellRingIcon className="size-5" aria-hidden />
-          Push notifications
-          {state.data?.on && <Badge variant="secondary">On for this device</Badge>}
+          {t.title}
+          {state.data?.on && <Badge variant="secondary">{t.onHere}</Badge>}
         </CardTitle>
-        <CardDescription>
-          Get your notifications on this device even when the app is closed. Turn it on in each
-          browser you want them in; logging out turns it off.
-        </CardDescription>
+        <CardDescription>{t.description}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {key.isPending || state.isPending ? (
@@ -43,26 +44,20 @@ export function PushCard({ userId }: { userId: string }) {
         ) : key.isError || state.isError ? (
           <Alert variant="destructive">
             <AlertDescription>
-              Could not check push notifications: {(key.error ?? state.error)?.message}
+              {t.checkFailed((key.error ?? state.error)?.message ?? "")}
             </AlertDescription>
           </Alert>
         ) : !key.data ? (
           <Alert>
-            <AlertDescription>Push notifications are not set up on this server.</AlertDescription>
+            <AlertDescription>{t.notSetUp}</AlertDescription>
           </Alert>
         ) : !state.data.supported ? (
           <Alert>
-            <AlertDescription>
-              This browser cannot get push notifications here. They need https (or localhost), and
-              on iPhone and iPad the app added to the Home Screen.
-            </AlertDescription>
+            <AlertDescription>{t.unsupported}</AlertDescription>
           </Alert>
         ) : state.data.permission === "denied" ? (
           <Alert>
-            <AlertDescription>
-              Notifications are blocked for this site. Allow them in the browser&apos;s site
-              settings, then come back here.
-            </AlertDescription>
+            <AlertDescription>{t.blocked}</AlertDescription>
           </Alert>
         ) : state.data.on ? (
           <div className="flex flex-wrap gap-2">
@@ -71,27 +66,24 @@ export function PushCard({ userId }: { userId: string }) {
               disabled={test.isPending}
               onClick={() =>
                 test.mutate(undefined, {
-                  onSuccess: (devices) =>
-                    toast.success(
-                      `Sent to ${devices} ${devices === 1 ? "device" : "devices"}. It may take a few seconds.`,
-                    ),
+                  onSuccess: (devices) => toast.success(t.sent(devices)),
                   onError: (e) => toast.error(e.message),
                 })
               }
             >
-              Send a test
+              {t.sendTest}
             </Button>
             <Button
               variant="outline"
               disabled={busy}
               onClick={() =>
                 turnOff.mutate(undefined, {
-                  onSuccess: () => toast.success("Push notifications are off for this device."),
+                  onSuccess: () => toast.success(t.turnedOff),
                   onError: (e) => toast.error(e.message),
                 })
               }
             >
-              Turn off
+              {t.turnOff}
             </Button>
           </div>
         ) : (
@@ -102,13 +94,14 @@ export function PushCard({ userId }: { userId: string }) {
               turnOn.mutate(
                 { serverKey: key.data!, userId },
                 {
-                  onSuccess: () => toast.success("Push notifications are on for this device."),
-                  onError: (e) => toast.error(e.message),
+                  onSuccess: () => toast.success(t.turnedOn),
+                  onError: (e) =>
+                    toast.error(e instanceof PushBlockedError ? t.blocked : e.message),
                 },
               )
             }
           >
-            Turn on
+            {t.turnOn}
           </Button>
         )}
       </CardContent>

@@ -786,3 +786,48 @@ test("turn push notifications on and off; logging out turns them off", async ({ 
   await page.goto("/account");
   await expect(page.getByRole("button", { name: "Turn on" })).toBeVisible();
 });
+
+test("pick Japanese on the account page; it follows the account to another browser", async ({
+  page,
+  browser,
+}) => {
+  const email = `e2e-lang-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  const password = "correct-horse-battery";
+
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Language");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  await page.goto("/account");
+  await page.getByLabel("Language", { exact: true }).selectOption("ja");
+  // The page reloads in Japanese; the URL stays the same.
+  await expect(page.getByRole("heading", { name: "アカウント" })).toBeVisible();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+  await page.getByRole("link", { name: "メモ" }).click();
+  await expect(page.getByRole("heading", { name: "メモ" })).toBeVisible();
+
+  // A browser that asks for English logs in, and switches to the account's language.
+  const other = await browser.newContext({ locale: "en-US" });
+  const otherPage = await other.newPage();
+  await otherPage.goto("/login");
+  await expect(otherPage.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
+  await otherPage.getByLabel("Email").fill(email);
+  await otherPage.getByLabel("Password", { exact: true }).fill(password);
+  await otherPage.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(otherPage.getByRole("heading", { name: "メモ" })).toBeVisible();
+  await other.close();
+});
+
+test("a browser that prefers Japanese gets the pages in Japanese", async ({ browser }) => {
+  const context = await browser.newContext({ locale: "ja-JP" });
+  const page = await context.newPage();
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: "ログイン", exact: true })).toBeVisible();
+  await expect(page).toHaveTitle(/ログイン/);
+  await context.close();
+});

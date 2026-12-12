@@ -60,10 +60,18 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
   return existing ? existing.pushManager.getSubscription() : null;
 }
 
+/** The user (or the browser's settings) said no to notifications for this site. */
+export class PushBlockedError extends Error {
+  constructor() {
+    super("Notifications are blocked for this site in the browser settings.");
+    this.name = "PushBlockedError";
+  }
+}
+
 /** Asks for permission (if not given yet) and subscribes this browser for `userId`. */
 export async function subscribe(serverKey: string, userId: string): Promise<PushSubscription> {
   if ((await Notification.requestPermission()) !== "granted") {
-    throw new Error("Notifications are blocked for this site in the browser settings.");
+    throw new PushBlockedError();
   }
   const pushManager = (await registration()).pushManager;
   const old = await pushManager.getSubscription();

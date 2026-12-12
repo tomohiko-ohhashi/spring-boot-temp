@@ -1,4 +1,6 @@
 import type { components } from "./api/schema";
+import type { Messages } from "@/i18n/messages";
+import type { AppPath } from "./routes";
 
 export type Permission = components["schemas"]["UserResponse"]["permissions"][number];
 
@@ -13,13 +15,18 @@ export function can(
   return !!user?.permissions.includes(permission);
 }
 
+// name: its tab's label in the admin messages (m.admin.sections).
 const ADMIN_SECTIONS = [
-  { href: "/admin" as const, label: "Users", permission: "USER_READ" },
-  { href: "/admin/products" as const, label: "Products", permission: "PRODUCT_WRITE" },
-  { href: "/admin/notices" as const, label: "Notices", permission: "NOTICE_SEND" },
-  { href: "/admin/audit" as const, label: "Audit log", permission: "AUDIT_READ" },
-  { href: "/admin/settings" as const, label: "Settings", permission: "SETTINGS_WRITE" },
-] satisfies { href: string; label: string; permission: Permission }[];
+  { href: "/admin" as const, name: "users", permission: "USER_READ" },
+  { href: "/admin/products" as const, name: "products", permission: "PRODUCT_WRITE" },
+  { href: "/admin/notices" as const, name: "notices", permission: "NOTICE_SEND" },
+  { href: "/admin/audit" as const, name: "audit", permission: "AUDIT_READ" },
+  { href: "/admin/settings" as const, name: "settings", permission: "SETTINGS_WRITE" },
+] satisfies {
+  href: AppPath;
+  name: keyof Messages["admin"]["sections"];
+  permission: Permission;
+}[];
 
 /** The admin screens the user may open, in menu order. Empty means no Admin menu at all. */
 export function adminSections(user: { permissions: readonly Permission[] } | null | undefined) {

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/i18n/provider";
 
 /**
  * Infinite scroll: loads the next page when this comes near the viewport (IntersectionObserver,
@@ -17,6 +18,7 @@ export function LoadMore({
   loading: boolean;
   onLoadMore: () => void;
 }) {
+  const { m } = useI18n();
   const ref = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -41,7 +43,7 @@ export function LoadMore({
       disabled={loading}
       onClick={onLoadMore}
     >
-      {loading ? "Loading..." : "Load more"}
+      {loading ? m.common.loading : m.common.loadMore}
     </Button>
   );
 }

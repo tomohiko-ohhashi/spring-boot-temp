@@ -1,16 +1,17 @@
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
+import type { Messages } from "@/i18n/messages";
 
 /**
  * Why passkeys cannot be used on this page, or undefined when they can. Browsers refuse them on
  * an IP address (http://127.0.0.1) and on plain http other than localhost.
  */
-export function passkeyBlocker(): string | undefined {
-  if (!browserSupportsWebAuthn()) return "This browser does not support passkeys.";
+export function passkeyBlocker(m: Messages): string | undefined {
+  if (!browserSupportsWebAuthn()) return m.auth.passkey.unsupported;
   const host = window.location.hostname;
   if (/^[\d.]+$/.test(host) || host.includes(":")) {
-    return `Passkeys do not work on an IP address. Open this page at localhost or your domain instead of ${host}.`;
+    return m.auth.passkey.ipAddress(host);
   }
-  if (!window.isSecureContext) return "Passkeys need HTTPS.";
+  if (!window.isSecureContext) return m.auth.passkey.needsHttps;
   return undefined;
 }
 

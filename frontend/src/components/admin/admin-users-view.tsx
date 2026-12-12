@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -29,8 +29,11 @@ import {
   useSetUserEnabled,
 } from "@/lib/queries";
 import { roleLabel } from "@/lib/roles";
+import { useI18n } from "@/i18n/provider";
 
 export function AdminUsersView() {
+  const { m } = useI18n();
+  const t = m.admin.users;
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState<UserFilter>({ q: "", role: "", enabled: "" });
   const users = useAdminUsers(filter, page);
@@ -41,21 +44,15 @@ export function AdminUsersView() {
     const forbidden = users.error instanceof ApiError && users.error.status === 403;
     return (
       <Alert variant="destructive">
-        <AlertDescription>
-          {forbidden ? "You do not have permission to see users." : users.error.message}
-        </AlertDescription>
+        <AlertDescription>{forbidden ? t.forbidden : users.error.message}</AlertDescription>
       </Alert>
     );
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Users</h1>
-      {!canWrite && (
-        <p className="text-sm text-muted-foreground">
-          You can look at users. Changing roles needs the USER_WRITE permission.
-        </p>
-      )}
+      <h1 className="text-2xl font-semibold tracking-tight">{m.admin.sections.users}</h1>
+      {!canWrite && <p className="text-sm text-muted-foreground">{t.readOnly}</p>}
       <UserFilterForm
         onSearch={(next) => {
           setFilter(next);
@@ -65,16 +62,16 @@ export function AdminUsersView() {
       {users.isPending ? (
         <Skeleton className="h-48" />
       ) : users.data.content.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No user matches.</p>
+        <p className="text-sm text-muted-foreground">{t.none}</p>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Last login</TableHead>
+              <TableHead>{m.admin.name}</TableHead>
+              <TableHead>{m.auth.email}</TableHead>
+              <TableHead>{m.admin.role}</TableHead>
+              <TableHead>{m.admin.status}</TableHead>
+              <TableHead className="text-right">{t.lastLogin}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -87,14 +84,14 @@ export function AdminUsersView() {
       {users.data && users.data.totalPages > 1 && (
         <div className="flex justify-end gap-2">
           <Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>
-            Previous
+            {m.admin.previous}
           </Button>
           <Button
             variant="outline"
             disabled={page + 1 >= users.data.totalPages}
             onClick={() => setPage(page + 1)}
           >
-            Next
+            {m.admin.next}
           </Button>
         </div>
       )}
@@ -105,6 +102,8 @@ export function AdminUsersView() {
 
 /** Controls show only with USER_WRITE, and never for yourself (the backend refuses both). */
 function UserRow({ user, editable }: { user: User; editable: boolean }) {
+  const { m, format } = useI18n();
+  const t = m.admin.users;
   const roles = useAdminRoles();
   const changeRole = useChangeUserRole();
   const setEnabled = useSetUserEnabled();
@@ -121,7 +120,7 @@ function UserRow({ user, editable }: { user: User; editable: boolean }) {
       <TableCell>
         {editable && roles.data ? (
           <select
-            aria-label={`Role of ${user.email}`}
+            aria-label={t.roleOf(user.email)}
             className="h-8 rounded-md border bg-background px-2 text-sm"
             value={user.role}
             disabled={changeRole.isPending}
@@ -131,27 +130,27 @@ function UserRow({ user, editable }: { user: User; editable: boolean }) {
                 {
                   ...report,
                   onSuccess: (updated) =>
-                    toast.success(`${updated.email} is now ${roleLabel(updated.role)}.`),
+                    toast.success(t.roleChanged(updated.email, roleLabel(updated.role, m))),
                 },
               )
             }
           >
             {roles.data.map((role) => (
               <option key={role.name} value={role.name}>
-                {roleLabel(role.name)}
+                {roleLabel(role.name, m)}
               </option>
             ))}
           </select>
         ) : (
           <Badge variant={user.role === "USER" ? "secondary" : "default"}>
-            {roleLabel(user.role)}
+            {roleLabel(user.role, m)}
           </Badge>
         )}
       </TableCell>
       <TableCell>
         <div className="flex items-center gap-2">
           <Badge variant={user.enabled ? "secondary" : "destructive"}>
-            {user.enabled ? "Active" : "Disabled"}
+            {user.enabled ? m.admin.active : m.admin.disabled}
           </Badge>
           {editable && (
             <Button
@@ -160,13 +159,13 @@ function UserRow({ user, editable }: { user: User; editable: boolean }) {
               disabled={setEnabled.isPending}
               onClick={() => setEnabled.mutate({ id: user.id, enabled: !user.enabled }, report)}
             >
-              {user.enabled ? "Disable" : "Enable"}
+              {user.enabled ? t.disable : t.enable}
             </Button>
           )}
         </div>
       </TableCell>
       <TableCell className="text-right">
-        {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : "Never"}
+        {user.lastLoginAt ? format.dateTime(user.lastLoginAt) : m.admin.never}
       </TableCell>
     </TableRow>
   );
@@ -174,6 +173,8 @@ function UserRow({ user, editable }: { user: User; editable: boolean }) {
 
 /** Search by email or name, and narrow down by role and status. */
 function UserFilterForm({ onSearch }: { onSearch: (filter: UserFilter) => void }) {
+  const { m } = useI18n();
+  const t = m.admin.users;
   const roles = useAdminRoles();
   return (
     <form
@@ -192,25 +193,25 @@ function UserFilterForm({ onSearch }: { onSearch: (filter: UserFilter) => void }
       <Input
         name="q"
         type="search"
-        aria-label="Search email or name"
-        placeholder="Email or name"
+        aria-label={t.searchLabel}
+        placeholder={t.searchPlaceholder}
         className="w-56"
       />
-      <select name="role" aria-label="Role" className={selectClass} defaultValue="">
-        <option value="">Every role</option>
+      <select name="role" aria-label={m.admin.role} className={selectClass} defaultValue="">
+        <option value="">{t.everyRole}</option>
         {roles.data?.map((role) => (
           <option key={role.name} value={role.name}>
-            {roleLabel(role.name)}
+            {roleLabel(role.name, m)}
           </option>
         ))}
       </select>
-      <select name="enabled" aria-label="Status" className={selectClass} defaultValue="">
-        <option value="">Any status</option>
-        <option value="true">Active</option>
-        <option value="false">Disabled</option>
+      <select name="enabled" aria-label={m.admin.status} className={selectClass} defaultValue="">
+        <option value="">{t.anyStatus}</option>
+        <option value="true">{m.admin.active}</option>
+        <option value="false">{m.admin.disabled}</option>
       </select>
       <Button type="submit" variant="outline">
-        Search
+        {m.admin.search}
       </Button>
     </form>
   );
@@ -219,15 +220,14 @@ function UserFilterForm({ onSearch }: { onSearch: (filter: UserFilter) => void }
 const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
 function RolesCard() {
+  const { m } = useI18n();
+  const t = m.admin.users;
   const roles = useAdminRoles();
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Roles</CardTitle>
-        <CardDescription>
-          What each role may do (the roles and role_permissions tables). A changed role applies when
-          the user logs in again.
-        </CardDescription>
+        <CardTitle>{t.roles}</CardTitle>
+        <CardDescription>{t.rolesText}</CardDescription>
       </CardHeader>
       <CardContent>
         {roles.isPending ? (
@@ -240,9 +240,9 @@ function RolesCard() {
           <dl className="grid gap-3 text-sm sm:grid-cols-[8rem_1fr]">
             {roles.data.map((role) => (
               <div key={role.name} className="contents">
-                <dt className="font-medium">{roleLabel(role.name)}</dt>
+                <dt className="font-medium">{roleLabel(role.name, m)}</dt>
                 <dd className="flex flex-wrap items-center gap-2 text-muted-foreground">
-                  {role.description}
+                  {t.roleDescriptions[role.name] ?? role.description}
                   {role.permissions.map((permission) => (
                     <Badge key={permission} variant="outline">
                       {permission}

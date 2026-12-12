@@ -52,6 +52,7 @@ erDiagram
   varchar_255_ password_hash
   varchar_16_ role FK
   boolean enabled
+  varchar_8_ locale
   timestamp_with_time_zone email_verified_at
   timestamp_with_time_zone last_login_at
   timestamp_with_time_zone created_at

@@ -7,8 +7,17 @@ export type AuditAction = AuditEvent["action"];
 /** Every action, in the backend's order (AuditAction.java), for the filter. */
 export const AUDIT_ACTIONS: readonly AuditAction[] = zAuditEventResponse.shape.action.options;
 
-/** "USER_ROLE_CHANGED" → "User role changed". */
-export function actionLabel(action: AuditAction): string {
+/**
+ * The action's name on screen: from the page's messages (m.admin.audit.actions) when it has one,
+ * else spelled out from the constant, "USER_ROLE_CHANGED" → "User role changed". So a new action
+ * in AuditAction.java shows up readable before anyone translates it.
+ */
+export function actionLabel(
+  action: AuditAction,
+  names: Partial<Record<string, string>> = {},
+): string {
+  const name = names[action];
+  if (name) return name;
   const words = action.toLowerCase().replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

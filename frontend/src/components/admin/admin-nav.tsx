@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
+import { useI18n } from "@/i18n/provider";
 import { useCurrentUser } from "@/lib/queries";
 import { adminSections } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -24,11 +25,12 @@ function CurrentAdminTabs() {
 }
 
 function AdminTabs({ pathname }: { pathname: string }) {
+  const { m } = useI18n();
   const { data: user } = useCurrentUser();
   const sections = adminSections(user);
   if (sections.length < 2) return null;
   return (
-    <nav aria-label="Admin" className="flex gap-1 border-b text-sm">
+    <nav aria-label={m.shell.nav.admin} className="flex gap-1 border-b text-sm">
       {sections.map((section) => (
         <Link
           key={section.href}
@@ -39,7 +41,7 @@ function AdminTabs({ pathname }: { pathname: string }) {
             pathname === section.href && "border-foreground text-foreground",
           )}
         >
-          {section.label}
+          {m.admin.sections[section.name]}
         </Link>
       ))}
     </nav>
