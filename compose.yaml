@@ -72,7 +72,7 @@ services:
     # A mock OpenID Connect provider for the social login (auth.SocialLogin): its login page
     # takes any user name, and the claims to send (put "email" and "email_verified": true in them
     # to make an account). Google and GitHub need real client ids instead.
-    image: ghcr.io/navikt/mock-oauth2-server:8.0.1
+    image: ghcr.io/navikt/mock-oauth2-server:8.1.0
     environment:
       JSON_CONFIG: '{"interactiveLogin": true}'
     ports:
