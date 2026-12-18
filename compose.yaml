@@ -33,7 +33,7 @@ services:
   cache:
     # Valkey: the open-source, Redis-compatible key-value store. Same major.minor as the newest
     # ElastiCache for Valkey, so local behaves like AWS. Nothing is persisted (carts are temporary).
-    image: valkey/valkey:9.1-alpine
+    image: valkey/valkey:9.2-alpine
     labels:
       # Spring Boot only recognizes Redis images by name; this tells it Valkey is one too.
       org.springframework.boot.service-connection: redis
