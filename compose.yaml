@@ -84,7 +84,7 @@ services:
     # the profile, put OTLP_EXPORT=true in .env and restart bootRun; Grafana is on
     # http://localhost:3001 (no login), Explore -> Tempo / Prometheus.
     profiles: [observability]
-    image: grafana/otel-lgtm:0.43.0
+    image: grafana/otel-lgtm:0.44.0
     labels:
       # The backend is pointed at it by OTLP_ENDPOINT, not by Spring Boot's Docker Compose support.
       org.springframework.boot.ignore: "true"
