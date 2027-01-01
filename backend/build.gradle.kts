@@ -1,6 +1,6 @@
 plugins {
     java
-    id("org.springframework.boot") version "4.2.0"
+    id("org.springframework.boot") version "4.2.1"
     id("io.spring.dependency-management") version "1.1.7"
     id("com.diffplug.spotless") version "8.12.0"
 }
@@ -44,20 +44,20 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-graphql") // study sample (graphql/)
     // File storage over the S3 protocol: Amazon S3, or any S3-compatible store (SeaweedFS locally,
     // Cloudflare R2, Google Cloud Storage's XML API, ...). Blocking client only, no Netty.
-    implementation(platform("software.amazon.awssdk:bom:2.60.4"))
+    implementation(platform("software.amazon.awssdk:bom:2.61.8"))
     implementation("software.amazon.awssdk:s3") {
         exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
     }
     // Scheduled jobs run on one instance at a time (ShedLock); longer jobs run as Spring Batch
     // in their own ECS task (see the batch package).
-    implementation("net.javacrumbs.shedlock:shedlock-spring:7.12.0")
-    implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.12.0")
+    implementation("net.javacrumbs.shedlock:shedlock-spring:7.13.0")
+    implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.13.0")
     implementation("org.springframework.boot:spring-boot-starter-batch-jdbc")
     // Calling other services: HTTP interface clients (@HttpExchange) on RestClient, configured
     // per group under spring.http.serviceclient.* (see the integration package).
     implementation("org.springframework.boot:spring-boot-starter-restclient")
     implementation("org.flywaydb:flyway-database-postgresql")
-    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.1")
     runtimeOnly("org.postgresql:postgresql")
     developmentOnly("org.springframework.boot:spring-boot-docker-compose")
     developmentOnly("org.springframework.boot:spring-boot-devtools")
